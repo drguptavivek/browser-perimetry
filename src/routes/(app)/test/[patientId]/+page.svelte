@@ -27,6 +27,7 @@
 	import { actionSentence } from '$lib/psychophysics/classification';
 	import { computeGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
 	import { expectedBlindSpot, fitGridToScreen, gridForVariant, type GridFit } from '$lib/psychophysics/grid';
+	import { screeningLevelsFromPresentations, type PointLevel } from '$lib/psychophysics/indices';
 	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
 	import { createRng, randomSeed } from '$lib/psychophysics/rng';
 	import { TestRunner } from '$lib/psychophysics/runner';
@@ -35,7 +36,11 @@
 	import { PERSONAS, type PersonaName } from '$lib/psychophysics/simulation/personas';
 	import GammaPatch from '$lib/canvas/GammaPatch.svelte';
 	import { randomNoiseField, type FieldName } from '$lib/psychophysics/fixtures/fields';
-	import type { Eye, EyePoint, PointResult, TestResult, Trial } from '$lib/psychophysics/types';
+	import FieldSummary, { type FieldSummaryResult } from '$lib/components/FieldSummary.svelte';
+	import MapLegend from '$lib/components/MapLegend.svelte';
+	import PointMap from '$lib/components/PointMap.svelte';
+	import TierBadge from '$lib/components/TierBadge.svelte';
+	import type { Eye, TestResult, Trial } from '$lib/psychophysics/types';
 
 	import type {
 		DeviceRecord,
@@ -288,6 +293,11 @@
 	let simStop: (() => void) | null = null;
 	let result = $state<TestResult | null>(null);
 	let resultEye = $state<Eye>('OD');
+	/** Per-point screening level recovered from the completed run's presentations, for the result
+	 * step's dB-equivalent numbers mode and `FieldSummary`'s deviation index (see `indices.ts`). */
+	let resultLevels = $state<Map<string, PointLevel>>(new Map());
+	let resultDurationS = $state<number | undefined>(undefined);
+	let mapMode = $state<'symbols' | 'numbers'>('symbols');
 
 	let activePhase = $state<string | null>(null);
 	let activePause = $state<'fixation_losses' | 'false_positives' | null>(null);
@@ -504,8 +514,10 @@
 		const r = runner.result();
 		result = r;
 		resultEye = eye;
+		resultLevels = screeningLevelsFromPresentations(runner.presentations);
 		const completedAt = new Date().toISOString();
 		const durationS = (new Date(completedAt).getTime() - new Date(sessionStartedAt).getTime()) / 1000;
+		resultDurationS = durationS;
 		const testId = ulid();
 
 		const test: TestRecord = {
@@ -607,6 +619,8 @@
 
 	function continueOtherEye(): void {
 		result = null;
+		resultLevels = new Map();
+		resultDurationS = undefined;
 		presenter = null;
 		runner = null;
 		presenterState = null;
@@ -619,27 +633,25 @@
 	}
 
 	// -- step: result --
-	const displayPoints = $derived(result ? gridForVariant(resultEye, result.gridVariant).filter((p) => !result!.omittedPoints.includes(p.id)) : []);
-
-	function markerFor(pr: PointResult): { shape: 'dot' | 'triangle' | 'square' | 'none'; hollow: boolean } {
-		const hollow = pr.confidence === 'low';
-		if (pr.classification === 'normal') return { shape: 'dot', hollow };
-		if (pr.classification === 'relative') return { shape: 'triangle', hollow };
-		if (pr.classification === 'absolute') return { shape: 'square', hollow };
-		return { shape: 'none', hollow };
-	}
-
-	function trianglePoints(p: EyePoint, r: number): string {
-		const cx = p.x;
-		const cy = -p.y;
-		return `${cx},${cy - r} ${cx - r},${cy + r} ${cx + r},${cy + r}`;
-	}
-
-	function squarePoints(p: EyePoint, r: number): string {
-		const cx = p.x;
-		const cy = -p.y;
-		return `${cx - r},${cy - r} ${cx + r},${cy - r} ${cx + r},${cy + r} ${cx - r},${cy + r}`;
-	}
+	/** Adapts the live `TestResult` to the shape `FieldSummary` expects (shared with the report page,
+	 * which builds the same shape from a stored `TestRecord` instead). */
+	const resultSummary = $derived<FieldSummaryResult | null>(
+		result && {
+			points: result.points,
+			clusters: result.clusters,
+			reliability: result.reliability,
+			tier: result.tier,
+			abortReason: result.abortReason,
+			grossField: result.grossField,
+			cF: result.cF,
+			anchorStatus: result.anchorStatus,
+			blindSpotXY: result.blindSpotXY,
+			blindSpotStatus: result.blindSpotStatus,
+			rangeLimited: result.rangeLimited,
+			gridVariant: result.gridVariant,
+			omittedPoints: result.omittedPoints
+		}
+	);
 </script>
 
 {#if loadingPatient}
@@ -843,10 +855,10 @@
 		{/if}
 	</div>
 {:else if step === 'result'}
-	{#if result}
+	{#if result && resultSummary}
 		<section class="wizard-step result-step">
 			<h1>{t('operator.result.title')}</h1>
-			<p class="tier-badge" data-testid="result-tier" data-tier={result.tier}>{result.tier}</p>
+			<TierBadge tier={result.tier} testid="result-tier" />
 			<p data-testid="result-action">{actionSentence(result.tier, result.abortReason, result.grossField)}</p>
 
 			{#if result.abortReason === 'demo_failed'}
@@ -859,36 +871,31 @@
 			{:else if result.abortReason}
 				<p class="warning">{t('operator.result.aborted_warning')}</p>
 			{/if}
-			{#if result.rangeLimited}
-				<p class="warning">{t('operator.result.range_limited_warning')}</p>
-			{/if}
 
-			<h2>{t('operator.result.reliability_title')}</h2>
-			<ul>
-				<li>{t('operator.result.fixation_losses')}: {result.reliability.flCount}/{result.reliability.flTotal}</li>
-				<li>{t('operator.result.false_positives')}: {result.reliability.fpCount}/{result.reliability.fpTotal}</li>
-				<li>{t('operator.result.false_negatives')}: {result.reliability.fnCount}/{result.reliability.fnTotal}</li>
-			</ul>
-			<p>{t('operator.result.anchor_status_label')}: {t(`operator.result.anchor_status_${result.anchorStatus}`)}</p>
+			<div class="row">
+				<button
+					type="button"
+					class="secondary"
+					data-testid="result-map-mode"
+					onclick={() => (mapMode = mapMode === 'symbols' ? 'numbers' : 'symbols')}
+				>
+					{mapMode === 'symbols' ? t('operator.result.map_mode_toggle_numbers') : t('operator.result.map_mode_toggle_symbols')}
+				</button>
+			</div>
+			<PointMap
+				eye={resultEye}
+				points={result.points}
+				gridVariant={result.gridVariant}
+				omitted={result.omittedPoints}
+				blindSpotXy={result.blindSpotXY}
+				blindSpotStatus={result.blindSpotStatus}
+				levels={resultLevels}
+				mode={mapMode}
+				testid="result-point-map"
+			/>
+			<MapLegend />
 
-			<svg viewBox="-32 -32 64 64" class="point-map" role="img" aria-label="Visual field point map">
-				{#each displayPoints as p (p.id)}
-					{@const pr = result.points.find((x) => x.pointId === p.id)}
-					{#if pr}
-						{@const m = markerFor(pr)}
-						{#if m.shape === 'dot'}
-							<circle cx={p.x} cy={-p.y} r="1.4" fill={m.hollow ? 'none' : 'currentColor'} stroke="currentColor" />
-						{:else if m.shape === 'triangle'}
-							<polygon points={trianglePoints(p, 1.8)} fill={m.hollow ? 'none' : 'currentColor'} stroke="currentColor" />
-						{:else if m.shape === 'square'}
-							<polygon points={squarePoints(p, 1.6)} fill={m.hollow ? 'none' : 'currentColor'} stroke="currentColor" />
-						{:else}
-							<text x={p.x} y={-p.y} font-size="2" text-anchor="middle">&times;</text>
-						{/if}
-					{/if}
-				{/each}
-				<circle cx={result.blindSpotXY.x} cy={-result.blindSpotXY.y} r="2.2" class="blind-spot-marker" fill="none" stroke-dasharray="1,1" />
-			</svg>
+			<FieldSummary result={resultSummary} levels={resultLevels} durationS={resultDurationS} configVersion={result.configVersion} />
 
 			<div class="actions">
 				<button type="button" data-testid="result-next-eye" onclick={continueOtherEye}>{t('operator.result.next_eye')}</button>
@@ -1051,23 +1058,8 @@
 		font-size: 1.25rem;
 	}
 
-	.tier-badge {
-		display: inline-block;
-		font-size: 1.5rem;
-		font-weight: 700;
-		padding: 0.25rem 1rem;
-		border-radius: 0.5rem;
-		border: 2px solid currentColor;
-	}
-
-	.point-map {
-		width: 100%;
-		max-width: 24rem;
-		color: #333;
-	}
-
-	.blind-spot-marker {
-		color: #666;
+	.result-step {
+		max-width: 56rem;
 	}
 
 	.actions {

@@ -70,6 +70,7 @@
 				<th>Count</th>
 				<th>Total</th>
 				<th>%</th>
+				<th>Threshold</th>
 				<th></th>
 			</tr>
 		</thead>
@@ -80,6 +81,7 @@
 					<td>{row.count}</td>
 					<td>{row.total}</td>
 					<td>{(fraction(row.count, row.total) * 100).toFixed(0)}%</td>
+					<td>&le;{(row.threshold * 100).toFixed(0)}%</td>
 					<td>{row.flagged ? '⚠' : ''}</td>
 				</tr>
 			{/each}
@@ -87,6 +89,7 @@
 				<td>Pauses</td>
 				<td colspan="2">{pauses}</td>
 				<td></td>
+				<td>&lt;{maxPauses}</td>
 				<td>{pausesFlagged ? '⚠' : ''}</td>
 			</tr>
 		</tbody>

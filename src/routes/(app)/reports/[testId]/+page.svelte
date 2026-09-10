@@ -8,8 +8,13 @@
 	import { syncState } from '$lib/offline/sync';
 	import { tt } from '$lib/components/opStrings';
 	import PointMap from '$lib/components/PointMap.svelte';
+	import MapLegend from '$lib/components/MapLegend.svelte';
+	import FieldSummary, { type FieldSummaryResult } from '$lib/components/FieldSummary.svelte';
 	import ReliabilityTable from '$lib/components/ReliabilityTable.svelte';
 	import TierBadge from '$lib/components/TierBadge.svelte';
+	import { assessReliability, findClusters } from '$lib/psychophysics/classification';
+	import { gridForVariant } from '$lib/psychophysics/grid';
+	import { screeningLevelsFromPresentations } from '$lib/psychophysics/indices';
 	import type { PatientRecord, TestBundle } from '$lib/domain';
 
 	let bundle = $state<TestBundle | null>(null);
@@ -61,6 +66,46 @@
 	function handlePdfClick(event: MouseEvent) {
 		if (!$syncState.online) event.preventDefault();
 	}
+
+	let mapMode = $state<'symbols' | 'numbers'>('symbols');
+
+	/** Recomputed from the bundle rather than read off `TestRecord`: clusters and reliability reasons
+	 * are not persisted on the stored record (only the derived counts are), so reprocessing them from
+	 * the same pure functions the live test used keeps this view consistent with a reprocessed report. */
+	const resultLike = $derived.by((): FieldSummaryResult | null => {
+		if (!bundle) return null;
+		const test = bundle.test;
+		const eyePoints = gridForVariant(test.eye, test.gridVariant);
+		const clusters = findClusters(bundle.pointResults, eyePoints);
+		const reliability = assessReliability(
+			{
+				flCount: test.flCount,
+				flTotal: test.flTotal,
+				fpCount: test.fpCount,
+				fpTotal: test.fpTotal,
+				fnCount: test.fnCount,
+				fnTotal: test.fnTotal
+			},
+			test.pauses
+		);
+		return {
+			points: bundle.pointResults,
+			clusters,
+			reliability,
+			tier: test.tier,
+			abortReason: test.abortReason,
+			grossField: test.grossField,
+			cF: test.cF,
+			anchorStatus: test.anchorStatus,
+			blindSpotXY: test.blindSpotXy,
+			blindSpotStatus: test.blindSpotStatus,
+			rangeLimited: test.rangeLimited,
+			gridVariant: test.gridVariant,
+			omittedPoints: test.omittedPoints
+		};
+	});
+
+	const levels = $derived(bundle ? screeningLevelsFromPresentations(bundle.presentations) : new Map());
 </script>
 
 <svelte:head>
@@ -103,14 +148,32 @@
 
 		<TierBadge tier={test.tier} testid="report-tier" />
 
+		{#if test.abortReason === 'demo_failed'}
+			<p class="warning" data-testid="report-gross-field">Demonstration not completed. Gross field check: {test.grossField ?? 'not run'}.</p>
+		{/if}
+
 		<section class="card">
+			<div class="row no-print">
+				<button
+					type="button"
+					class="secondary"
+					data-testid="report-map-mode"
+					onclick={() => (mapMode = mapMode === 'symbols' ? 'numbers' : 'symbols')}
+				>
+					{mapMode === 'symbols' ? tt('op.report.mapModeToggleNumbers') : tt('op.report.mapModeToggleSymbols')}
+				</button>
+			</div>
 			<PointMap
 				eye={test.eye}
 				points={bundle.pointResults}
 				gridVariant={test.gridVariant}
 				omitted={test.omittedPoints}
 				blindSpotXy={test.blindSpotXy}
+				blindSpotStatus={test.blindSpotStatus}
+				{levels}
+				mode={mapMode}
 			/>
+			<MapLegend />
 		</section>
 
 		<section class="card">
@@ -129,40 +192,16 @@
 			/>
 		</section>
 
-		<section class="card grid-2">
-			<div>
-				<h3>{tt('op.report.anchor')}</h3>
-				<p>C_f: {test.cF.toFixed(2)} &middot; {test.anchorStatus} &middot; {test.anchorPresentations} presentations</p>
-			</div>
-			<div>
-				<h3>{tt('op.report.blindSpot')}</h3>
-				<p>
-					{test.blindSpotStatus} at ({test.blindSpotXy.x.toFixed(1)}&deg;, {test.blindSpotXy.y.toFixed(1)}&deg;)
-				</p>
-			</div>
-			<div>
-				<h3>{tt('op.report.gridVariant')}</h3>
-				<p>
-					{test.gridVariant}
-					{#if test.rangeLimited}&middot; {tt('op.report.rangeLimited')}{/if}
-				</p>
-				{#if test.abortReason === 'demo_failed'}
-					<p class="warning" data-testid="report-gross-field">Demonstration not completed. Gross field check: {test.grossField ?? 'not run'}.</p>
-				{/if}
-				<p class="muted">
-					{tt('op.report.omitted')}: {test.omittedPoints.length ? test.omittedPoints.join(', ') : tt('op.report.omittedNone')}
-				</p>
-			</div>
-			<div>
-				<h3>{tt('op.report.fullscreen')}</h3>
-				<p>{test.fullscreenStatus}</p>
-			</div>
-		</section>
+		{#if resultLike}
+			<section class="card">
+				<FieldSummary result={resultLike} {levels} durationS={test.durationS} configVersion={test.configVersion} />
+			</section>
+		{/if}
 
 		<section class="card">
 			<h3>{tt('op.report.meta')}</h3>
 			<p class="muted">
-				config {test.configVersion} &middot; app {test.appVersion} &middot; duration {test.durationS.toFixed(0)}s
+				{tt('op.report.fullscreen')}: {test.fullscreenStatus} &middot; app {test.appVersion}
 			</p>
 		</section>
 

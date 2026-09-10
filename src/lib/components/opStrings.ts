@@ -71,11 +71,6 @@ export const OP: Record<string, string> = {
 
 	'op.report.title': 'Screening report',
 	'op.report.reliability': 'Reliability',
-	'op.report.anchor': 'Anchor (C_f)',
-	'op.report.blindSpot': 'Blind spot',
-	'op.report.gridVariant': 'Grid',
-	'op.report.omitted': 'Omitted points',
-	'op.report.omittedNone': 'None',
 	'op.report.fullscreen': 'Fullscreen',
 	'op.report.meta': 'Test metadata',
 	'op.report.print': 'Print',
@@ -84,7 +79,8 @@ export const OP: Record<string, string> = {
 	'op.report.disclaimer': 'Screening tool for triage — not a diagnostic perimeter.',
 	'op.report.notFound': 'Test not found',
 	'op.report.loading': 'Loading report…',
-	'op.report.rangeLimited': 'Range-limited (contrast ceiling reached)',
+	'op.report.mapModeToggleNumbers': 'Show dB values',
+	'op.report.mapModeToggleSymbols': 'Show symbols',
 
 	'op.compare.title': 'Compare tests',
 	'op.compare.pick': 'Choose two tests to compare',
