@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test';
+import { testid, tid } from './selectors';
+
+/**
+ * Offline login, offline test capture, and sync (including sync idempotency). Chromium only: this
+ * exercises the PWA's cached app shell + Dexie offline store (src/lib/offline/), a single representative
+ * engine is enough — the behaviour under test is this app's own service-worker/IndexedDB logic, not
+ * browser-engine differences.
+ */
+test('can log in, run a test, and sync while offline, without duplicating on a second sync', async ({ page, context }, testInfo) => {
+	const uhid = `E2E-OFFLINE-${Date.now()}`;
+
+	await test.step('log in online (caches credential for offline use)', async () => {
+		await page.goto('/login');
+		await page.locator(tid(testid.loginUsername)).fill('tech');
+		await page.locator(tid(testid.loginPassword)).fill('tech123');
+		await page.locator(tid(testid.loginSubmit)).click();
+		await expect(page).toHaveURL('/');
+	});
+
+	await test.step('go offline and log in again from the cached credential', async () => {
+		await context.setOffline(true);
+		await page.reload();
+		await page.locator(tid(testid.loginUsername)).fill('tech');
+		await page.locator(tid(testid.loginPassword)).fill('tech123');
+		await page.locator(tid(testid.loginSubmit)).click();
+		await expect(page).toHaveURL('/');
+	});
+
+	let patientId = '';
+	await test.step('register a patient and run a simulated test while offline', async () => {
+		await page.locator(tid(testid.homeRegister)).click();
+		await page.locator(tid(testid.patientUhid)).fill(uhid);
+		await page.locator(tid(testid.patientName)).fill('E2E Offline Patient');
+		await page.locator(tid(testid.patientAge)).fill('50');
+		await page.locator(tid(testid.patientSex)).selectOption('male');
+		await page.locator(tid(testid.patientDate)).fill(new Date().toISOString().slice(0, 10));
+		await page.locator(tid(testid.patientSave)).click();
+
+		await page.locator(tid(testid.startTestOD)).click();
+		const url = new URL(page.url());
+		patientId = url.pathname.split('/').filter(Boolean).pop()!;
+		url.searchParams.set('sim', '1');
+		await page.goto(url.pathname + url.search);
+		await expect(page.locator(tid(testid.testCanvas))).toBeVisible({ timeout: 30_000 });
+		await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 120_000 });
+	});
+
+	await test.step('unsynced count reflects the offline test', async () => {
+		await page.goto('/');
+		const count = Number(await page.locator(tid(testid.unsyncedCount)).textContent());
+		expect(count).toBeGreaterThan(0);
+	});
+
+	await test.step('go online and sync', async () => {
+		await context.setOffline(false);
+		await page.locator(tid(testid.syncNow)).click();
+		await expect(page.locator(tid(testid.unsyncedCount))).toHaveText('0', { timeout: 30_000 });
+	});
+
+	await test.step('a second sync does not duplicate the test', async () => {
+		const beforeResp = await page.request.get(`/api/tests?patientId=${encodeURIComponent(patientId)}`);
+		const before = (await beforeResp.json()) as unknown[];
+		expect(before).toHaveLength(1);
+
+		await page.locator(tid(testid.syncNow)).click();
+		await expect(page.locator(tid(testid.unsyncedCount))).toHaveText('0', { timeout: 30_000 });
+
+		const afterResp = await page.request.get(`/api/tests?patientId=${encodeURIComponent(patientId)}`);
+		const after = (await afterResp.json()) as unknown[];
+		expect(after).toHaveLength(1);
+	});
+});

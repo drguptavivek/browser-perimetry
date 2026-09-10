@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "viewing_distance_mm": 380,
   "background_fraction": 0.10,
   "c_max_device": 9,
@@ -14,7 +14,7 @@
   "anchor": { "start_contrast": 2.0, "step_down_log": 0.3, "step_up_log": 0.15, "reversals": 2, "max_presentations": 14, "high_threshold_contrast": 1.5, "fallback_c_f": 0.25 },
   "blind_spot": { "expected_x_deg": 15.5, "expected_y_deg": -1.5, "search_offset_deg": 2, "extended_offset_deg": 3 },
   "screening": { "margin_log": 0.6, "range_limited_min_clamped_points": 11 },
-  "reliability_trials": { "fixation_check_gap_min": 5, "fixation_check_gap_max": 8, "fp_catch_rate": 0.08, "fn_check_rate": 0.06, "fn_check_increment_log": 0.6 },
+  "reliability_trials": { "fixation_check_gap_min": 5, "fixation_check_gap_max": 8, "fp_catch_rate": 0.15, "fn_check_rate": 0.06, "fn_check_increment_log": 0.6 },
   "intervention": { "consecutive_fl_for_pause": 2, "fp_for_pause": 3, "max_pauses_before_unreliable": 3 },
   "pass2": { "lucky_hit_neighbour_misses": 2 },
   "reliability": { "fl_max_fraction": 0.20, "fp_max_fraction": 0.15, "fn_max_fraction": 0.33 },

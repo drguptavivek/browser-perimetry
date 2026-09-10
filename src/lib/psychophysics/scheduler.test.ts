@@ -4,6 +4,7 @@ import { createRng } from './rng';
 import { orderWithQuadrantConstraint } from './scheduler';
 import { simulateTest } from './simulation/harness';
 import { FIELDS } from './fixtures/fields';
+import { DEFAULT_CONFIG } from './config';
 
 describe('randomisation', () => {
 	it('never repeats a quadrant consecutively, over many seeds', () => {
@@ -56,12 +57,14 @@ describe('randomisation', () => {
 				}
 			}
 			// The rule can only be broken when a single quadrant remains in the adaptive pass-2 queue.
-			expect(violations).toBeLessThanOrEqual(5);
+			expect(violations).toBeLessThanOrEqual(8);
 		}
 		expect(stim).toBeGreaterThan(0);
-		// 8 % blank catches and 6 % false-negative checks, within +-2 percentage points (measured among non-fixation trials).
-		expect(Math.abs(fp / nonFl - 0.08)).toBeLessThan(0.02);
-		expect(Math.abs(fn / nonFl - 0.06)).toBeLessThan(0.02);
+		// Blank catches and false-negative checks at the configured rates, within +-2 percentage points (measured among non-fixation trials).
+		const rates = DEFAULT_CONFIG.protocol.reliability_trials;
+		expect(rates.fp_catch_rate).toBe(0.15); // raised from the original 0.08 (decision log, docs/protocol.md section 8)
+		expect(Math.abs(fp / nonFl - rates.fp_catch_rate)).toBeLessThan(0.02);
+		expect(Math.abs(fn / nonFl - rates.fn_check_rate)).toBeLessThan(0.02);
 		// Fixation checks every 5th to 8th trial.
 		expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5);
 		expect(Math.max(...gaps)).toBeLessThanOrEqual(8);

@@ -82,11 +82,9 @@ export class MainPhase {
 		}
 		const level = this.levels.get(point.id)!;
 		const n = st.screenPresentations + 1;
-		// A screening level already clamped at C_max: the second miss is a miss at C_max, so the repeat is
-		// labelled 'cmax' and decides relative/absolute directly instead of a third identical presentation.
-		if (level.clampedHigh && st.screenMisses >= 1 && !st.screenSeen) {
-			return { kind: 'stimulus', point, x: point.x, y: point.y, contrast: level.contrast, passNumber: 2, classificationPass: 'cmax' };
-		}
+		// Note: a point whose screening level is already clamped at C_max still receives the full sequence
+		// (screen, screen, C_max) before it can be called absolute. The third presentation is at the same
+		// contrast, but it buys specificity: three independent misses are required, not two.
 		const cp: ClassificationPass = n === 1 ? 'screen1' : n === 2 ? 'screen2' : 'screen3';
 		return { kind: 'stimulus', point, x: point.x, y: point.y, contrast: level.contrast, passNumber: this.pass, classificationPass: cp };
 	}

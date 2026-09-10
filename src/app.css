@@ -1,0 +1,471 @@
+/*
+ * Operator UI base styles. High-contrast, large-target design for technicians running screening
+ * sessions on a tablet in variable clinic lighting. Base font is 18px; every interactive control
+ * is at least 56x56px so it stays reliably tappable and clickable.
+ */
+
+:root {
+	--color-bg: #eef1f5;
+	--color-surface: #ffffff;
+	--color-surface-alt: #f5f7fa;
+	--color-text: #12151a;
+	--color-text-muted: #4a5261;
+	--color-border: #b9c2cf;
+	--color-border-strong: #7c8896;
+	--color-primary: #0b5fff;
+	--color-primary-text: #ffffff;
+	--color-primary-hover: #094ad1;
+	--color-danger: #b3261e;
+	--color-danger-text: #ffffff;
+	--color-focus: #ffb300;
+	--color-header-bg: #101828;
+	--color-header-text: #f5f6f8;
+	--color-header-border: #2b3546;
+
+	--tier-red: #c62828;
+	--tier-red-text: #ffffff;
+	--tier-amber: #e8a400;
+	--tier-amber-text: #1a1400;
+	--tier-green: #2e7d32;
+	--tier-green-text: #ffffff;
+	--tier-retest: #5c6bc0;
+	--tier-retest-text: #ffffff;
+
+	--radius: 8px;
+	--radius-lg: 14px;
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 16px;
+	--space-4: 24px;
+	--space-5: 32px;
+	--target: 56px;
+
+	color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	min-height: 100%;
+}
+
+body {
+	background: var(--color-bg);
+	color: var(--color-text);
+	font-family:
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+	font-size: 18px;
+	line-height: 1.45;
+	-webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	line-height: 1.2;
+	margin: 0 0 var(--space-2);
+}
+
+p {
+	margin: 0 0 var(--space-2);
+}
+
+a {
+	color: var(--color-primary);
+}
+
+ul,
+ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+/* Base sizing for every interactive control: min 56x56px touch target. */
+button,
+input[type='text'],
+input[type='number'],
+input[type='date'],
+input[type='password'],
+input[type='search'],
+input[type='tel'],
+select {
+	min-height: var(--target);
+	min-width: var(--target);
+	border-radius: var(--radius);
+	border: 1px solid var(--color-border);
+	padding: 0 var(--space-3);
+	background: var(--color-surface);
+	color: var(--color-text);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	border-color: var(--color-primary);
+}
+
+button {
+	cursor: pointer;
+	background: var(--color-primary);
+	color: var(--color-primary-text);
+	border: none;
+	font-weight: 600;
+	font-size: 1.05rem;
+	padding: 0 var(--space-4);
+}
+
+button:hover:not(:disabled) {
+	background: var(--color-primary-hover);
+}
+
+button:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+button.secondary {
+	background: var(--color-surface);
+	color: var(--color-text);
+	border: 2px solid var(--color-border-strong);
+}
+
+button.secondary:hover:not(:disabled) {
+	background: var(--color-surface-alt);
+}
+
+button.danger {
+	background: var(--color-danger);
+	color: var(--color-danger-text);
+}
+
+button.ghost {
+	background: transparent;
+	color: inherit;
+	border: 2px solid transparent;
+}
+
+:focus-visible {
+	outline: 3px solid var(--color-focus);
+	outline-offset: 2px;
+}
+
+/* App shell */
+
+.app-shell {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.app-header {
+	background: var(--color-header-bg);
+	color: var(--color-header-text);
+	border-bottom: 1px solid var(--color-header-border);
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-2) var(--space-3);
+	flex-wrap: wrap;
+}
+
+.app-header button.secondary {
+	background: transparent;
+	color: var(--color-header-text);
+	border-color: var(--color-header-border);
+}
+
+.app-header select {
+	background: var(--color-header-bg);
+	color: var(--color-header-text);
+	border-color: var(--color-header-border);
+}
+
+.app-name {
+	font-size: 1.3rem;
+	font-weight: 700;
+	margin-right: auto;
+}
+
+.app-user {
+	font-weight: 600;
+}
+
+.sync-status {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	font-size: 0.95rem;
+}
+
+.sync-status .dot {
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	background: var(--tier-red);
+	flex: none;
+}
+
+.sync-status .dot.online {
+	background: var(--tier-green);
+}
+
+.app-main {
+	flex: 1;
+	padding: var(--space-4);
+	max-width: 1100px;
+	width: 100%;
+	margin: 0 auto;
+}
+
+.loading-screen {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 100vh;
+	font-size: 1.3rem;
+}
+
+/* Cards & layout helpers */
+
+.card {
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-lg);
+	padding: var(--space-4);
+	margin-bottom: var(--space-4);
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.row {
+	display: flex;
+	gap: var(--space-3);
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.grid-2 {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var(--space-4);
+}
+
+@media (min-width: 900px) {
+	.grid-2 {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.field label {
+	font-weight: 600;
+	color: var(--color-text-muted);
+}
+
+.form-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var(--space-3);
+}
+
+@media (min-width: 768px) {
+	.form-grid {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+.muted {
+	color: var(--color-text-muted);
+}
+
+.message-banner {
+	border-radius: var(--radius);
+	padding: var(--space-3);
+	background: var(--color-surface-alt);
+	border: 1px solid var(--color-border);
+}
+
+.message-banner.warn {
+	background: #fff4de;
+	border-color: var(--tier-amber);
+	color: #5a4200;
+}
+
+.message-banner.error {
+	background: #fdeceb;
+	border-color: var(--tier-red);
+	color: #7a1912;
+}
+
+/* Tables */
+
+table {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+th,
+td {
+	border: 1px solid var(--color-border);
+	padding: var(--space-2);
+	text-align: left;
+}
+
+th {
+	background: var(--color-surface-alt);
+}
+
+/* Tier colours, shared by TierBadge and result lists */
+
+.tier-RED {
+	background: var(--tier-red);
+	color: var(--tier-red-text);
+}
+
+.tier-AMBER {
+	background: var(--tier-amber);
+	color: var(--tier-amber-text);
+}
+
+.tier-GREEN {
+	background: var(--tier-green);
+	color: var(--tier-green-text);
+}
+
+.tier-RETEST {
+	background: var(--tier-retest);
+	color: var(--tier-retest-text);
+}
+
+.tier-badge {
+	display: inline-flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius);
+	font-weight: 700;
+	min-width: 160px;
+}
+
+.tier-badge .tier-name {
+	font-size: 1.2rem;
+	letter-spacing: 0.03em;
+}
+
+.tier-badge .tier-action {
+	font-weight: 500;
+	font-size: 0.95rem;
+}
+
+/* Keypad */
+
+.keypad {
+	display: grid;
+	grid-template-columns: repeat(3, var(--target));
+	gap: var(--space-2);
+}
+
+.keypad button {
+	padding: 0;
+}
+
+/* Toast */
+
+.toast-stack {
+	position: fixed;
+	bottom: var(--space-4);
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	z-index: 1000;
+}
+
+.toast {
+	background: var(--color-header-bg);
+	color: var(--color-header-text);
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+	min-width: 240px;
+	text-align: center;
+}
+
+.toast.error {
+	background: var(--tier-red);
+}
+
+.toast.success {
+	background: var(--tier-green);
+}
+
+/* Report footer disclaimer */
+
+.report-disclaimer {
+	margin-top: var(--space-5);
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--color-border);
+	color: var(--color-text-muted);
+	font-size: 0.9rem;
+	text-align: center;
+}
+
+@media (min-width: 768px) {
+	.app-main {
+		padding: var(--space-5);
+	}
+}
+
+@media print {
+	.no-print {
+		display: none !important;
+	}
+
+	body {
+		background: #fff;
+		font-size: 12pt;
+	}
+
+	.app-main {
+		max-width: none;
+		padding: 0;
+		margin: 0;
+	}
+
+	.card {
+		border: none;
+		padding: 0;
+		margin-bottom: var(--space-3);
+	}
+}

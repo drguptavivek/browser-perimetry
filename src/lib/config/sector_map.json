@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "name": "garway-heath-6-sector",
+  "note": "Approximation of the Garway-Heath (2000) structure-function map between the six optic-disc sectors and 24-2 visual-field test locations. Point ids are anatomical (grid_24-2.json, OD frame) and the assignment is identical for both eyes, the same way the grid itself is. This is a coarse, rule-based approximation (central/papillomacular vs direct temporal-field vs arcuate vs peripheral nasal-field bands) built for structure-function concordance flagging, not a validated per-site map; it should be checked against local OCT/disc-photo correlation before being used for anything beyond a soft priority flag.",
+  "sector_disc_to_field": {
+    "temporal": "Papillomacular bundle: central points near fixation.",
+    "nasal": "Direct (non-arcuate) fibres from the nasal retina: temporal visual-field points (+x, OD frame).",
+    "superotemporal": "Arcuate bundle from the superior retina: inferior arcuate field (nasal visual field, lower hemifield, mid-eccentricity).",
+    "inferotemporal": "Arcuate bundle from the inferior retina: superior arcuate field (nasal visual field, upper hemifield, mid-eccentricity).",
+    "superonasal": "Peripheral fibres from the inferior nasal retina: inferior nasal visual-field periphery (nasal visual field, lower hemifield, outer rows).",
+    "inferonasal": "Peripheral fibres from the superior nasal retina: superior nasal visual-field periphery (nasal visual field, upper hemifield, outer rows)."
+  },
+  "sectors": {
+    "temporal": ["P14", "P15", "P23", "P24", "P32", "P33", "P40", "P41"],
+    "nasal": ["P03", "P04", "P08", "P09", "P10", "P16", "P17", "P18", "P25", "P26", "P27", "P34", "P35", "P36", "P42", "P43", "P44", "P48", "P49", "P50", "P53", "P54"],
+    "superotemporal": ["P28", "P29", "P30", "P31", "P37", "P38", "P39"],
+    "inferotemporal": ["P11", "P12", "P13", "P19", "P20", "P21", "P22"],
+    "superonasal": ["P45", "P46", "P47", "P51", "P52"],
+    "inferonasal": ["P01", "P02", "P05", "P06", "P07"]
+  }
+}

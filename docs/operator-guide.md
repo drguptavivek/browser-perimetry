@@ -1,0 +1,207 @@
+# Operator guide
+
+For technicians running the screening test. This is a step-by-step procedure, not a general
+introduction — for *why* each step exists (the geometry, luminance, and reliability reasoning behind
+it), see `docs/protocol.md`. Every UI reference below names the on-screen `data-testid` so this guide
+stays in sync with what is actually in `docs/ARCHITECTURE.md`'s route map.
+
+## 1. Room setup
+
+- **Lighting**: dim, even ambient light — bright enough to read a chart but well below the display's own
+  brightness. No light source (window, overhead fixture) directly behind the patient facing the screen
+  (glare) or directly behind the technician facing the patient (distracting reflection on the panel).
+  Confirm with the device check's ambient-light step (`ambient-ok`, §3) rather than by eye alone.
+- **Seating**: a stable chair for the patient, positioned so the chin rest (or a fixed head-position
+  aid) holds the patient's eye at the display's centre height.
+- **Distance**: the chin rest (or equivalent) is fixed at **38 cm (380 mm)** from the screen — this
+  exact number is a scoring input, not a suggestion (`docs/protocol.md` §1.1); every angle on the report
+  is computed from `d = 380 mm`, so a patient tested materially closer or farther is being scored against
+  the wrong geometry. If a chin rest is not available, use a fixed measured distance marker on the desk
+  and re-check the patient's position before each eye.
+- **Occluder**: a clean, opaque eye patch or occluder for the eye **not** being tested. Confirm it fully
+  blocks vision (no gap at the nasal bridge) before starting — a patient who can see anything with the
+  occluded eye may respond to stimuli intended only for the eye under test.
+- **Input device**: whatever response device the site uses (keyboard key, on-screen tap, or a paired
+  clicker — §6 covers the Bluetooth clicker specifically for iPad) should be within easy reach without
+  the patient needing to lean forward, which would change their distance from the screen.
+
+## 2. Patient instructions (before starting)
+
+Explain, in the patient's own language (§7 has the audio scripts), before the demonstration begins:
+
+- They will see small flashes of light on the screen and should press the button every time they see
+  one, and **not** press if they are not sure.
+- They should try to keep looking at the mark in the centre of the screen at all times, even though the
+  lights will appear away from where they are looking — that is expected and correct.
+- The test has a practice round first, will pause partway for an optional rest, and will tell them when
+  it is finished.
+- If they need a genuine break for any reason, they should tell the technician — the test can be paused.
+
+## 3. Device check (`step=check`)
+
+Each step must **pass** before `check-done` is available. What "pass" looks like:
+
+1. **Panel diagonal** (`check-diagonal`): enter the display's physical diagonal in inches, as printed on
+   the monitor/device or its documentation — not the resolution, not an OS-reported value. **Pass**: the
+   value matches the known physical panel, since this single number sets `px_per_mm` for the whole test
+   (`docs/protocol.md` §1.3).
+2. **Gamma match** (`gamma-slider`, `gamma-next`): adjust the slider until the solid grey patch looks
+   equally bright as the striped pattern next to it, twice (a 50%-density pattern, then a 25%-density
+   pattern). **Pass**: both matches are accepted automatically once made — a rejected match (out-of-range
+   or the two estimates disagreeing by more than a small tolerance, `docs/protocol.md` §2.2) re-prompts
+   the same step rather than advancing; if it repeatedly rejects, the panel itself may be unsuitable
+   (very high or very low native gamma, or aggressive local-dimming/contrast enhancement — try disabling
+   any "dynamic contrast" or "eco/vivid" picture mode in the display's own settings).
+3. **Dark steps** (`dark-steps-ok`): five grey bars are shown, each slightly brighter than the last, all
+   quite dark. **Pass**: the technician can see all five as visibly distinct steps, not just 3 or 4
+   blurred together. If two adjacent steps look identical, the panel is crushing near-black detail —
+   check for a display "black level" or "gamma" setting, or try a different panel.
+4. **Viewing angle** (`angle-ok` / `angle-not-ok`): confirm the patient is sitting square to the screen,
+   not turned or tilted. **Pass** (`angle-ok`): patient's face and shoulders are parallel to the screen,
+   chin rest engaged if available. If the patient cannot be positioned squarely (severe neck/spine
+   limitation), mark `angle-not-ok` — the test still runs, but every outer-ring point (≥ 21° from
+   centre) is reported at reduced confidence rather than being treated as a reliable result
+   (`docs/protocol.md` §5.7).
+5. **Ambient light** (`ambient-ok`): confirm room lighting per §1. **Pass**: no glare visible on the
+   panel from the technician's viewing position at roughly the patient's eye height.
+6. **`check-done`**: only available once all of the above are resolved (passed, or explicitly accepted
+   as `angle-not-ok`).
+
+## 4. Running the test
+
+- Select the eye (`start-test-OD` / `start-test-OS`), confirm near correction and fixation-target size,
+  and occlude the fellow eye.
+- **Demonstration**: a short practice round at a bright, easy contrast. If the patient does not respond
+  correctly to enough of the practice flashes, it repeats once automatically; if it fails a second time,
+  the test ends and reports **RETEST** — this usually means the instructions were not understood (try
+  re-explaining, more slowly, in the patient's preferred language) rather than a field defect
+  (`docs/protocol.md` §7c covers a specific, important exception: real hemianopia very often fails this
+  practice round too, since half the practice flashes fall in a hemifield the patient cannot see at all —
+  do not assume a demo failure rules out serious pathology).
+- **Foveal anchor**: a short sequence of central flashes measuring the patient's own baseline. No
+  technician action needed beyond watching that the patient stays engaged.
+- **Blind-spot mapping**: a handful of bright flashes off to one side. Again no technician action needed.
+- **Main test**: the bulk of the session (`test-canvas`, `test-start`). This is where pauses and the rest
+  offer occur (§5).
+
+## 5. Handling pauses and the rest offer
+
+- **Automatic pauses**: the test itself will pause and replay an instruction if the patient's responses
+  suggest they have lost fixation repeatedly, or pressed the button too many times when nothing was
+  shown (`docs/protocol.md` §5.10). When this happens, reassure the patient verbally as needed, let the
+  replayed audio instruction finish, and let the test resume on its own — do not restart the test. Up to
+  3 such pauses are built into the protocol; if it pauses a 4th time, the test will complete anyway but
+  will be marked unreliable (**RETEST**) — this is expected behaviour, not a bug.
+- **Rest offer**: partway through the main test, the patient is offered a short break. If they take it,
+  simply wait — the test resumes automatically when the rest period ends. If they decline, the test
+  continues immediately.
+- **Technician-initiated pause**: if the patient needs an unplanned break (coughing fit, discomfort),
+  use the operator pause control rather than closing the browser tab or navigating away — leaving the
+  test mid-session without pausing it correctly risks an incomplete, unscoreable record.
+
+## 6. External-display setup
+
+### Android + external display
+
+- Connect via the device's native display-output method (USB-C/DisplayPort, or wireless casting only if
+  it supports a genuine extended-desktop mode — most casting protocols only **mirror**, which is not
+  sufficient here).
+- Set the external display to **extend**, not **mirror**, the device screen, and move the browser window
+  to the external display before starting device check.
+- Set the external display to its **native resolution** in the OS display settings — a scaled resolution
+  changes the CSS pixel dimensions reported to the geometry calculation (`docs/protocol.md` §1.3) without
+  changing the panel's physical size, silently corrupting the px/mm conversion.
+- Re-run device check (§3) after connecting the external display; a device-check completed on the
+  phone/tablet's own screen does not carry over.
+
+### iPadOS + external display
+
+- Run the app as a **standalone PWA** (added to the Home Screen), not inside a Safari browser tab — a
+  Safari tab's address bar and toolbar can show/hide during the test and change the visible viewport
+  size mid-session.
+- Connect the external display and use **Stage Manager** (or the equivalent external-display mode on
+  the iPadOS version in use) to move the standalone app to the external display, at the display's
+  **native resolution**.
+- Pair the **Bluetooth clicker** in iPadOS Bluetooth settings before starting the app; confirm during
+  device check that a test press registers (it should appear as a keyboard-equivalent response).
+- As with Android, re-run device check after connecting the external display.
+- See `docs/platform-matrix.md` for which of these combinations have been verified and which are still
+  pending manual sign-off.
+
+## 7. Patient-facing instruction audio scripts
+
+Every key below corresponds to `patient.<key>` in `src/lib/i18n/{en,hi,mr}.json` and is played through
+`src/lib/i18n/audio.ts` (recorded audio first, falling back to text-to-speech, falling back to on-screen
+text). **The Hindi and Marathi text below is a working draft only and must be reviewed by a native
+clinical speaker before recording or shipping** — it has not been checked by one.
+
+| Key | English |
+|---|---|
+| `instruction_main` | You will see small flashes of light on the screen. Each time you see a flash, press the button. If you do not see anything, do not press the button. Please keep looking at the centre of the screen the whole time. |
+| `demo_intro` | First, we will practice. Press the button every time you see a bright light. |
+| `anchor_intro` | Now look at the small mark in the centre. Press the button when you see a light appear right in the middle. |
+| `blindspot_intro` | Keep looking at the centre. You may not see every light — that is normal. Press the button only when you actually see one. |
+| `main_intro` | Now the real test will begin. Keep looking at the centre mark at all times. Press the button every time you see a flash of light, anywhere on the screen. |
+| `rest_offer` | You are halfway through. Would you like to rest for a moment before we continue? |
+| `pause_fixation` | Please look at the centre mark and try to keep your eye still. We will continue in a moment. |
+| `pause_fp` | Please press the button only when you actually see a light. Do not press if you are not sure. We will continue in a moment. |
+| `done` | The test is complete. Thank you. Please keep your eye still until the screen changes. |
+
+**Hindi (हिन्दी) — draft, pending native clinical speaker review:**
+
+| Key | Hindi |
+|---|---|
+| `instruction_main` | आपको स्क्रीन पर छोटी-छोटी रोशनी की झलकें दिखाई देंगी। जब भी आपको रोशनी दिखे, बटन दबाएँ। यदि कुछ न दिखे, तो बटन न दबाएँ। कृपया पूरे समय स्क्रीन के बीच वाले निशान को देखते रहें। |
+| `demo_intro` | पहले हम अभ्यास करेंगे। जब भी आपको तेज़ रोशनी दिखे, बटन दबाएँ। |
+| `anchor_intro` | अब बीच में बने छोटे निशान को देखें। जब ठीक बीच में रोशनी दिखे, तो बटन दबाएँ। |
+| `blindspot_intro` | बीच के निशान को देखते रहें। हो सकता है आपको हर रोशनी न दिखे — यह सामान्य है। बटन तभी दबाएँ जब आपको सच में रोशनी दिखे। |
+| `main_intro` | अब असली जाँच शुरू होगी। हर समय बीच वाले निशान को देखते रहें। स्क्रीन पर कहीं भी रोशनी की झलक दिखे, तो बटन दबाएँ। |
+| `rest_offer` | आपकी आधी जाँच पूरी हो गई है। क्या आप आगे बढ़ने से पहले थोड़ा आराम करना चाहेंगे? |
+| `pause_fixation` | कृपया बीच वाले निशान को देखें और अपनी आँख को स्थिर रखने की कोशिश करें। हम थोड़ी देर में जारी रखेंगे। |
+| `pause_fp` | कृपया बटन तभी दबाएँ जब आपको सच में रोशनी दिखे। यदि पक्का न हो तो न दबाएँ। हम थोड़ी देर में जारी रखेंगे। |
+| `done` | जाँच पूरी हो गई है। धन्यवाद। कृपया स्क्रीन बदलने तक अपनी आँख स्थिर रखें। |
+
+**Marathi (मराठी) — draft, pending native clinical speaker review:**
+
+| Key | Marathi |
+|---|---|
+| `instruction_main` | तुम्हाला स्क्रीनवर लहान लहान प्रकाशाच्या झलका दिसतील. जेव्हा जेव्हा तुम्हाला प्रकाश दिसेल, तेव्हा बटण दाबा. काही न दिसल्यास बटण दाबू नका. कृपया संपूर्ण वेळ स्क्रीनच्या मध्यभागी असलेल्या खुणेकडे पाहत रहा. |
+| `demo_intro` | प्रथम आपण सराव करू. जेव्हा तुम्हाला तेजस्वी प्रकाश दिसेल तेव्हा बटण दाबा. |
+| `anchor_intro` | आता मध्यभागी असलेल्या लहान खुणेकडे पहा. अगदी मध्यभागी प्रकाश दिसल्यावर बटण दाबा. |
+| `blindspot_intro` | मध्यभागाच्या खुणेकडे पाहत रहा. तुम्हाला प्रत्येक प्रकाश दिसणार नाही — हे सामान्य आहे. प्रकाश खरोखर दिसला तरच बटण दाबा. |
+| `main_intro` | आता खरी तपासणी सुरू होईल. नेहमी मध्यभागाच्या खुणेकडे पाहत रहा. स्क्रीनवर कुठेही प्रकाशाची झलक दिसली की बटण दाबा. |
+| `rest_offer` | तुमची अर्धी तपासणी पूर्ण झाली आहे. पुढे जाण्यापूर्वी तुम्हाला थोडी विश्रांती घ्यायची आहे का? |
+| `pause_fixation` | कृपया मध्यभागाच्या खुणेकडे पहा आणि डोळा स्थिर ठेवण्याचा प्रयत्न करा. आपण थोड्याच वेळात पुढे सुरू करू. |
+| `pause_fp` | कृपया प्रकाश खरोखर दिसला तरच बटण दाबा. खात्री नसल्यास दाबू नका. आपण थोड्याच वेळात पुढे सुरू करू. |
+| `done` | तपासणी पूर्ण झाली आहे. धन्यवाद. स्क्रीन बदलेपर्यंत कृपया डोळा स्थिर ठेवा. |
+
+## 8. Reading the result
+
+- `result-tier` shows one of four values. Read it together with its action sentence
+  (`docs/protocol.md` §5.9):
+
+  | Tier | Action |
+  |---|---|
+  | RED | Refer within 2 weeks |
+  | AMBER | Routine referral |
+  | GREEN | No field-based priority |
+  | RETEST | Repeat test |
+
+- A **RETEST** is not a diagnosis of anything — it means the test itself did not produce a trustworthy
+  result (failed demonstration, or a reliability threshold breached, `docs/protocol.md` §5.10 and §7b).
+  Explain to the patient that the test needs to be repeated, and try to identify and fix the likely cause
+  (instructions unclear, patient fatigued, positioning drifted) before repeating.
+- `result-next-eye` starts the fellow eye's test; `result-finish` ends the session for this patient.
+
+## 9. Syncing
+
+- `sync-now` pushes any completed but not-yet-synced tests to the server. Sync automatically retries
+  in the background when connectivity returns, but a technician should trigger `sync-now` explicitly at
+  the end of each patient and at the end of each shift, and confirm `unsynced-count` returns to 0 (or as
+  close to 0 as current connectivity allows) before closing the device.
+- **The device blocks starting a new patient once more than 20 tests are unsynced** — this is a
+  deliberate limit, not a bug, to stop a device from silently accumulating an unbounded backlog of
+  at-risk local-only data. If blocked, connect to the network and run `sync-now` before continuing; do
+  not work around it by clearing local data, which would permanently lose the unsynced tests.
+- A successful sync is idempotent — re-running `sync-now` (including automatically, on reconnect) never
+  duplicates a test already accepted by the server.

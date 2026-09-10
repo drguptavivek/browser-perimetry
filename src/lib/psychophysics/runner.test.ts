@@ -86,7 +86,7 @@ describe('TestRunner', () => {
 		const pauses: string[] = [];
 		drive(r, (t) => t.kind !== 'blindspot', (s) => s.type === 'pause' && pauses.push(s.reason));
 		expect(pauses.length).toBe(3);
-		expect(pauses[0]).toBe('fixation_losses');
+		expect(new Set(pauses)).toEqual(new Set(['fixation_losses', 'false_positives']));
 		expect(r.pauses).toBe(3);
 		const res = r.result();
 		expect(res.reliability.reliable).toBe(false);

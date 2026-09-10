@@ -31,6 +31,8 @@ export interface SimulationOptions {
 export interface SimulationRun {
 	result: TestResult;
 	durationMs: number;
+	/** Duration of the main screening test alone (protocol 4.6), excluding demo, anchor and blind-spot mapping. */
+	mainDurationMs: number;
 	trials: number;
 	runner: TestRunner;
 }
@@ -68,11 +70,13 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 	const dur = cfg.protocol.stimulus_duration_ms;
 	let clock = 0;
 	let trials = 0;
+	let mainStart = 0;
 	for (;;) {
 		const step = runner.next();
 		if (step.type === 'done') break;
 		if (step.type === 'phase') {
 			clock += 3000; // instruction audio between phases
+			if (step.phase === 'main') mainStart = clock;
 			continue;
 		}
 		if (step.type === 'pause') {
@@ -111,7 +115,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 		clock = latency === null ? onset + window : onset + latency; // ISI restarts from the response
 		trials++;
 	}
-	return { result: runner.result(), durationMs: clock, trials, runner };
+	return { result: runner.result(), durationMs: clock, mainDurationMs: mainStart ? clock - mainStart : 0, trials, runner };
 }
 
 export interface BatchSummary {
@@ -119,6 +123,7 @@ export interface BatchSummary {
 	tierCounts: Record<string, number>;
 	meanDurationMs: number;
 	maxDurationMs: number;
+	meanMainDurationMs: number;
 	meanTrials: number;
 	reliableFraction: number;
 	meanCf: number;
@@ -127,6 +132,7 @@ export interface BatchSummary {
 export function simulateBatch(base: Omit<SimulationOptions, 'seed'>, runs: number, seed0 = 1000): BatchSummary {
 	const tierCounts: Record<string, number> = { RED: 0, AMBER: 0, GREEN: 0, RETEST: 0 };
 	let dur = 0,
+		mainDur = 0,
 		maxDur = 0,
 		trials = 0,
 		reliable = 0,
@@ -135,10 +141,11 @@ export function simulateBatch(base: Omit<SimulationOptions, 'seed'>, runs: numbe
 		const r = simulateTest({ ...base, seed: seed0 + i });
 		tierCounts[r.result.tier]++;
 		dur += r.durationMs;
+		mainDur += r.mainDurationMs;
 		maxDur = Math.max(maxDur, r.durationMs);
 		trials += r.trials;
 		if (r.result.reliability.reliable) reliable++;
 		cf += Math.log10(r.result.cF);
 	}
-	return { runs, tierCounts, meanDurationMs: dur / runs, maxDurationMs: maxDur, meanTrials: trials / runs, reliableFraction: reliable / runs, meanCf: Math.pow(10, cf / runs) };
+	return { runs, tierCounts, meanDurationMs: dur / runs, maxDurationMs: maxDur, meanMainDurationMs: mainDur / runs, meanTrials: trials / runs, reliableFraction: reliable / runs, meanCf: Math.pow(10, cf / runs) };
 }

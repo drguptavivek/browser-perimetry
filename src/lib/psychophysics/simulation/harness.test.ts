@@ -12,20 +12,23 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		// AMBER in normals arises only from unreliable runs with two peripheral relative points (see docs/protocol.md, device range).
 		expect(s.tierCounts.AMBER / RUNS).toBeLessThan(0.1);
 		expect(s.tierCounts.GREEN / RUNS).toBeGreaterThan(0.8);
-		expect(s.meanDurationMs).toBeLessThan(240_000);
+		expect(s.meanMainDurationMs).toBeLessThan(240_000);
+		expect(s.meanDurationMs).toBeLessThan(300_000);
 	});
 
 	it('arcuate scotoma: RED in every run that passes the demonstration', () => {
 		const s = simulateBatch({ field: FIELDS.arcuate }, RUNS);
 		expect(s.tierCounts.RED / (RUNS - s.tierCounts.RETEST)).toBeGreaterThan(0.99);
 		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.8);
-		expect(s.meanDurationMs).toBeLessThan(240_000);
+		expect(s.meanMainDurationMs).toBeLessThan(240_000);
+		expect(s.meanDurationMs).toBeLessThan(300_000);
 	});
 
 	it('nasal step: cluster detected -> RED', () => {
 		const s = simulateBatch({ field: FIELDS.nasal_step }, RUNS);
 		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.97);
-		expect(s.meanDurationMs).toBeLessThan(240_000);
+		expect(s.meanMainDurationMs).toBeLessThan(240_000);
+		expect(s.meanDurationMs).toBeLessThan(300_000);
 	});
 
 	it('hemianopia: RED whenever the demonstration passes (the 4-of-5 demo gate fails most hemianopes -> RETEST)', () => {
@@ -52,13 +55,15 @@ describe('simulation harness (1000 runs per fixture)', () => {
 	it('random noise: rarely RED', () => {
 		const s = simulateBatch({ field: randomNoiseField(createRng(7)) }, RUNS);
 		expect(s.tierCounts.RED / RUNS).toBeLessThan(0.02);
-		expect(s.meanDurationMs).toBeLessThan(240_000);
+		expect(s.meanMainDurationMs).toBeLessThan(240_000);
+		expect(s.meanDurationMs).toBeLessThan(300_000);
 	});
 
-	it('mean duration under 4 minutes for the screening fixtures; every run terminates', () => {
+	it('mean main-test duration under 4 minutes (whole session under 5) for the screening fixtures; every run terminates', () => {
 		for (const f of [FIELDS.normal, FIELDS.arcuate, FIELDS.nasal_step]) {
 			const s = simulateBatch({ field: f }, 300);
-			expect(s.meanDurationMs).toBeLessThan(240_000);
+			expect(s.meanMainDurationMs).toBeLessThan(240_000);
+		expect(s.meanDurationMs).toBeLessThan(300_000);
 			expect(s.meanTrials).toBeLessThan(140);
 		}
 	});

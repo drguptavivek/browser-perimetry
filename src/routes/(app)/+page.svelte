@@ -1,0 +1,123 @@
+<script lang="ts">
+	/**
+	 * Home: find a patient by UHID or name, register a new one (blocked once there are too many
+	 * unsynced tests), and see this session's device-check status. Sync status/unsynced
+	 * count/sync-now live in the (app) header and are visible on every screen including this one.
+	 */
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { canStartNewPatient, getKv, searchPatients } from '$lib/offline/store';
+	import { tt } from '$lib/components/opStrings';
+	import BigButton from '$lib/components/BigButton.svelte';
+	import PatientCard from '$lib/components/PatientCard.svelte';
+	import type { PatientRecord } from '$lib/domain';
+
+	interface LastSessionCheck {
+		timestamp?: string;
+		deviceLabel?: string;
+	}
+
+	let query = $state('');
+	let results = $state<PatientRecord[]>([]);
+	let searched = $state(false);
+	let searching = $state(false);
+	let canRegister = $state(true);
+	let lastSessionCheck = $state<LastSessionCheck | undefined>(undefined);
+
+	onMount(async () => {
+		try {
+			canRegister = await canStartNewPatient();
+		} catch (err) {
+			console.error('canStartNewPatient() failed:', err);
+		}
+		try {
+			lastSessionCheck = await getKv<LastSessionCheck>('lastSessionCheck');
+		} catch (err) {
+			console.error('getKv(lastSessionCheck) failed:', err);
+		}
+	});
+
+	async function runSearch() {
+		const q = query.trim();
+		searched = true;
+		if (!q) {
+			results = [];
+			return;
+		}
+		searching = true;
+		try {
+			results = await searchPatients(q);
+		} catch (err) {
+			console.error('searchPatients() failed:', err);
+			results = [];
+		} finally {
+			searching = false;
+		}
+	}
+
+	function handleSearchKeydown(event: KeyboardEvent) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			runSearch();
+		}
+	}
+
+	function handleRegister() {
+		if (!canRegister) return;
+		goto('/patients/new');
+	}
+</script>
+
+<svelte:head>
+	<title>{tt('op.appName')}</title>
+</svelte:head>
+
+<div class="stack">
+	<section class="card">
+		<h2>{tt('op.home.searchLabel')}</h2>
+		<div class="row">
+			<input
+				type="search"
+				data-testid="home-search"
+				placeholder={tt('op.home.searchPlaceholder')}
+				bind:value={query}
+				onkeydown={handleSearchKeydown}
+			/>
+			<BigButton label={tt('op.home.searchButton')} onclick={runSearch} testid="home-search-submit" />
+		</div>
+
+		{#if searched && !searching}
+			{#if results.length === 0}
+				<p class="muted">{tt('op.home.noResults')}</p>
+			{:else}
+				<h3>{tt('op.home.resultsTitle')}</h3>
+				<div class="stack">
+					{#each results as p (p.id)}
+						<PatientCard patient={p} href="/patients/{p.id}" testid="home-result-{p.uhid}" />
+					{/each}
+				</div>
+			{/if}
+		{/if}
+	</section>
+
+	<section class="card">
+		<BigButton
+			label={tt('op.home.register')}
+			onclick={handleRegister}
+			testid="home-register"
+			disabled={!canRegister}
+		/>
+		{#if !canRegister}
+			<p class="message-banner warn">{tt('op.home.registerBlocked')}</p>
+		{/if}
+	</section>
+
+	<section class="card">
+		<h2>{tt('op.home.deviceCheck')}</h2>
+		{#if lastSessionCheck?.timestamp}
+			<p>{new Date(lastSessionCheck.timestamp).toLocaleString()}</p>
+		{:else}
+			<p class="muted">{tt('op.home.deviceCheckNotDone')}</p>
+		{/if}
+	</section>
+</div>

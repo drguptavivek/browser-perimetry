@@ -1,0 +1,262 @@
+/**
+ * Runtime validators for everything that arrives over the network (sync pushes, reprocess
+ * requests, user/site-config bodies). Nothing in this file trusts its input's shape or enum
+ * values — every route handler must run request bodies through here before they touch a repo or
+ * the classification engine. There is no schema library in this project's dependency set, so these
+ * are small hand-written type guards composed with a couple of generic combinators.
+ */
+import type {
+	AbortReason,
+	AnchorStatus,
+	BlindSpotStatus,
+	ClassificationPass,
+	Confidence,
+	Eye,
+	GridVariant,
+	PointClassification,
+	PresentationKind,
+	ResponseSource,
+	Tier
+} from '../psychophysics/types';
+import { DEFAULT_CONFIG, type ConfigBundle } from '../psychophysics/config';
+import type {
+	FixationTarget,
+	FullscreenStatus,
+	PatientRecord,
+	PointResultRow,
+	PresentationRow,
+	Sex,
+	SessionCheckRecord,
+	SpuriousResponseRow,
+	SyncPushRequest,
+	SyncStatus,
+	TestBundle,
+	TestRecord
+} from '../domain';
+
+type Guard<T> = (v: unknown) => v is T;
+
+export const isString: Guard<string> = (v): v is string => typeof v === 'string';
+export const isNonEmptyString: Guard<string> = (v): v is string => typeof v === 'string' && v.length > 0;
+export const isFiniteNumber: Guard<number> = (v): v is number => typeof v === 'number' && Number.isFinite(v);
+export const isBoolean: Guard<boolean> = (v): v is boolean => typeof v === 'boolean';
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export function isOneOf<T extends string>(values: readonly T[]): Guard<T> {
+	return (v): v is T => typeof v === 'string' && (values as readonly string[]).includes(v);
+}
+
+export function nullable<T>(g: Guard<T>): Guard<T | null> {
+	return (v): v is T | null => v === null || g(v);
+}
+
+export function optional<T>(g: Guard<T>): Guard<T | undefined> {
+	return (v): v is T | undefined => v === undefined || g(v);
+}
+
+export function arrayOf<T>(g: Guard<T>, maxLength = 100_000): Guard<T[]> {
+	return (v): v is T[] => Array.isArray(v) && v.length <= maxLength && v.every(g);
+}
+
+export function tupleOfNumbers(len: number): Guard<number[]> {
+	return (v): v is number[] => Array.isArray(v) && v.length === len && v.every((x) => isFiniteNumber(x));
+}
+
+export function shape<T>(spec: { [K in keyof T]: Guard<T[K]> }): Guard<T> {
+	return (v): v is T => {
+		if (!isObject(v)) return false;
+		for (const key of Object.keys(spec)) {
+			if (!(spec as Record<string, Guard<unknown>>)[key](v[key])) return false;
+		}
+		return true;
+	};
+}
+
+const isXY: Guard<{ x: number; y: number }> = shape({ x: isFiniteNumber, y: isFiniteNumber });
+
+const EYES: readonly Eye[] = ['OD', 'OS'];
+const SEXES: readonly Sex[] = ['male', 'female', 'other'];
+const SYNC_STATUSES: readonly SyncStatus[] = ['pending', 'synced', 'conflict'];
+const FULLSCREEN_STATUSES: readonly FullscreenStatus[] = ['fullscreen', 'lost', 'unavailable'];
+const FIXATION_TARGETS: readonly FixationTarget[] = ['standard', 'large'];
+const PRESENTATION_KINDS: readonly PresentationKind[] = [
+	'demo',
+	'anchor',
+	'blindspot',
+	'stimulus',
+	'fixation_check',
+	'fp_catch',
+	'fn_check',
+	'pause',
+	'resume',
+	'instruction_replay'
+];
+const CLASSIFICATION_PASSES: readonly Exclude<ClassificationPass, null>[] = ['screen1', 'screen2', 'screen3', 'cmax'];
+const RESPONSE_SOURCES: readonly ResponseSource[] = ['key', 'pointer', 'touch', 'simulated'];
+const POINT_CLASSIFICATIONS: readonly PointClassification[] = ['normal', 'relative', 'absolute', 'untested'];
+const CONFIDENCES: readonly Confidence[] = ['normal', 'low'];
+const TIERS: readonly Tier[] = ['RED', 'AMBER', 'GREEN', 'RETEST'];
+const ANCHOR_STATUSES: readonly AnchorStatus[] = ['ok', 'high', 'unreliable', 'floor'];
+const BLIND_SPOT_STATUSES: readonly BlindSpotStatus[] = ['mapped', 'not_found'];
+const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced'];
+const ABORT_REASONS: readonly AbortReason[] = ['demo_failed', 'operator', 'fullscreen_lost', 'error'];
+
+export const isPatientRecord: Guard<PatientRecord> = shape<PatientRecord>({
+	id: isNonEmptyString,
+	siteId: isNonEmptyString,
+	uhid: isNonEmptyString,
+	name: isNonEmptyString,
+	age: isFiniteNumber,
+	sex: isOneOf(SEXES),
+	createdAt: isNonEmptyString,
+	updatedAt: isNonEmptyString
+});
+
+export const isSessionCheckRecord: Guard<SessionCheckRecord> = shape<SessionCheckRecord>({
+	id: isNonEmptyString,
+	deviceId: isNonEmptyString,
+	technicianId: isNonEmptyString,
+	gamma1: isFiniteNumber,
+	gamma2: isFiniteNumber,
+	gammaUsed: isFiniteNumber,
+	darkStepsOk: isBoolean,
+	angleOk: isBoolean,
+	ambientOk: isBoolean,
+	timestamp: isNonEmptyString
+});
+
+export const isTestRecord: Guard<TestRecord> = shape<TestRecord>({
+	id: isNonEmptyString,
+	patientId: isNonEmptyString,
+	testDate: isNonEmptyString,
+	technicianId: isNonEmptyString,
+	deviceId: isNonEmptyString,
+	sessionCheckId: isNonEmptyString,
+	eye: isOneOf(EYES),
+	nearCorrection: isBoolean,
+	fixationTarget: isOneOf(FIXATION_TARGETS),
+	gridVariant: isOneOf(GRID_VARIANTS),
+	omittedPoints: arrayOf(isString, 200),
+	viewingDistanceMm: isFiniteNumber,
+	backgroundFraction: isFiniteNumber,
+	cMaxDevice: isFiniteNumber,
+	cF: isFiniteNumber,
+	anchorStatus: isOneOf(ANCHOR_STATUSES),
+	anchorPresentations: isFiniteNumber,
+	blindSpotXy: isXY,
+	blindSpotStatus: isOneOf(BLIND_SPOT_STATUSES),
+	reliable: isBoolean,
+	flCount: isFiniteNumber,
+	flTotal: isFiniteNumber,
+	fpCount: isFiniteNumber,
+	fpTotal: isFiniteNumber,
+	fnCount: isFiniteNumber,
+	fnTotal: isFiniteNumber,
+	pauses: isFiniteNumber,
+	abortReason: nullable(isOneOf(ABORT_REASONS)),
+	rangeLimited: isBoolean,
+	fullscreenStatus: isOneOf(FULLSCREEN_STATUSES),
+	tier: isOneOf(TIERS),
+	priority: isBoolean,
+	durationS: isFiniteNumber,
+	appVersion: isNonEmptyString,
+	configVersion: isNonEmptyString,
+	syncStatus: isOneOf(SYNC_STATUSES),
+	startedAt: isNonEmptyString,
+	completedAt: nullable(isNonEmptyString)
+});
+
+export const isPresentationRow: Guard<PresentationRow> = shape<PresentationRow>({
+	testId: isNonEmptyString,
+	seq: isFiniteNumber,
+	kind: isOneOf(PRESENTATION_KINDS),
+	pointId: nullable(isString),
+	xDeg: isFiniteNumber,
+	yDeg: isFiniteNumber,
+	xPx: nullable(isFiniteNumber),
+	yPx: nullable(isFiniteNumber),
+	contrast: nullable(isFiniteNumber),
+	rgbRendered: nullable(tupleOfNumbers(3)) as Guard<[number, number, number] | null>,
+	onsetMs: isFiniteNumber,
+	offsetMs: isFiniteNumber,
+	framesShown: isFiniteNumber,
+	frameIntervalMsMean: isFiniteNumber,
+	frameIntervalMsMax: isFiniteNumber,
+	responseMs: nullable(isFiniteNumber),
+	responseSource: nullable(isOneOf(RESPONSE_SOURCES)),
+	isiMs: isFiniteNumber,
+	passNumber: isFiniteNumber,
+	classificationPass: nullable(isOneOf(CLASSIFICATION_PASSES))
+});
+
+export const isPointResultRow: Guard<PointResultRow> = shape<PointResultRow>({
+	testId: isNonEmptyString,
+	pointId: isNonEmptyString,
+	classification: isOneOf(POINT_CLASSIFICATIONS),
+	confidence: isOneOf(CONFIDENCES),
+	presentationsCount: isFiniteNumber
+});
+
+export const isSpuriousResponseRow: Guard<SpuriousResponseRow> = shape<SpuriousResponseRow>({
+	testId: isNonEmptyString,
+	timestampMs: isFiniteNumber,
+	responseSource: isOneOf(RESPONSE_SOURCES)
+});
+
+/** A bundle is well-formed only if every child row's `testId` matches the test's own id. */
+export function isTestBundle(v: unknown): v is TestBundle {
+	if (!isObject(v)) return false;
+	const test = v.test;
+	const presentations = v.presentations;
+	const pointResults = v.pointResults;
+	const spurious = v.spurious;
+	if (!isTestRecord(test)) return false;
+	if (!arrayOf(isPresentationRow, 20_000)(presentations)) return false;
+	if (!arrayOf(isPointResultRow, 200)(pointResults)) return false;
+	if (!arrayOf(isSpuriousResponseRow, 2_000)(spurious)) return false;
+	const testId = test.id;
+	return (
+		presentations.every((p) => p.testId === testId) &&
+		pointResults.every((p) => p.testId === testId) &&
+		spurious.every((s) => s.testId === testId)
+	);
+}
+
+function deepMergeUnknown(base: unknown, override: unknown): unknown {
+	if (isObject(base) && isObject(override)) {
+		const out: Record<string, unknown> = { ...base };
+		for (const key of Object.keys(override)) out[key] = deepMergeUnknown(base[key], override[key]);
+		return out;
+	}
+	return override === undefined ? base : override;
+}
+
+/**
+ * Accepts a caller-supplied `ConfigBundle` (e.g. the body of `POST /api/reprocess`) that may be
+ * partial or malformed. Each of `protocol`/`hillOfVision`/`grid` is used only if it is an object
+ * with a string `version`; its fields are then deep-merged onto the matching `DEFAULT_CONFIG`
+ * section so missing nested settings fall back to the shipped defaults instead of becoming
+ * `undefined` deep inside the classification engine. A section that fails the version check is
+ * replaced with the default section outright.
+ */
+export function coerceConfigBundle(input: unknown): ConfigBundle {
+	const obj = isObject(input) ? input : {};
+	const section = <K extends keyof ConfigBundle>(key: K): ConfigBundle[K] => {
+		const candidate = obj[key];
+		if (isObject(candidate) && isNonEmptyString(candidate.version)) {
+			return deepMergeUnknown(DEFAULT_CONFIG[key], candidate) as ConfigBundle[K];
+		}
+		return DEFAULT_CONFIG[key];
+	};
+	return { protocol: section('protocol'), hillOfVision: section('hillOfVision'), grid: section('grid') };
+}
+
+export function isSyncPushRequest(v: unknown): v is SyncPushRequest {
+	return shape<SyncPushRequest>({
+		deviceId: isNonEmptyString,
+		clientTimeUtc: isNonEmptyString,
+		patients: arrayOf(isPatientRecord, 500),
+		sessionChecks: arrayOf(isSessionCheckRecord, 500),
+		tests: arrayOf(isTestBundle, 200)
+	})(v);
+}

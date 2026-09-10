@@ -1,0 +1,39 @@
+/**
+ * Resolves `locals.user` from the session cookie, then gates `/api/**` (everything except
+ * `/api/auth/**`, which is public): 401 with no session, 403 if the route needs a higher role. A
+ * CSRF origin check runs first for any mutating `/api/**` request. The nightly backup scheduler is
+ * started once here, at server boot, when `BACKUP_ENABLED=1`.
+ */
+import type { Handle } from '@sveltejs/kit';
+import { getRepos } from '$lib/db';
+import { SESSION_COOKIE, resolveUserFromSessionCookie } from '$lib/server/auth/session';
+import { isAuthorized } from '$lib/server/auth/accessControl';
+import { isMutating, originMismatch } from '$lib/server/csrf';
+import { scheduleNightlyBackup } from '$lib/server/backup';
+
+scheduleNightlyBackup();
+
+function jsonError(status: number, message: string): Response {
+	return new Response(JSON.stringify({ error: message }), { status, headers: { 'content-type': 'application/json' } });
+}
+
+export const handle: Handle = async ({ event, resolve }) => {
+	const repos = getRepos();
+	const sessionId = event.cookies.get(SESSION_COOKIE);
+	event.locals.user = await resolveUserFromSessionCookie(repos, sessionId);
+
+	const { pathname } = event.url;
+	if (pathname.startsWith('/api/')) {
+		if (isMutating(event.request.method) && originMismatch(event.request, event.url)) {
+			return jsonError(403, 'Origin mismatch');
+		}
+
+		if (!pathname.startsWith('/api/auth/')) {
+			const user = event.locals.user;
+			if (!user || !user.active) return jsonError(401, 'Unauthorized');
+			if (!isAuthorized(user.role, pathname)) return jsonError(403, 'Forbidden');
+		}
+	}
+
+	return resolve(event);
+};

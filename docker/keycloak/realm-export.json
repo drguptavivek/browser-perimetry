@@ -1,0 +1,103 @@
+{
+  "realm": "perimetry",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "technician", "description": "Runs patient tests and registers patients." },
+      { "name": "supervisor", "description": "Technician permissions plus dashboard, exports, reprocessing, site-config approval." },
+      { "name": "admin", "description": "Supervisor permissions plus user management." }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "perimetry",
+      "name": "Perimetry screening app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "secret": "dev-secret-change-me",
+      "redirectUris": [
+        "http://localhost:3000/api/auth/oidc/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "site-attribute",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "site",
+            "claim.name": "site",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "false"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "tech-oidc",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "tech-oidc@example.test",
+      "firstName": "Test",
+      "lastName": "Technician",
+      "credentials": [
+        { "type": "password", "value": "tech123", "temporary": false }
+      ],
+      "realmRoles": ["technician"],
+      "attributes": {
+        "site": ["MAIN"]
+      }
+    },
+    {
+      "username": "supervisor-oidc",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "supervisor-oidc@example.test",
+      "firstName": "Test",
+      "lastName": "Supervisor",
+      "credentials": [
+        { "type": "password", "value": "super123", "temporary": false }
+      ],
+      "realmRoles": ["supervisor"],
+      "attributes": {
+        "site": ["MAIN"]
+      }
+    }
+  ]
+}

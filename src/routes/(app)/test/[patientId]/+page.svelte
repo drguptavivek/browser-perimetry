@@ -1,0 +1,912 @@
+<script lang="ts">
+	/**
+	 * Test session wizard: ?step=eye -> check -> run -> main run itself walks the runner through
+	 * demo -> anchor -> blindspot -> main internally (one full-screen canvas, see docs/ARCHITECTURE.md
+	 * "Test-session data flow") -> result. ssr is off (+page.ts) since everything here needs a browser
+	 * (Dexie, canvas, requestAnimationFrame, fullscreen).
+	 *
+	 * `?sim=1` swaps the human patient for a `SimulatedObserver` that answers through the same
+	 * `input.ts` key-event path a real press would take (see `setupSimulation`), and exposes
+	 * `window.__perimetry` once the test completes, so Playwright can measure real presentation
+	 * timing end to end without a human present.
+	 */
+	import { onDestroy, onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { ulid } from 'ulid';
+
+	import { createFullscreenController, type FullscreenController } from '$lib/canvas/fullscreen';
+	import { CanvasPresenter, type PresenterState } from '$lib/canvas/presenter';
+	import { measureRefreshHz } from '$lib/canvas/timing';
+	import { t } from '$lib/i18n';
+	import { speak } from '$lib/i18n/audio';
+	import { currentUser } from '$lib/offline/auth';
+	import { getDevice, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
+	import { syncNow } from '$lib/offline/sync';
+
+	import { TIER_ACTION } from '$lib/psychophysics/classification';
+	import { computeGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
+	import { expectedBlindSpot, fitGridToScreen, gridForEye, type GridFit } from '$lib/psychophysics/grid';
+	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
+	import { createRng, randomSeed } from '$lib/psychophysics/rng';
+	import { TestRunner } from '$lib/psychophysics/runner';
+	import { FIELDS, thresholdMap } from '$lib/psychophysics/fixtures/fields';
+	import { SimulatedObserver } from '$lib/psychophysics/simulation/observer';
+	import type { Eye, EyePoint, PointResult, TestResult, Trial } from '$lib/psychophysics/types';
+
+	import type {
+		DeviceRecord,
+		FixationTarget,
+		PatientRecord,
+		PointResultRow,
+		PresentationRow,
+		SessionCheckRecord,
+		SpuriousResponseRow,
+		TestBundle,
+		TestRecord
+	} from '$lib/domain';
+
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+	const patientId = $derived(data.patientId);
+
+	type Step = 'eye' | 'check' | 'run' | 'result';
+	const step = $derived(((page.url.searchParams.get('step') as Step | null) ?? 'eye') as Step);
+	const simMode = page.url.searchParams.get('sim') === '1';
+
+	function goStep(next: Step): void {
+		const url = new URL(page.url);
+		url.searchParams.set('step', next);
+		void goto(`${url.pathname}${url.search}`, { keepFocus: true, noScroll: true });
+	}
+
+	// -- patient + operator --
+	let patient = $state<PatientRecord | null>(null);
+	let loadingPatient = $state(true);
+	let operatorUserId = $state('unknown');
+
+	onMount(async () => {
+		patient = (await getPatient(patientId)) ?? null;
+		loadingPatient = false;
+		const u = await currentUser();
+		if (u) operatorUserId = u.user.userId;
+		const priorTests = await listTestsForPatient(patientId);
+		const today = new Date().toISOString().slice(0, 10);
+		const odDoneToday = priorTests.some((rec) => rec.eye === 'OD' && rec.testDate === today && rec.completedAt);
+		if (odDoneToday) eye = 'OS';
+	});
+
+	// -- step: eye --
+	let nearCorrection = $state(false);
+	let eye = $state<Eye>('OD');
+	let fixationTarget = $state<FixationTarget>('standard');
+	let occluderChecked = $state(false);
+	let chinRestChecked = $state(false);
+	let testDate = $state(new Date().toISOString().slice(0, 10));
+
+	const eyeStepComplete = $derived(occluderChecked && chinRestChecked && testDate.length > 0);
+
+	// -- step: check --
+	let existingDevice = $state<DeviceRecord | null>(null);
+	let diagonalIn = $state<number | null>(null);
+	let checklist = $state([false, false, false, false]);
+	const checklistDone = $derived(checklist.every(Boolean));
+	const diagonalConfirmed = $derived(diagonalIn !== null && Number.isFinite(diagonalIn) && diagonalIn > 0);
+
+	let measuredRefreshHz = $state<number | null>(null);
+
+	const STRIPE_50 = 'repeating-linear-gradient(to right, #000 0, #000 1px, #fff 1px, #fff 2px)';
+	const STRIPE_25 = 'repeating-linear-gradient(to right, #000 0, #000 3px, #fff 3px, #fff 4px)';
+
+	let gammaStage = $state<'50' | '25' | 'done'>('50');
+	let grey50 = $state(0.5);
+	let grey25 = $state(0.35);
+	let gammaAttempt = $state(1);
+	let gammaResult = $state<GammaEstimate | null>(null);
+	let gammaBlocked = $state(false);
+	const gammaPatchValue = $derived(Math.round((gammaStage === '50' ? grey50 : grey25) * 255));
+
+	let darkStepsOk = $state<boolean | null>(null);
+	let angleOk = $state<boolean | null>(null);
+	let ambientOk = $state<boolean | null>(null);
+
+	const gammaUsed = $derived(gammaResult && !gammaResult.rejection ? gammaResult.gammaUsed : 2.2);
+	const DARK_STEP_LINEAR = [0.02, 0.04, 0.06, 0.08, 0.1];
+	const darkStepRgb = $derived(DARK_STEP_LINEAR.map((v) => encode8(v, gammaUsed)));
+
+	const checkComplete = $derived(
+		checklistDone &&
+			diagonalConfirmed &&
+			gammaResult !== null &&
+			gammaResult.rejection === null &&
+			darkStepsOk === true &&
+			angleOk !== null &&
+			ambientOk === true
+	);
+
+	onMount(async () => {
+		existingDevice = (await getDevice()) ?? null;
+		if (existingDevice) diagonalIn = existingDevice.diagonalIn;
+		measuredRefreshHz = (await measureRefreshHz()).hz;
+	});
+
+	function onGammaSlide(e: Event): void {
+		const v = Number((e.currentTarget as HTMLInputElement).value);
+		if (gammaStage === '50') grey50 = v;
+		else if (gammaStage === '25') grey25 = v;
+	}
+
+	function onGammaNext(): void {
+		if (gammaStage === '50') {
+			gammaStage = '25';
+			return;
+		}
+		const est = estimateGamma(grey50, grey25);
+		gammaResult = est;
+		if (est.rejection) {
+			if (gammaAttempt >= 2) {
+				gammaBlocked = true;
+			} else {
+				gammaAttempt++;
+				gammaStage = '50';
+			}
+		} else {
+			gammaStage = 'done';
+		}
+	}
+
+	let geom = $state<ScreenGeometry | null>(null);
+	let gridFit = $state<GridFit | null>(null);
+	let sessionCheck = $state<SessionCheckRecord | null>(null);
+	let device = $state<DeviceRecord | null>(null);
+
+	async function finishCheck(): Promise<void> {
+		if (!checkComplete || !patient || !gammaResult || diagonalIn === null) return;
+		const gamma = gammaResult;
+		const cssWidth = window.innerWidth;
+		const cssHeight = window.innerHeight;
+		const dpr = window.devicePixelRatio || 1;
+		geom = computeGeometry({ diagonalIn, cssWidth, cssHeight, dpr });
+		gridFit = fitGridToScreen(eye, geom);
+
+		const savedDevice = await saveDevice({
+			id: existingDevice?.id,
+			siteId: patient.siteId,
+			label: existingDevice?.label ?? navigator.platform ?? 'device',
+			diagonalIn,
+			cssWidth,
+			cssHeight,
+			dpr,
+			platform: navigator.platform,
+			userAgent: navigator.userAgent,
+			measuredRefreshHz,
+			createdAt: existingDevice?.createdAt ?? new Date().toISOString(),
+			lastSeen: new Date().toISOString()
+		});
+		existingDevice = savedDevice;
+		device = savedDevice;
+
+		const check: SessionCheckRecord = {
+			id: ulid(),
+			deviceId: savedDevice.id,
+			technicianId: operatorUserId,
+			gamma1: gamma.gamma1,
+			gamma2: gamma.gamma2,
+			gammaUsed: gamma.gammaUsed,
+			darkStepsOk: darkStepsOk === true,
+			angleOk: angleOk === true,
+			ambientOk: ambientOk === true,
+			timestamp: new Date().toISOString()
+		};
+		await saveSessionCheck(check);
+		sessionCheck = check;
+		goStep('run');
+	}
+
+	// -- step: run --
+	let canvasEl = $state<HTMLCanvasElement | null>(null);
+	let presenter: CanvasPresenter | null = null;
+	let runner: TestRunner | null = null;
+	let presenterState = $state<PresenterState | null>(null);
+	let fullscreen: FullscreenController | null = null;
+	let started = $state(false);
+	let sessionStartedAt: string | null = null;
+	let escArmed = $state(false);
+	let escTimer: ReturnType<typeof setTimeout> | null = null;
+	let restCountdown = $state<number | null>(null);
+	let restTimer: ReturnType<typeof setInterval> | null = null;
+	let unsubscribePresenter: (() => void) | null = null;
+	let result = $state<TestResult | null>(null);
+	let resultEye = $state<Eye>('OD');
+
+	let activePhase = $state<string | null>(null);
+	let activePause = $state<'fixation_losses' | 'false_positives' | null>(null);
+	let activeRestOffer = $state(false);
+	let lastHandledEvent: PresenterState['lastEvent'] = null;
+
+	function phaseIntroKey(phase: string): string {
+		switch (phase) {
+			case 'demo':
+				return 'patient.demo_intro';
+			case 'anchor':
+				return 'patient.anchor_intro';
+			case 'blindspot':
+				return 'patient.blindspot_intro';
+			case 'main':
+				return 'patient.main_intro';
+			default:
+				return 'patient.instruction_main';
+		}
+	}
+
+	function setupSimulation(r: TestRunner, simEye: Eye, ageYears: number): { onTrialStart: (trial: Trial, onsetMs: number) => void } {
+		const rng = createRng(42);
+		const tm = thresholdMap(FIELDS.normal, { eye: simEye, ageYears, fovealContrast: 0.15 });
+		const bs = expectedBlindSpot(simEye);
+		const observer = new SimulatedObserver(
+			{
+				logThresholdByPoint: tm.byPoint,
+				fovealLogThreshold: tm.fovealLog,
+				sigma: 0.12,
+				falsePositiveRate: 0.02,
+				lapseRate: 0.02,
+				fixationLossRate: 0.05,
+				latencyMeanMs: 320,
+				latencySdMs: 70,
+				offGridLogThreshold: tm.fovealLog + 0.06 * 15,
+				blindSpot: { x: bs.x, y: bs.y, radius: 2.6 }
+			},
+			rng
+		);
+		return {
+			onTrialStart(trial: Trial): void {
+				const latency = observer.respond(trial, r.cfg.protocol.response_window_ms);
+				if (latency === null) return;
+				setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })), latency);
+			}
+		};
+	}
+
+	async function startTest(): Promise<void> {
+		if (!canvasEl || !geom || !gridFit || !patient || !sessionCheck) return;
+		started = true;
+		fullscreen = createFullscreenController();
+		await fullscreen.request();
+
+		runner = new TestRunner({
+			eye,
+			ageYears: patient.age,
+			points: gridFit.points,
+			gridVariant: gridFit.variant,
+			omittedPoints: gridFit.omitted,
+			angleOk: angleOk === true,
+			seed: randomSeed()
+		});
+
+		const sim = simMode ? setupSimulation(runner, eye, patient.age) : null;
+		const estimatedTrials = gridFit.points.length * 2 + 40;
+
+		presenter = new CanvasPresenter({
+			canvas: canvasEl,
+			runner,
+			geom,
+			gamma: sessionCheck.gammaUsed,
+			fixationTarget,
+			estimatedTrials,
+			fullscreen,
+			onTrialStart: sim?.onTrialStart
+		});
+
+		sessionStartedAt = new Date().toISOString();
+		unsubscribePresenter = presenter.state.subscribe((s) => {
+			presenterState = s;
+			handlePresenterEvent(s);
+		});
+		window.addEventListener('keydown', onOperatorKeydown);
+		presenter.start();
+
+		if (simMode) {
+			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: null };
+		}
+	}
+
+	function handlePresenterEvent(s: PresenterState): void {
+		if (s.lastEvent === lastHandledEvent) return;
+		lastHandledEvent = s.lastEvent;
+		const ev = s.lastEvent;
+		if (!ev) return;
+		if (ev.type === 'phase') {
+			activePhase = ev.phase;
+			void speak(phaseIntroKey(ev.phase)).then(() => {
+				activePhase = null;
+				presenter?.phaseAudioDone();
+			});
+		} else if (ev.type === 'pause') {
+			activePause = ev.reason;
+			void speak(ev.reason === 'fixation_losses' ? 'patient.pause_fixation' : 'patient.pause_fp');
+		} else if (ev.type === 'rest_offer') {
+			activeRestOffer = true;
+			void speak('patient.rest_offer');
+		} else if (ev.type === 'done') {
+			void speak('patient.done').then(() => void finishTest());
+		}
+	}
+
+	function onOperatorKeydown(e: KeyboardEvent): void {
+		if (e.key !== 'Escape') return;
+		if (escArmed) {
+			escArmed = false;
+			if (escTimer) clearTimeout(escTimer);
+			presenter?.abort('operator');
+		} else {
+			escArmed = true;
+			escTimer = setTimeout(() => (escArmed = false), 2000);
+		}
+	}
+
+	function onResumeFromPause(): void {
+		activePause = null;
+		presenter?.resumeFromPause();
+	}
+
+	function onDeclineRest(): void {
+		activeRestOffer = false;
+		presenter?.declineRest();
+	}
+
+	function onTakeRest(): void {
+		activeRestOffer = false;
+		restCountdown = 10;
+		restTimer = setInterval(() => {
+			if (restCountdown === null) return;
+			restCountdown -= 1;
+			if (restCountdown <= 0) {
+				if (restTimer) clearInterval(restTimer);
+				restTimer = null;
+				restCountdown = null;
+				presenter?.finishRest();
+			}
+		}, 1000);
+	}
+
+	async function finishTest(): Promise<void> {
+		if (!runner || !patient || !sessionCheck || !device || !geom || !sessionStartedAt) return;
+		const r = runner.result();
+		result = r;
+		resultEye = eye;
+		const completedAt = new Date().toISOString();
+		const durationS = (new Date(completedAt).getTime() - new Date(sessionStartedAt).getTime()) / 1000;
+		const testId = ulid();
+
+		const test: TestRecord = {
+			id: testId,
+			patientId: patient.id,
+			testDate,
+			technicianId: operatorUserId,
+			deviceId: device.id,
+			sessionCheckId: sessionCheck.id,
+			eye,
+			nearCorrection,
+			fixationTarget,
+			gridVariant: r.gridVariant,
+			omittedPoints: r.omittedPoints,
+			viewingDistanceMm: geom.viewingDistanceMm,
+			backgroundFraction: BACKGROUND_FRACTION,
+			cMaxDevice: C_MAX_DEVICE,
+			cF: r.cF,
+			anchorStatus: r.anchorStatus,
+			anchorPresentations: r.anchorPresentations,
+			blindSpotXy: r.blindSpotXY,
+			blindSpotStatus: r.blindSpotStatus,
+			reliable: r.reliability.reliable,
+			flCount: r.reliability.flCount,
+			flTotal: r.reliability.flTotal,
+			fpCount: r.reliability.fpCount,
+			fpTotal: r.reliability.fpTotal,
+			fnCount: r.reliability.fnCount,
+			fnTotal: r.reliability.fnTotal,
+			pauses: r.reliability.pauses,
+			abortReason: r.abortReason,
+			rangeLimited: r.rangeLimited,
+			fullscreenStatus: presenterState?.fullscreenStatus ?? 'unavailable',
+			tier: r.tier,
+			priority: r.tier === 'RED',
+			durationS,
+			appVersion: __APP_VERSION__,
+			configVersion: r.configVersion,
+			syncStatus: 'pending',
+			startedAt: sessionStartedAt,
+			completedAt
+		};
+
+		const presentations: PresentationRow[] = runner.presentations.map((p) => ({
+			testId,
+			seq: p.seq,
+			kind: p.kind,
+			pointId: p.pointId,
+			xDeg: p.xDeg,
+			yDeg: p.yDeg,
+			xPx: p.xPx,
+			yPx: p.yPx,
+			contrast: p.contrast,
+			rgbRendered: p.rgbRendered,
+			onsetMs: p.onsetMs,
+			offsetMs: p.offsetMs,
+			framesShown: p.framesShown,
+			frameIntervalMsMean: p.frameIntervalMeanMs,
+			frameIntervalMsMax: p.frameIntervalMaxMs,
+			responseMs: p.responseMs,
+			responseSource: p.responseSource,
+			isiMs: p.isiMs,
+			passNumber: p.passNumber,
+			classificationPass: p.classificationPass
+		}));
+		const pointResults: PointResultRow[] = r.points.map((p) => ({ testId, ...p }));
+		const spurious: SpuriousResponseRow[] = runner.spurious.map((s) => ({ testId, ...s }));
+
+		const bundle: TestBundle = { test, presentations, pointResults, spurious };
+		await saveTestBundle(bundle);
+		void syncNow();
+
+		if (simMode) {
+			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: r };
+		}
+
+		cleanupRunStep();
+		goStep('result');
+	}
+
+	function cleanupRunStep(): void {
+		window.removeEventListener('keydown', onOperatorKeydown);
+		unsubscribePresenter?.();
+		unsubscribePresenter = null;
+		if (restTimer) clearInterval(restTimer);
+		restTimer = null;
+		if (escTimer) clearTimeout(escTimer);
+		escTimer = null;
+	}
+
+	onDestroy(() => {
+		cleanupRunStep();
+		presenter?.stop();
+	});
+
+	function continueOtherEye(): void {
+		result = null;
+		presenter = null;
+		runner = null;
+		presenterState = null;
+		started = false;
+		sessionStartedAt = null;
+		gridFit = null;
+		geom = null;
+		eye = eye === 'OD' ? 'OS' : 'OD';
+		goStep('eye');
+	}
+
+	// -- step: result --
+	const displayPoints = $derived(result ? gridForEye(resultEye).filter((p) => !result!.omittedPoints.includes(p.id)) : []);
+
+	function markerFor(pr: PointResult): { shape: 'dot' | 'triangle' | 'square' | 'none'; hollow: boolean } {
+		const hollow = pr.confidence === 'low';
+		if (pr.classification === 'normal') return { shape: 'dot', hollow };
+		if (pr.classification === 'relative') return { shape: 'triangle', hollow };
+		if (pr.classification === 'absolute') return { shape: 'square', hollow };
+		return { shape: 'none', hollow };
+	}
+
+	function trianglePoints(p: EyePoint, r: number): string {
+		const cx = p.x;
+		const cy = -p.y;
+		return `${cx},${cy - r} ${cx - r},${cy + r} ${cx + r},${cy + r}`;
+	}
+
+	function squarePoints(p: EyePoint, r: number): string {
+		const cx = p.x;
+		const cy = -p.y;
+		return `${cx - r},${cy - r} ${cx + r},${cy - r} ${cx + r},${cy + r} ${cx - r},${cy + r}`;
+	}
+</script>
+
+{#if loadingPatient}
+	<p class="wizard-status">{t('common.loading')}</p>
+{:else if !patient}
+	<p class="wizard-status">Patient not found.</p>
+{:else if step === 'eye'}
+	<section class="wizard-step">
+		<h1>{t('operator.eye.title')}</h1>
+		<p>{t('operator.eye.subtitle')}</p>
+		<p class="patient-summary">{patient.name} &middot; UHID {patient.uhid} &middot; {patient.age}y</p>
+
+		<label class="control"><input type="checkbox" bind:checked={nearCorrection} /> {t('operator.eye.near_correction')}</label>
+
+		<fieldset>
+			<legend>Eye</legend>
+			<label class="control"><input type="radio" name="eye" value="OD" bind:group={eye} /> {t('operator.eye.eye_od')}</label>
+			<label class="control"><input type="radio" name="eye" value="OS" bind:group={eye} /> {t('operator.eye.eye_os')}</label>
+		</fieldset>
+
+		<fieldset>
+			<legend>Fixation</legend>
+			<label class="control"
+				><input type="radio" name="fixation" value="standard" bind:group={fixationTarget} /> {t('operator.eye.fixation_standard')}</label
+			>
+			<label class="control"
+				><input type="radio" name="fixation" value="large" bind:group={fixationTarget} /> {t('operator.eye.fixation_large')}</label
+			>
+		</fieldset>
+
+		<label class="control"><input type="checkbox" bind:checked={occluderChecked} /> {t('operator.eye.checklist_occluder')}</label>
+		<label class="control"><input type="checkbox" bind:checked={chinRestChecked} /> {t('operator.eye.checklist_chin_rest')}</label>
+
+		<label class="control field">
+			{t('operator.eye.test_date_label')}
+			<input type="date" bind:value={testDate} />
+		</label>
+
+		<button type="button" class="primary" disabled={!eyeStepComplete} onclick={() => goStep('check')}>
+			{t('operator.eye.continue')}
+		</button>
+	</section>
+{:else if step === 'check'}
+	<section class="wizard-step">
+		<h1>{t('operator.check.title')}</h1>
+
+		{#each [0, 1, 2, 3] as i (i)}
+			<label class="control">
+				<input type="checkbox" data-testid={`check-item-${i + 1}`} bind:checked={checklist[i]} />
+				{t(`operator.check.item${i + 1}`)}
+			</label>
+		{/each}
+
+		<label class="control field">
+			{t('operator.check.diagonal_label')}
+			<input type="number" min="1" step="0.1" data-testid="check-diagonal" bind:value={diagonalIn} />
+		</label>
+		<p class="hint">{t('operator.check.diagonal_hint')}</p>
+
+		{#if checklistDone && diagonalConfirmed}
+			<div class="check-block">
+				<h2>{t('operator.check.gamma_title')}</h2>
+				{#if gammaBlocked}
+					<p class="error">{t('operator.check.gamma_failed')}</p>
+				{:else if gammaStage !== 'done'}
+					<p>{gammaStage === '50' ? t('operator.check.gamma_instructions_50') : t('operator.check.gamma_instructions_25')}</p>
+					<div class="gamma-patches">
+						<div class="gamma-solid" style={`background: rgb(${gammaPatchValue}, ${gammaPatchValue}, ${gammaPatchValue})`}></div>
+						<div class="gamma-stripes" style={`background-image: ${gammaStage === '50' ? STRIPE_50 : STRIPE_25}`}></div>
+					</div>
+					<label class="control field">
+						{t('operator.check.gamma_slider_label')}
+						<input
+							type="range"
+							min="0.01"
+							max="0.99"
+							step="0.01"
+							data-testid="gamma-slider"
+							value={gammaStage === '50' ? grey50 : grey25}
+							oninput={onGammaSlide}
+						/>
+					</label>
+					{#if gammaResult?.rejection}
+						<p class="error">{t('operator.check.gamma_retry')}</p>
+					{/if}
+					<button type="button" data-testid="gamma-next" onclick={onGammaNext}>{t('operator.check.gamma_next')}</button>
+				{:else}
+					<p>&#10003;</p>
+				{/if}
+			</div>
+		{/if}
+
+		{#if gammaResult && !gammaResult.rejection}
+			<div class="check-block">
+				<h2>{t('operator.check.dark_steps_title')}</h2>
+				<p>{t('operator.check.dark_steps_instructions')}</p>
+				<div class="dark-steps-row">
+					{#each darkStepRgb as v (v)}
+						<div class="dark-step-swatch" style={`background: rgb(${v}, ${v}, ${v})`}></div>
+					{/each}
+				</div>
+				{#if darkStepsOk === false}
+					<p class="error">{t('operator.check.dark_steps_failed')}</p>
+				{/if}
+				<button type="button" data-testid="dark-steps-ok" onclick={() => (darkStepsOk = true)}>
+					{t('operator.check.dark_steps_confirm')}
+				</button>
+				<button type="button" onclick={() => (darkStepsOk = false)}>{t('common.no')}</button>
+			</div>
+		{/if}
+
+		{#if darkStepsOk}
+			<div class="check-block">
+				<h2>{t('operator.check.angle_title')}</h2>
+				<p>{t('operator.check.angle_instructions')}</p>
+				<button type="button" data-testid="angle-ok" onclick={() => (angleOk = true)}>{t('operator.check.angle_ok')}</button>
+				<button type="button" data-testid="angle-not-ok" onclick={() => (angleOk = false)}>{t('operator.check.angle_not_ok')}</button>
+			</div>
+		{/if}
+
+		{#if angleOk !== null}
+			<div class="check-block">
+				<h2>{t('operator.check.ambient_title')}</h2>
+				<p>{t('operator.check.ambient_instructions')}</p>
+				<button type="button" data-testid="ambient-ok" onclick={() => (ambientOk = true)}>{t('operator.check.ambient_ok')}</button>
+			</div>
+		{/if}
+
+		<button type="button" class="primary" data-testid="check-done" disabled={!checkComplete} onclick={finishCheck}>
+			{t('operator.check.done')}
+		</button>
+	</section>
+{:else if step === 'run'}
+	<div class="run-stage">
+		<canvas data-testid="test-canvas" bind:this={canvasEl}></canvas>
+
+		{#if !started}
+			<button type="button" class="overlay-button" data-testid="test-start" onclick={startTest}>
+				{t('operator.run.start')}
+			</button>
+		{/if}
+
+		{#if presenterState}
+			<div class="hud">
+				<progress value={presenterState.progress} max="1"></progress>
+				<span>{presenterState.trialsDone} / {presenterState.estimatedTrials}</span>
+			</div>
+		{/if}
+
+		{#if activePhase}
+			<div class="caption">{t(phaseIntroKey(activePhase))}</div>
+		{/if}
+
+		{#if presenterState?.pausedForFullscreen}
+			<div class="overlay">
+				<h2>{t('operator.run.fullscreen_lost_title')}</h2>
+				<p>{t('operator.run.fullscreen_lost_body')}</p>
+				<button type="button" onclick={() => fullscreen?.request()}>{t('operator.run.fullscreen_retry')}</button>
+				<button type="button" onclick={() => presenter?.continueWithoutFullscreen()}>{t('operator.run.fullscreen_continue')}</button>
+			</div>
+		{/if}
+
+		{#if activePause}
+			<div class="overlay">
+				<h2>{activePause === 'fixation_losses' ? t('operator.run.paused_fixation_title') : t('operator.run.paused_fp_title')}</h2>
+				<p>{t('operator.run.paused_body')}</p>
+				<button type="button" onclick={onResumeFromPause}>{t('operator.run.resume')}</button>
+			</div>
+		{/if}
+
+		{#if activeRestOffer}
+			<div class="overlay">
+				<h2>{t('operator.run.rest_offer_title')}</h2>
+				<p>{t('operator.run.rest_offer_body')}</p>
+				<button type="button" onclick={onDeclineRest}>{t('operator.run.rest_decline')}</button>
+				<button type="button" onclick={onTakeRest}>{t('operator.run.rest_take')}</button>
+			</div>
+		{/if}
+
+		{#if restCountdown !== null}
+			<div class="overlay">
+				<p>{t('operator.run.rest_counting_down', { seconds: restCountdown })}</p>
+			</div>
+		{/if}
+
+		{#if escArmed}
+			<div class="overlay small">
+				<p>{t('operator.run.abort_confirm_body')}</p>
+			</div>
+		{/if}
+	</div>
+{:else if step === 'result'}
+	{#if result}
+		<section class="wizard-step result-step">
+			<h1>{t('operator.result.title')}</h1>
+			<p class="tier-badge" data-testid="result-tier" data-tier={result.tier}>{result.tier}</p>
+			<p>{TIER_ACTION[result.tier]}</p>
+
+			{#if result.abortReason}
+				<p class="warning">{t('operator.result.aborted_warning')}</p>
+			{/if}
+			{#if result.rangeLimited}
+				<p class="warning">{t('operator.result.range_limited_warning')}</p>
+			{/if}
+
+			<h2>{t('operator.result.reliability_title')}</h2>
+			<ul>
+				<li>{t('operator.result.fixation_losses')}: {result.reliability.flCount}/{result.reliability.flTotal}</li>
+				<li>{t('operator.result.false_positives')}: {result.reliability.fpCount}/{result.reliability.fpTotal}</li>
+				<li>{t('operator.result.false_negatives')}: {result.reliability.fnCount}/{result.reliability.fnTotal}</li>
+			</ul>
+			<p>{t('operator.result.anchor_status_label')}: {t(`operator.result.anchor_status_${result.anchorStatus}`)}</p>
+
+			<svg viewBox="-32 -32 64 64" class="point-map" role="img" aria-label="Visual field point map">
+				{#each displayPoints as p (p.id)}
+					{@const pr = result.points.find((x) => x.pointId === p.id)}
+					{#if pr}
+						{@const m = markerFor(pr)}
+						{#if m.shape === 'dot'}
+							<circle cx={p.x} cy={-p.y} r="1.4" fill={m.hollow ? 'none' : 'currentColor'} stroke="currentColor" />
+						{:else if m.shape === 'triangle'}
+							<polygon points={trianglePoints(p, 1.8)} fill={m.hollow ? 'none' : 'currentColor'} stroke="currentColor" />
+						{:else if m.shape === 'square'}
+							<polygon points={squarePoints(p, 1.6)} fill={m.hollow ? 'none' : 'currentColor'} stroke="currentColor" />
+						{:else}
+							<text x={p.x} y={-p.y} font-size="2" text-anchor="middle">&times;</text>
+						{/if}
+					{/if}
+				{/each}
+				<circle cx={result.blindSpotXY.x} cy={-result.blindSpotXY.y} r="2.2" class="blind-spot-marker" fill="none" stroke-dasharray="1,1" />
+			</svg>
+
+			<div class="actions">
+				<button type="button" data-testid="result-next-eye" onclick={continueOtherEye}>{t('operator.result.next_eye')}</button>
+				<button type="button" class="primary" data-testid="result-finish" onclick={() => goto('/')}>{t('operator.result.finish')}</button>
+			</div>
+		</section>
+	{:else}
+		<p class="wizard-status">No result to show for this session.</p>
+	{/if}
+{/if}
+
+<style>
+	.wizard-step {
+		max-width: 40rem;
+		margin: 0 auto;
+		padding: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.control {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 56px;
+	}
+
+	.control input[type='checkbox'],
+	.control input[type='radio'] {
+		width: 1.5rem;
+		height: 1.5rem;
+	}
+
+	.field {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	button {
+		min-height: 56px;
+		min-width: 56px;
+		padding: 0 1.25rem;
+		font-size: 1rem;
+		cursor: pointer;
+	}
+
+	button.primary {
+		font-weight: 600;
+	}
+
+	.error {
+		color: #b00020;
+	}
+
+	.warning {
+		color: #9a6700;
+	}
+
+	.check-block {
+		border-top: 1px solid #ccc;
+		padding-top: 0.75rem;
+	}
+
+	.gamma-patches {
+		display: flex;
+		gap: 0.5rem;
+		height: 4rem;
+	}
+
+	.gamma-solid,
+	.gamma-stripes {
+		flex: 1;
+		height: 100%;
+	}
+
+	.dark-steps-row {
+		display: flex;
+	}
+
+	.dark-step-swatch {
+		flex: 1;
+		height: 4rem;
+	}
+
+	.run-stage {
+		position: fixed;
+		inset: 0;
+		background: #000;
+	}
+
+	.run-stage canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	.overlay-button {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+	}
+
+	.overlay {
+		position: absolute;
+		inset: 10% 15%;
+		background: rgba(20, 20, 20, 0.95);
+		color: #fff;
+		padding: 1.5rem;
+		border-radius: 0.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		align-items: flex-start;
+		justify-content: center;
+	}
+
+	.overlay.small {
+		inset: auto 10% 10% auto;
+		padding: 0.75rem 1rem;
+	}
+
+	.hud {
+		position: absolute;
+		top: 0.5rem;
+		left: 0.5rem;
+		right: 0.5rem;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		color: #fff;
+	}
+
+	.hud progress {
+		flex: 1;
+	}
+
+	.caption {
+		position: absolute;
+		bottom: 2rem;
+		left: 10%;
+		right: 10%;
+		text-align: center;
+		color: #fff;
+		font-size: 1.25rem;
+	}
+
+	.tier-badge {
+		display: inline-block;
+		font-size: 1.5rem;
+		font-weight: 700;
+		padding: 0.25rem 1rem;
+		border-radius: 0.5rem;
+		border: 2px solid currentColor;
+	}
+
+	.point-map {
+		width: 100%;
+		max-width: 24rem;
+		color: #333;
+	}
+
+	.blind-spot-marker {
+		color: #666;
+	}
+
+	.actions {
+		display: flex;
+		gap: 1rem;
+	}
+</style>

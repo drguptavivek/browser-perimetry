@@ -1,0 +1,66 @@
+# Local/dev stack. Environment variables below are documented in README.md and docs/ARCHITECTURE.md
+# (there is no .env.example in the repo yet); override any of them with a `.env` file at the repo root
+# (docker compose reads it automatically) rather than editing this file.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '3000:3000'
+    volumes:
+      - perimetry-data:/data
+    environment:
+      # --- core ---
+      DATABASE_URL: /data/perimetry.db
+      PORT: '3000'
+      # adapter-node needs its own origin to validate non-GET request origins (SvelteKit CSRF check).
+      ORIGIN: http://localhost:3000
+      # --- OIDC (Keycloak) ---
+      # The app container resolves the issuer server-to-server (discovery, token exchange); the
+      # browser is redirected to the same issuer URL for the authorization step. host.docker.internal
+      # (mapped below via extra_hosts, portable to Linux via Docker >=20.10's host-gateway) lets the
+      # app container reach the host-published Keycloak port under the same hostname the browser uses
+      # via localhost, since Keycloak's issuer metadata is generated from the request's own Host header.
+      OIDC_ISSUER: http://host.docker.internal:8080/realms/perimetry
+      OIDC_CLIENT_ID: perimetry
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-dev-secret-change-me}
+      OIDC_ROLE_CLAIM: roles
+      OIDC_SITE_CLAIM: site
+      # --- backup (src/lib/server/backup.ts) ---
+      BACKUP_ENABLED: '0'
+      BACKUP_DIR: /data/backups
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on:
+      - keycloak
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ['start-dev', '--import-realm']
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - '8080:8080'
+    volumes:
+      - ./docker/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  # Postgres portability target (docs/protocol.md's Postgres-portable schema; drizzle.pg.config.ts;
+  # CI's pg-portability job). Not started by a plain `docker compose up` — opt in with
+  # `docker compose --profile pg up postgres`.
+  postgres:
+    image: postgres:16-alpine
+    profiles: ['pg']
+    environment:
+      POSTGRES_USER: perimetry
+      POSTGRES_PASSWORD: perimetry
+      POSTGRES_DB: perimetry
+    ports:
+      - '5432:5432'
+    volumes:
+      - perimetry-pg-data:/var/lib/postgresql/data
+
+volumes:
+  perimetry-data:
+  perimetry-pg-data:

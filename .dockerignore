@@ -1,0 +1,17 @@
+node_modules
+.svelte-kit
+build
+data
+.git
+.github
+.vscode
+tests
+playwright-report
+test-results
+*.log
+.env
+.env.*
+!.env.example
+docker
+Dockerfile
+docker-compose.yml
