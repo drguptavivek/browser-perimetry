@@ -15,7 +15,8 @@ export type InputListener = (response: InputResponse) => void;
 /**
  * Keys that count as a patient response: any printable character (covers Space), Enter, and the
  * keys common Bluetooth clickers send (page/arrow keys). `keydown.repeat` is ignored so holding a
- * key down cannot generate a stream of responses.
+ * key down cannot generate a stream of responses. Escape and modifier keys are operator keys and
+ * never count. Any mouse button, a touchpad press (a pointerdown) and a touch also count.
  */
 function isResponseKey(e: KeyboardEvent): boolean {
 	if (e.key.length === 1) return true;
@@ -40,11 +41,19 @@ export class ResponseCapture {
 		this.emit('key');
 	};
 
-	private readonly onPointerDown = (): void => {
+	/** Clicks and taps on operator controls (pause / rest / fullscreen overlays) are not patient responses. */
+	private static isOperatorControl(e: Event): boolean {
+		const el = e.target as HTMLElement | null;
+		return !!el?.closest?.('button, input, select, a, [data-operator]');
+	}
+
+	private readonly onPointerDown = (e: PointerEvent): void => {
+		if (ResponseCapture.isOperatorControl(e)) return;
 		this.emit('pointer');
 	};
 
-	private readonly onTouchStart = (): void => {
+	private readonly onTouchStart = (e: TouchEvent): void => {
+		if (ResponseCapture.isOperatorControl(e)) return;
 		this.emit('touch');
 	};
 

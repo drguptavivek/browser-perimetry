@@ -18,6 +18,11 @@ function jsonError(status: number, message: string): Response {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	// Optional static assets probed by the client (audio clips, favicon): answer a plain 404 instead of
+	// rendering an error page for them.
+	if (event.url.pathname.startsWith('/audio/') || event.url.pathname === '/favicon.ico') {
+		return new Response(null, { status: 404 });
+	}
 	const repos = getRepos();
 	const sessionId = event.cookies.get(SESSION_COOKIE);
 	event.locals.user = await resolveUserFromSessionCookie(repos, sessionId);

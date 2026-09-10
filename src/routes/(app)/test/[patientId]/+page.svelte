@@ -382,7 +382,10 @@
 		if (!canvasEl || !geom || !gridFit || !patient || !sessionCheck) return;
 		started = true;
 		fullscreen = createFullscreenController();
-		await fullscreen.request();
+		// Ask for full screen from the click, but never block on it: some embedded browsers neither grant
+		// nor reject the request. The controller reports a later grant via fullscreenchange and the
+		// presenter repaints at the new size.
+		await Promise.race([fullscreen.request(), new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
 
 		runner = new TestRunner({
 			eye,
@@ -705,22 +708,22 @@
 					<div class="gamma-patches">
 						<GammaPatch grey={currentGrey} density={gammaStage === '50' ? 2 : 4} sizePx={280} />
 					</div>
-					<label class="control field">
+					<label class="control field gamma-slider-field">
 						{t('operator.check.gamma_slider_label')}
 						<input
 							type="range"
 							min="0.01"
 							max="0.99"
-							step="0.005"
+							step="0.002"
 							data-testid="gamma-slider"
 							value={currentGrey}
 							oninput={onGammaSlide}
 						/>
 					</label>
 					<div class="gamma-fine">
-						<button type="button" data-testid="gamma-minus" onclick={() => nudgeGamma(-0.005)} aria-label="darker">−</button>
+						<button type="button" data-testid="gamma-minus" onclick={() => nudgeGamma(-0.002)} aria-label="darker">−</button>
 						<span>{currentGrey.toFixed(3)}</span>
-						<button type="button" data-testid="gamma-plus" onclick={() => nudgeGamma(0.005)} aria-label="lighter">+</button>
+						<button type="button" data-testid="gamma-plus" onclick={() => nudgeGamma(0.002)} aria-label="lighter">+</button>
 					</div>
 					<p class="hint">{t('operator.check.gamma_hint')}</p>
 					{#if gammaResult?.rejection}
@@ -774,7 +777,8 @@
 		</button>
 	</section>
 {:else if step === 'run'}
-	<div class="run-stage">
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="run-stage" oncontextmenu={(e) => e.preventDefault()}>
 		<canvas data-testid="test-canvas" bind:this={canvasEl} style={`background: rgb(${bgRgb}, ${bgRgb}, ${bgRgb})`}></canvas>
 
 		{#if !started}
@@ -949,6 +953,19 @@
 		margin: 1rem 0;
 	}
 
+	.gamma-slider-field {
+		width: 100%;
+	}
+	.gamma-slider-field input[type='range'] {
+		width: 100%;
+		max-width: 100%;
+		height: 56px;
+		cursor: pointer;
+	}
+	.gamma-slider-field input[type='range']::-webkit-slider-thumb {
+		width: 32px;
+		height: 32px;
+	}
 	.gamma-fine {
 		display: flex;
 		gap: 1rem;

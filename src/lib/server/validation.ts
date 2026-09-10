@@ -265,3 +265,26 @@ export function isSyncPushRequest(v: unknown): v is SyncPushRequest {
 		tests: arrayOf(isTestBundle, 200)
 	})(v);
 }
+
+/**
+ * Rows produced by builds before some fields existed omit them. Fill the documented defaults so the
+ * strict guards above accept them; runs before `isSyncPushRequest`.
+ */
+export function normaliseLegacyPayload(body: unknown): unknown {
+	if (!body || typeof body !== 'object') return body;
+	const b = body as Record<string, unknown>;
+	const checks = Array.isArray(b.sessionChecks) ? (b.sessionChecks as Record<string, unknown>[]) : [];
+	for (const c of checks) if (c && typeof c === 'object' && c.gammaSource === undefined) c.gammaSource = 'measured';
+	const tests = Array.isArray(b.tests) ? (b.tests as Record<string, unknown>[]) : [];
+	for (const t of tests) {
+		if (!t || typeof t !== 'object') continue;
+		const rec = t.test as Record<string, unknown> | undefined;
+		if (rec && rec.grossField === undefined) rec.grossField = null;
+		const pres = Array.isArray(t.presentations) ? (t.presentations as Record<string, unknown>[]) : [];
+		for (const p of pres) {
+			if (p.stimulusDiameterDeg === undefined) p.stimulusDiameterDeg = 0.43;
+			if (p.windowMs === undefined) p.windowMs = 1500;
+		}
+	}
+	return body;
+}
