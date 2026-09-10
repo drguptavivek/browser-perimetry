@@ -3,14 +3,21 @@
 	 * Visual-field-layout SVG of one eye's 24-2 grid. For OD, temporal is screen-right; `gridForEye`
 	 * already mirrors OS so the same viewBox works for both eyes without special-casing here.
 	 *
-	 * Symbols: normal = filled circle, relative = ring with a dot, absolute = filled square.
-	 * Confidence `low` (points at the eccentricity where a lucky guess is more likely) renders the
-	 * symbol hollow (stroke only) instead of filled. Omitted points (reduced grid) are faint
-	 * crosses; points with no result yet (`untested`) are a faint dot.
+	 * This is a suprathreshold screen: every point is known only as a bracket (seen at its screening
+	 * level; seen only at the device ceiling; not seen even there), never a threshold. `mode="symbols"`
+	 * draws that bracket as a shape (open circle / half-filled circle / filled square); `mode="numbers"`
+	 * writes the bracket out as a dB-equivalent inequality instead ("≥18", "<18", "<0") using `levels`
+	 * (see `screeningLevelsFromPresentations()` in `indices.ts`). Confidence `low` (points at the
+	 * eccentricity where a lucky guess is more likely) always renders as an outline only, dashed,
+	 * never filled, regardless of classification. Central supplement points (24-2C, 2 deg apart) draw
+	 * at 60% size so adjacent symbols never overlap. The two points adjacent to the blind spot render
+	 * in grey (`excludedFromCounts`) to show they are reported but not counted (see `countablePoints()`).
 	 */
-	import { expectedBlindSpot, gridForVariant, isSupplementPoint } from '$lib/psychophysics/grid';
+	import { blindSpotAdjacentIds, expectedBlindSpot, gridForVariant, isSupplementPoint } from '$lib/psychophysics/grid';
 	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
-	import type { Confidence, Eye, GridVariant, PointClassification } from '$lib/psychophysics/types';
+	import type { BlindSpotStatus, Confidence, Eye, GridVariant, PointClassification } from '$lib/psychophysics/types';
+	import type { PointLevel } from '$lib/psychophysics/indices';
+	import MapLegend from './MapLegend.svelte';
 
 	interface PointMapResult {
 		pointId: string;
@@ -24,6 +31,11 @@
 		gridVariant = '24-2',
 		omitted = [],
 		blindSpotXy,
+		blindSpotStatus = 'mapped',
+		levels,
+		mode = 'symbols',
+		showLegend = false,
+		size,
 		testid
 	}: {
 		eye: Eye;
@@ -31,23 +43,51 @@
 		gridVariant?: GridVariant;
 		omitted?: readonly string[];
 		blindSpotXy?: { x: number; y: number };
+		blindSpotStatus?: BlindSpotStatus;
+		levels?: Map<string, PointLevel>;
+		mode?: 'symbols' | 'numbers';
+		showLegend?: boolean;
+		size?: number;
 		testid?: string;
 	} = $props();
 
+	// Symbol sizes in degrees (the viewBox is degree-scaled, so these double as SVG user units).
+	const R_NORMAL = 1.0;
+	const R_RELATIVE = 1.7;
+	const HALF_ABSOLUTE = 1.7; // square side 3.4
+	const R_UNTESTED = 0.5;
+	const CROSS_ARM = 1.1;
+	const SUPPLEMENT_SCALE = 0.6;
+	const RING_RADII_DEG = [10, 20];
+	const FONT_MAIN = 2.6;
+	const FONT_SUPPLEMENT_SCALE = 0.7;
+
+	const INK = 'var(--color-text, #12151a)';
+	const MUTED = 'var(--color-border-strong, #7c8896)';
+	const FAINT = 'var(--color-border, #b9c2cf)';
+
 	const resultById = $derived(new Map(points.map((p) => [p.pointId, p])));
 	const omittedSet = $derived(new Set(omitted));
+	const excludedSet = $derived(new Set(blindSpotAdjacentIds(DEFAULT_CONFIG.grid)));
 
 	const pointVms = $derived(
 		gridForVariant(eye, gridVariant ?? '24-2', DEFAULT_CONFIG.grid).map((gp) => {
 			const r = resultById.get(gp.id);
+			const classification = r?.classification ?? 'untested';
+			const excluded = excludedSet.has(gp.id);
+			const supplement = isSupplementPoint(gp.id);
 			return {
 				id: gp.id,
 				x: gp.x,
 				y: -gp.y, // flip: visual field +y is superior, SVG +y is down
-				supplement: isSupplementPoint(gp.id),
+				supplement,
+				scale: supplement ? SUPPLEMENT_SCALE : 1,
 				omitted: omittedSet.has(gp.id),
-				classification: r?.classification ?? 'untested',
-				confidence: r?.confidence ?? ('normal' as Confidence)
+				excluded,
+				classification,
+				confidence: r?.confidence ?? ('normal' as Confidence),
+				level: levels?.get(gp.id),
+				color: excluded ? MUTED : classification === 'untested' ? FAINT : INK
 			};
 		})
 	);
@@ -58,51 +98,122 @@
 
 	const eyeLabel = $derived(eye === 'OD' ? 'right eye (OD)' : 'left eye (OS)');
 	const variantLabel = $derived((gridVariant ?? '').endsWith('-reduced') ? ', reduced grid' : '');
+
+	function label(p: { classification: PointClassification; level?: PointLevel }): string {
+		if (p.classification === 'untested') return '·';
+		const n = p.level ? Math.round(p.level.screeningDb) : 0;
+		if (p.classification === 'normal') return `≥${n}`;
+		if (p.classification === 'relative') return `<${n}`;
+		return '<0';
+	}
 </script>
 
-<svg
-	class="point-map"
-	viewBox="-34 -30 68 60"
-	role="img"
-	aria-labelledby="pointmap-title-{eye}"
-	data-testid={testid}
->
-	<title id="pointmap-title-{eye}">Visual field map, {eyeLabel}{variantLabel}</title>
+<div class="point-map-wrap" style:max-width={size ? `${size}px` : undefined}>
+	<svg
+		class="point-map"
+		viewBox="-34 -30 68 60"
+		role="img"
+		aria-labelledby="pointmap-title-{eye}"
+		data-testid={testid}
+	>
+		<title id="pointmap-title-{eye}">Visual field map, {eyeLabel}{variantLabel}</title>
 
-	<ellipse class="pm-blindspot" cx={bsSvg.x} cy={bsSvg.y} rx="4" ry="3" />
+		<!-- meridians -->
+		<line class="pm-meridian" x1="-33" y1="0" x2="33" y2="0" />
+		<line class="pm-meridian" x1="0" y1="-29" x2="0" y2="29" />
 
-	{#each pointVms as p (p.id)}
-		{#if p.omitted}
-			<g class="pm-omitted" transform="translate({p.x} {p.y})">
-				<line x1="-1.6" y1="-1.6" x2="1.6" y2="1.6" />
-				<line x1="-1.6" y1="1.6" x2="1.6" y2="-1.6" />
-			</g>
-		{:else if p.classification === 'untested'}
-			<circle class="pm-untested" cx={p.x} cy={p.y} r="1.2" />
-		{:else if p.classification === 'normal'}
-			<circle class="pm-symbol" class:hollow={p.confidence === 'low'} cx={p.x} cy={p.y} r="2.3" />
-		{:else if p.classification === 'relative'}
-			<g>
-				<circle class="pm-ring" cx={p.x} cy={p.y} r="2.3" />
-				<circle class="pm-dot" class:hollow={p.confidence === 'low'} cx={p.x} cy={p.y} r="0.9" />
-			</g>
-		{:else}
-			<rect
-				class="pm-symbol"
-				class:hollow={p.confidence === 'low'}
-				x={p.x - 2.1}
-				y={p.y - 2.1}
-				width="4.2"
-				height="4.2"
-			/>
-		{/if}
-	{/each}
+		<!-- eccentricity rings -->
+		{#each RING_RADII_DEG as ring (ring)}
+			<circle class="pm-ring" cx="0" cy="0" r={ring} />
+			<text class="pm-ring-label" x={ring * 0.7071} y={-ring * 0.7071}>{ring}&deg;</text>
+		{/each}
 
-	<text class="pm-axis-label" x={temporalSide * 30} y="1">T</text>
-	<text class="pm-axis-label" x={-temporalSide * 30} y="1">N</text>
-</svg>
+		<!-- blind spot -->
+		<ellipse
+			class="pm-blindspot"
+			class:not-found={blindSpotStatus === 'not_found'}
+			cx={bsSvg.x}
+			cy={bsSvg.y}
+			rx="2.75"
+			ry="3.75"
+		/>
+		<text class="pm-blindspot-label" x={bsSvg.x} y={bsSvg.y}>BS</text>
+
+		{#each pointVms as p (p.id)}
+			{#if p.omitted}
+				<g class="pm-omitted" transform="translate({p.x} {p.y})">
+					<line x1={-CROSS_ARM * p.scale} y1={-CROSS_ARM * p.scale} x2={CROSS_ARM * p.scale} y2={CROSS_ARM * p.scale} />
+					<line x1={-CROSS_ARM * p.scale} y1={CROSS_ARM * p.scale} x2={CROSS_ARM * p.scale} y2={-CROSS_ARM * p.scale} />
+				</g>
+			{:else if mode === 'numbers'}
+				<text
+					class="pm-number"
+					x={p.x}
+					y={p.y}
+					font-size={FONT_MAIN * (p.supplement ? FONT_SUPPLEMENT_SCALE : 1)}
+					style="fill:{p.color}"
+				>{label(p)}</text>
+			{:else if p.classification === 'untested'}
+				<circle class="pm-untested" cx={p.x} cy={p.y} r={R_UNTESTED * p.scale} style="fill:{p.color}" />
+			{:else if p.classification === 'normal'}
+				<circle
+					class="pm-normal"
+					class:pm-low={p.confidence === 'low'}
+					cx={p.x}
+					cy={p.y}
+					r={R_NORMAL * p.scale}
+					style="stroke:{p.color}"
+				/>
+			{:else if p.classification === 'relative'}
+				{#if p.confidence === 'low'}
+					<circle class="pm-relative-outline pm-low" cx={p.x} cy={p.y} r={R_RELATIVE * p.scale} style="stroke:{p.color}" />
+				{:else}
+					<g>
+						<path
+							class="pm-relative-fill"
+							d={`M ${p.x} ${p.y - R_RELATIVE * p.scale} A ${R_RELATIVE * p.scale} ${R_RELATIVE * p.scale} 0 0 0 ${p.x} ${p.y + R_RELATIVE * p.scale} Z`}
+							style="fill:{p.color}"
+						/>
+						<circle class="pm-relative-outline" cx={p.x} cy={p.y} r={R_RELATIVE * p.scale} style="stroke:{p.color}" />
+					</g>
+				{/if}
+			{:else if p.confidence === 'low'}
+				<rect
+					class="pm-absolute-outline pm-low"
+					x={p.x - HALF_ABSOLUTE * p.scale}
+					y={p.y - HALF_ABSOLUTE * p.scale}
+					width={2 * HALF_ABSOLUTE * p.scale}
+					height={2 * HALF_ABSOLUTE * p.scale}
+					style="stroke:{p.color}"
+				/>
+			{:else}
+				<rect
+					class="pm-absolute-fill"
+					x={p.x - HALF_ABSOLUTE * p.scale}
+					y={p.y - HALF_ABSOLUTE * p.scale}
+					width={2 * HALF_ABSOLUTE * p.scale}
+					height={2 * HALF_ABSOLUTE * p.scale}
+					style="fill:{p.color}"
+				/>
+			{/if}
+		{/each}
+
+		<text class="pm-axis-label" x={temporalSide * 30} y="1">T</text>
+		<text class="pm-axis-label" x={-temporalSide * 30} y="1">N</text>
+		<text class="pm-axis-label" x="0" y="-27">S</text>
+		<text class="pm-axis-label" x="0" y="28.5">I</text>
+	</svg>
+
+	{#if showLegend}
+		<MapLegend />
+	{/if}
+</div>
 
 <style>
+	.point-map-wrap {
+		display: block;
+	}
+
 	.point-map {
 		width: 100%;
 		height: auto;
@@ -110,46 +221,82 @@
 		background: var(--color-surface-alt, #f5f7fa);
 	}
 
-	.pm-symbol {
-		fill: #12151a;
-		stroke: #12151a;
-		stroke-width: 0.5;
-	}
-
-	.pm-symbol.hollow {
-		fill: none;
+	.pm-meridian {
+		stroke: var(--color-border, #b9c2cf);
+		stroke-width: 0.15;
 	}
 
 	.pm-ring {
 		fill: none;
-		stroke: #12151a;
-		stroke-width: 0.5;
+		stroke: var(--color-border, #b9c2cf);
+		stroke-width: 0.15;
+		stroke-dasharray: 0.6 0.6;
 	}
 
-	.pm-dot {
-		fill: #12151a;
+	.pm-ring-label {
+		font-size: 1.6px;
+		fill: var(--color-text-muted, #4a5261);
+		text-anchor: middle;
 	}
 
-	.pm-dot.hollow {
+	.pm-low {
+		stroke-dasharray: 0.6 0.5;
+	}
+
+	.pm-normal {
 		fill: none;
-		stroke: #12151a;
+		stroke-width: 0.35;
+	}
+
+	.pm-relative-outline {
+		fill: none;
+		stroke-width: 0.35;
+	}
+
+	.pm-relative-fill {
+		stroke: none;
+	}
+
+	.pm-absolute-outline {
+		fill: none;
 		stroke-width: 0.4;
+	}
+
+	.pm-absolute-fill {
+		stroke: none;
 	}
 
 	.pm-untested {
-		fill: #b9c2cf;
+		fill: var(--color-border, #b9c2cf);
 	}
 
 	.pm-omitted line {
-		stroke: #b9c2cf;
-		stroke-width: 0.4;
+		stroke: var(--color-border, #b9c2cf);
+		stroke-width: 0.3;
+	}
+
+	.pm-number {
+		text-anchor: middle;
+		dominant-baseline: central;
+		font-weight: 600;
 	}
 
 	.pm-blindspot {
 		fill: #dbe1e8;
 		stroke: #9aa5b1;
 		stroke-width: 0.3;
+	}
+
+	.pm-blindspot.not-found {
+		fill: none;
 		stroke-dasharray: 1 0.6;
+	}
+
+	.pm-blindspot-label {
+		font-size: 1.8px;
+		fill: var(--color-text-muted, #4a5261);
+		text-anchor: middle;
+		dominant-baseline: central;
 	}
 
 	.pm-axis-label {

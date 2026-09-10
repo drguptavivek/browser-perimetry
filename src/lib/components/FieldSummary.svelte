@@ -1,0 +1,203 @@
+<script lang="ts">
+	/**
+	 * Everything-in-one-place summary for a suprathreshold screening result: counts, clusters, the
+	 * (lower-bound, never invented) deviation index, blind-spot status, reliability, anchor, grid and
+	 * run metadata. `PointMap` shows *where* the loss is; this shows *how much* and *how sure*.
+	 *
+	 * `result` is intentionally a plain data shape rather than `TestResult`/`TestRecord` directly, so
+	 * both the live test-session result (a `TestResult`) and a loaded report (fields taken from a
+	 * `TestRecord` plus recomputed `clusters`/`reliability`) can be passed without adapting either.
+	 */
+	import { t } from '$lib/i18n';
+	import { computeIndices, contrastToDb, type PointLevel } from '$lib/psychophysics/indices';
+	import type {
+		AbortReason,
+		AnchorStatus,
+		BlindSpotStatus,
+		Cluster,
+		GridVariant,
+		GrossFieldStatus,
+		PointResult,
+		ReliabilityResult,
+		Tier
+	} from '$lib/psychophysics/types';
+
+	export interface FieldSummaryResult {
+		points: readonly PointResult[];
+		clusters: readonly Cluster[];
+		reliability: ReliabilityResult;
+		tier: Tier;
+		abortReason: AbortReason | null;
+		grossField: GrossFieldStatus | null;
+		cF: number;
+		anchorStatus: AnchorStatus;
+		blindSpotXY: { x: number; y: number };
+		blindSpotStatus: BlindSpotStatus;
+		rangeLimited: boolean;
+		gridVariant: GridVariant;
+		omittedPoints: readonly string[];
+	}
+
+	const REASON_KEY: Record<string, string> = {
+		fixation_losses: 'operator.result.fixation_losses',
+		false_positives: 'operator.result.false_positives',
+		false_negatives: 'operator.result.false_negatives',
+		too_many_pauses: 'operator.result.too_many_pauses'
+	};
+
+	let {
+		result,
+		levels,
+		durationS,
+		configVersion,
+		testid
+	}: {
+		result: FieldSummaryResult;
+		levels?: Map<string, PointLevel>;
+		durationS?: number;
+		configVersion?: string;
+		testid?: string;
+	} = $props();
+
+	const idx = $derived(computeIndices(result.points, levels ?? new Map()));
+	const flFraction = $derived(result.reliability.flTotal > 0 ? result.reliability.flCount / result.reliability.flTotal : 0);
+	const fpFraction = $derived(result.reliability.fpTotal > 0 ? result.reliability.fpCount / result.reliability.fpTotal : 0);
+	const fnFraction = $derived(result.reliability.fnTotal > 0 ? result.reliability.fnCount / result.reliability.fnTotal : 0);
+	const anchorDb = $derived(contrastToDb(result.cF));
+
+	const clustersSummary = $derived(
+		result.clusters.length === 0
+			? t('operator.result.clusters_none')
+			: result.clusters
+					.map((c) => t('operator.result.clusters_item', { count: c.pointIds.length, hemifield: t(`operator.result.hemifield_${c.hemifield}`) }))
+					.join('; ')
+	);
+
+	const reasonsText = $derived(result.reliability.reasons.map((r) => t(REASON_KEY[r] ?? r)).join(', '));
+
+	const showBlindSpotWarning = $derived(result.blindSpotStatus === 'not_found');
+	const showHighFlWarning = $derived(flFraction > 0.5);
+	const showUnreliableWarning = $derived(!result.reliability.reliable);
+
+	function pct(fraction: number): string {
+		return `${Math.round(fraction * 100)}%`;
+	}
+</script>
+
+<div class="field-summary" data-testid={testid}>
+	<h2>{t('operator.result.summary_title')}</h2>
+
+	{#if showBlindSpotWarning}
+		<p class="message-banner warn">{t('operator.result.blind_spot_not_found_warning')}</p>
+	{/if}
+	{#if showHighFlWarning}
+		<p class="message-banner warn">{t('operator.result.high_fixation_loss_warning')}</p>
+	{/if}
+	{#if result.rangeLimited}
+		<p class="message-banner warn">{t('operator.result.range_limited_warning')}</p>
+	{/if}
+	{#if showUnreliableWarning}
+		<p class="message-banner warn">{t('operator.result.unreliable_warning')} ({reasonsText})</p>
+	{/if}
+
+	<dl>
+		<dt>{t('operator.result.counts_normal')}</dt>
+		<dd>{idx.normal}</dd>
+
+		<dt>{t('operator.result.counts_relative')}</dt>
+		<dd>{idx.relative}</dd>
+
+		<dt>{t('operator.result.counts_absolute')}</dt>
+		<dd>{idx.absolute}</dd>
+
+		<dt>{t('operator.result.counts_untested')}</dt>
+		<dd>{idx.untested}</dd>
+
+		<dt>{t('operator.result.clusters_label')}</dt>
+		<dd>{clustersSummary}</dd>
+
+		<dt>{t('operator.result.deviation_label')}</dt>
+		<dd>
+			{idx.deviationLowerBoundDb.toFixed(1)} dB
+			<span class="explanation">{t('operator.result.deviation_explanation')}</span>
+		</dd>
+
+		<dt>{t('operator.result.clamped_points_label')}</dt>
+		<dd>{idx.clampedPoints}</dd>
+
+		<dt>{t('operator.result.blind_spot_label')}</dt>
+		<dd>
+			{#if result.blindSpotStatus === 'mapped'}
+				{t('operator.result.blind_spot_mapped', { x: result.blindSpotXY.x.toFixed(1), y: result.blindSpotXY.y.toFixed(1) })}
+			{:else}
+				{t('operator.result.blind_spot_not_found')}
+			{/if}
+		</dd>
+
+		<dt>{t('operator.result.fixation_losses')}</dt>
+		<dd>{result.reliability.flCount}/{result.reliability.flTotal} ({pct(flFraction)})</dd>
+
+		<dt>{t('operator.result.false_positives')}</dt>
+		<dd>{result.reliability.fpCount}/{result.reliability.fpTotal} ({pct(fpFraction)})</dd>
+
+		<dt>{t('operator.result.false_negatives')}</dt>
+		<dd>{result.reliability.fnCount}/{result.reliability.fnTotal} ({pct(fnFraction)})</dd>
+
+		<dt>{t('operator.result.reliable_label')}</dt>
+		<dd>
+			{result.reliability.reliable ? t('operator.result.reliable_yes') : t('operator.result.reliable_no')}
+			{#if !result.reliability.reliable && reasonsText}({reasonsText}){/if}
+		</dd>
+
+		<dt>{t('operator.result.anchor_cf_label')}</dt>
+		<dd>
+			{result.cF.toFixed(3)} ({anchorDb.toFixed(1)} dB) &middot; {t(`operator.result.anchor_status_${result.anchorStatus}`)}
+		</dd>
+
+		<dt>{t('operator.result.grid_variant_label')}</dt>
+		<dd>{result.gridVariant}</dd>
+
+		<dt>{t('operator.result.omitted_points_label')}</dt>
+		<dd>{result.omittedPoints.length ? result.omittedPoints.join(', ') : t('operator.result.omitted_points_none')}</dd>
+
+		{#if durationS !== undefined}
+			<dt>{t('operator.result.duration_label')}</dt>
+			<dd>{Math.round(durationS)}s</dd>
+		{/if}
+
+		{#if configVersion}
+			<dt>{t('operator.result.config_version_label')}</dt>
+			<dd>{configVersion}</dd>
+		{/if}
+	</dl>
+</div>
+
+<style>
+	.field-summary {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2, 8px);
+	}
+
+	.field-summary dl {
+		display: grid;
+		grid-template-columns: minmax(140px, 220px) 1fr;
+		gap: var(--space-2, 8px) var(--space-3, 16px);
+		margin: 0;
+	}
+
+	.field-summary dt {
+		font-weight: 600;
+		color: var(--color-text-muted, #4a5261);
+	}
+
+	.field-summary dd {
+		margin: 0;
+	}
+
+	.field-summary .explanation {
+		display: block;
+		font-size: 0.85rem;
+		color: var(--color-text-muted, #4a5261);
+	}
+</style>

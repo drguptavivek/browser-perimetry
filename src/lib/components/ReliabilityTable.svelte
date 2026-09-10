@@ -38,6 +38,7 @@
 			label: 'FL',
 			count: counts.flCount,
 			total: counts.flTotal,
+			threshold: thresholds.fl_max_fraction,
 			flagged: fraction(counts.flCount, counts.flTotal) > thresholds.fl_max_fraction
 		},
 		{
@@ -45,6 +46,7 @@
 			label: 'FP',
 			count: counts.fpCount,
 			total: counts.fpTotal,
+			threshold: thresholds.fp_max_fraction,
 			flagged: fraction(counts.fpCount, counts.fpTotal) > thresholds.fp_max_fraction
 		},
 		{
@@ -52,6 +54,7 @@
 			label: 'FN',
 			count: counts.fnCount,
 			total: counts.fnTotal,
+			threshold: thresholds.fn_max_fraction,
 			flagged: fraction(counts.fnCount, counts.fnTotal) > thresholds.fn_max_fraction
 		}
 	]);
