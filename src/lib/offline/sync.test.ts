@@ -61,6 +61,7 @@ const bundle: TestBundle = {
 		fnTotal: 3,
 		pauses: 0,
 		abortReason: null,
+		grossField: null,
 		rangeLimited: false,
 		fullscreenStatus: 'fullscreen',
 		tier: 'GREEN',

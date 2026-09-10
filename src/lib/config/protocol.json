@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "viewing_distance_mm": 380,
   "background_fraction": 0.1,
   "c_max_device": 9,
@@ -97,13 +97,14 @@
     "presentations_per_point": 2,
     "stimulus_diameter_deg": 1.72,
     "response_window_ms": 2000,
-    "fp_catch_rate": 0.15,
+    "fp_catch_rate": 0.25,
     "understood_min_seen": 10,
-    "half_missed_min": 5,
+    "half_missed_min": 4,
     "opposite_half_seen_min": 4,
     "quadrant_other_seen_min": 7,
     "fp_max_fraction": 0.15,
-    "fp_min_count": 2
+    "fp_min_count": 2,
+    "ring_missed_all_inner_seen_min": 6
   },
   "screening": {
     "margin_log": 0.6,
@@ -113,7 +114,7 @@
     "fixation_check_gap_min": 5,
     "fixation_check_gap_max": 8,
     "fp_catch_rate": 0.15,
-    "fn_check_rate": 0.06,
+    "fn_check_rate": 0.12,
     "fn_check_increment_log": 0.6
   },
   "intervention": {
@@ -127,7 +128,7 @@
   "reliability": {
     "fl_max_fraction": 0.2,
     "fp_max_fraction": 0.15,
-    "fn_max_fraction": 0.33
+    "fn_max_fraction": 0.2
   },
   "tier": {
     "red_non_normal_min": 6,
@@ -135,7 +136,9 @@
     "amber_non_normal_min": 3,
     "amber_unreliable_non_normal_min": 2,
     "cluster_min_size": 3,
-    "exclude_blind_spot_adjacent_from_counts": true
+    "exclude_blind_spot_adjacent_from_counts": true,
+    "fn_failure_requires_absolute_cluster_for_red": true,
+    "unusable_when_fp_and_fn_fail": true
   },
   "low_confidence_eccentricity_deg": 21
 }

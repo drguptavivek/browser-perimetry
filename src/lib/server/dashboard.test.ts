@@ -22,6 +22,8 @@ function stimulus(testId: string, seq: number, onsetMs: number, offsetMs: number
 		framesShown: 12,
 		frameIntervalMsMean: frameIntervalMsMax,
 		frameIntervalMsMax,
+		stimulusDiameterDeg: 0.43,
+		windowMs: 1500,
 		responseMs: 300,
 		responseSource: 'key',
 		isiMs: 800,

@@ -63,6 +63,7 @@ describe('randomisation', () => {
 		// Blank catches and false-negative checks at the configured rates, within +-2 percentage points (measured among non-fixation trials).
 		const rates = DEFAULT_CONFIG.protocol.reliability_trials;
 		expect(rates.fp_catch_rate).toBe(0.15); // raised from the original 0.08 (decision log, docs/protocol.md section 8)
+		expect(rates.fn_check_rate).toBe(0.12); // raised from 0.06 in config 1.3.0
 		expect(Math.abs(fp / nonFl - rates.fp_catch_rate)).toBeLessThan(0.02);
 		expect(Math.abs(fn / nonFl - rates.fn_check_rate)).toBeLessThan(0.02);
 		// Fixation checks every 5th to 8th trial.

@@ -23,13 +23,13 @@ export const EXPORT_COLUMNS: Record<ExportEntity, readonly string[]> = {
 		'id', 'patientId', 'testDate', 'technicianId', 'deviceId', 'sessionCheckId', 'eye', 'nearCorrection', 'fixationTarget',
 		'gridVariant', 'omittedPoints', 'viewingDistanceMm', 'backgroundFraction', 'cMaxDevice', 'cF', 'anchorStatus',
 		'anchorPresentations', 'blindSpotXy', 'blindSpotStatus', 'reliable', 'flCount', 'flTotal', 'fpCount', 'fpTotal',
-		'fnCount', 'fnTotal', 'pauses', 'abortReason', 'rangeLimited', 'fullscreenStatus', 'tier', 'priority', 'durationS',
+		'fnCount', 'fnTotal', 'pauses', 'abortReason', 'grossField', 'rangeLimited', 'fullscreenStatus', 'tier', 'priority', 'durationS',
 		'appVersion', 'configVersion', 'syncStatus', 'startedAt', 'completedAt'
 	],
 	point_result: ['testId', 'pointId', 'classification', 'confidence', 'presentationsCount'],
 	presentation: [
 		'testId', 'seq', 'kind', 'pointId', 'xDeg', 'yDeg', 'xPx', 'yPx', 'contrast', 'rgbRendered', 'onsetMs', 'offsetMs',
-		'framesShown', 'frameIntervalMsMean', 'frameIntervalMsMax', 'responseMs', 'responseSource', 'isiMs', 'passNumber',
+		'stimulusDiameterDeg', 'windowMs', 'framesShown', 'frameIntervalMsMean', 'frameIntervalMsMax', 'responseMs', 'responseSource', 'isiMs', 'passNumber',
 		'classificationPass'
 	],
 	session_check: ['id', 'deviceId', 'technicianId', 'gamma1', 'gamma2', 'gammaUsed', 'darkStepsOk', 'angleOk', 'ambientOk', 'timestamp'],

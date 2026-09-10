@@ -152,11 +152,13 @@ export function countablePoints(results: readonly PointResult[], cfg: ConfigBund
 }
 
 /**
- * Gross field check classification (after a failed demonstration). A point is missed only if missed on every
- * presentation. Severe loss requires a dense missed region AND confirmed vision opposite it: one half of the
+ * Gross field check classification (after a failed demonstration). A point is seen only if seen on every
+ * presentation (a stray press on a blind location must not break up a coherent missed region). Severe loss requires a dense missed region AND confirmed vision elsewhere: one half of the
  * field (vertical or horizontal split) with >= half_missed_min of its 6 points missed while the opposite
- * half has >= opposite_half_seen_min seen, or a whole quadrant missed while >= quadrant_other_seen_min of the
- * other 9 points are seen. Seeing >= understood_min_seen points means the spots were visible and the
+ * half has >= opposite_half_seen_min seen (4 of 6 allows macular sparing), or a whole quadrant missed while
+ * >= quadrant_other_seen_min of the other 9 points are seen, or the whole outer ring missed while
+ * >= ring_missed_all_inner_seen_min of the inner 8 are seen (concentric loss), or only a central island
+ * survives (at least three of the four innermost points seen, at most one stray hit outside). Seeing >= understood_min_seen points means the spots were visible and the
  * demonstration failure was about the task. Pressing on more than fp_max_fraction of the blanks means the
  * presses carry no spatial information (at least fp_min_count presses, so one stray press does not void the
  * check). Anything else is no_signal.
@@ -170,13 +172,16 @@ export function classifyGrossField(presentations: readonly PresentationRecord[],
 	const blanks = presentations.filter((r) => r.kind === 'fp_catch' && r.seq >= firstSeq && r.seq <= lastSeq);
 	const fpCount = blanks.filter((r) => r.responseMs !== null).length;
 	const fpFraction = blanks.length ? fpCount / blanks.length : 0;
-	const byPoint = new Map<string, { x: number; y: number; seen: boolean }>();
+	// A point counts as seen only when it was seen on every presentation: a single stray press landing on a
+	// blind location must not break up a coherent missed region.
+	const byPoint = new Map<string, { x: number; y: number; shown: number; hits: number }>();
 	for (const r of rows) {
-		const cur = byPoint.get(r.pointId!) ?? { x: r.xDeg, y: r.yDeg, seen: false };
-		if (r.responseMs !== null) cur.seen = true;
+		const cur = byPoint.get(r.pointId!) ?? { x: r.xDeg, y: r.yDeg, shown: 0, hits: 0 };
+		cur.shown++;
+		if (r.responseMs !== null) cur.hits++;
 		byPoint.set(r.pointId!, cur);
 	}
-	const pts = [...byPoint.values()];
+	const pts = [...byPoint.values()].map((p) => ({ x: p.x, y: p.y, seen: p.hits === p.shown }));
 	const seen = pts.filter((p) => p.seen).length;
 	if (seen >= g.understood_min_seen) return 'task_not_understood';
 	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return 'no_signal';
@@ -197,6 +202,22 @@ export function classifyGrossField(presentations: readonly PresentationRecord[],
 		const total = pts.filter(q).length;
 		if (total > 0 && missedIn(q) === total && seenIn((p) => !q(p)) >= g.quadrant_other_seen_min) return 'severe_loss';
 	}
+	// Concentric loss: everything beyond a ring boundary missed while everything inside it is seen.
+	const eccs = [...new Set(pts.map((p) => Math.round(Math.hypot(p.x, p.y) * 100) / 100))].sort((a, b) => a - b);
+	for (let k = 1; k < eccs.length; k++) {
+		const boundary = eccs[k];
+		const outer = (p: P) => Math.hypot(p.x, p.y) >= boundary - 0.01;
+		const inner = (p: P) => !outer(p);
+		const outerTotal = pts.filter(outer).length;
+		const innerTotal = pts.filter(inner).length;
+		if (k === eccs.length - 1) {
+			// Outermost ring only: all missed, most of the inside seen.
+			if (missedIn(outer) === outerTotal && seenIn(inner) >= g.ring_missed_all_inner_seen_min) return 'severe_loss';
+		} else {
+			// Central island: the inside seen (one lapse tolerated), at most one stray hit outside.
+			if (seenIn(inner) >= innerTotal - 1 && missedIn(outer) >= outerTotal - 1) return 'severe_loss';
+		}
+	}
 	return 'no_signal';
 }
 
@@ -204,19 +225,39 @@ export interface TierInput {
 	results: readonly PointResult[];
 	clusters: readonly Cluster[];
 	reliable: boolean;
+	/** Which reliability indices failed (empty when reliable). */
+	reasons?: ReliabilityResult['reasons'];
 	abortReason: AbortReason | null;
 	grossField?: GrossFieldStatus | null;
 }
 
-/** Pattern tier ignoring reliability, then the reliability overlay. */
+/**
+ * Tier assignment. Pattern rules first (cluster, >= 6 non-normal, >= 2 absolute -> RED; 3-5 non-normal or one
+ * absolute -> AMBER), then the reliability overlay:
+ * - false positives AND false negatives both failed: the presses carry no information -> RETEST (config flag);
+ * - false negatives failed: the misses are untrustworthy, so RED stands only when a cluster contains an absolute
+ *   point, and any other non-normal pattern becomes RETEST rather than a referral (config flag);
+ * - any other reliability failure: AMBER when >= 2 non-normal points, else RETEST (as specified).
+ */
 export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG): Tier {
 	if (input.abortReason === 'demo_failed') return input.grossField === 'severe_loss' ? 'RED' : 'RETEST';
 	const t = cfg.protocol.tier;
+	const reasons = input.reasons ?? [];
+	const fpFail = reasons.includes('false_positives');
+	const fnFail = reasons.includes('false_negatives');
+	if (t.unusable_when_fp_and_fn_fail && fpFail && fnFail) return 'RETEST';
 	const counted = countablePoints(input.results, cfg);
 	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
 	const absolute = counted.filter((r) => r.classification === 'absolute').length;
-	if (input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min) return 'RED';
-	if (nonNormal >= t.amber_non_normal_min || absolute >= 1) return 'AMBER';
+	const patternRed = input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
+	const patternAmber = nonNormal >= t.amber_non_normal_min || absolute >= 1;
+	if (t.fn_failure_requires_absolute_cluster_for_red && fnFail) {
+		const absoluteIds = new Set(counted.filter((r) => r.classification === 'absolute').map((r) => r.pointId));
+		const strongCluster = input.clusters.some((c) => c.pointIds.some((id) => absoluteIds.has(id)));
+		return strongCluster ? 'RED' : 'RETEST';
+	}
+	if (patternRed) return 'RED';
+	if (patternAmber) return 'AMBER';
 	if (!input.reliable && nonNormal >= t.amber_unreliable_non_normal_min) return 'AMBER';
 	if (!input.reliable) return 'RETEST';
 	return 'GREEN';
@@ -255,7 +296,7 @@ export function computeResult(presentations: readonly PresentationRecord[], ctx:
 	const clusters = findClusters(points, ctx.points, cfg);
 	const reliability = assessReliability(reliabilityCounts(presentations), ctx.pauses, cfg);
 	const grossField = classifyGrossField(presentations, cfg);
-	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, abortReason: ctx.abortReason, grossField }, cfg);
+	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, reasons: reliability.reasons, abortReason: ctx.abortReason, grossField }, cfg);
 	return {
 		points,
 		clusters,

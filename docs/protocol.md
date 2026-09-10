@@ -352,12 +352,12 @@ stimulus:
 
 ```
 draw < 0.15                              → fp_catch  (blank presentation, contrast = null)
-0.15 ≤ draw < 0.15 + 0.06 = 0.21          → fn_check  (only if ≥1 point has been seen already this test)
-draw ≥ 0.21, or no point seen yet         → ordinary scheduled stimulus
+0.15 ≤ draw < 0.15 + 0.12 = 0.27          → fn_check  (only if ≥1 point has been seen already this test)
+draw ≥ 0.27, or no point seen yet         → ordinary scheduled stimulus
 ```
 
 `fp_catch_rate = 0.15` (raised from the prompt's 0.08 in protocol config 1.1.0, see section 8) and
-`fn_check_rate = 0.06` are drawn from the **same** per-slot random number,
+`fn_check_rate = 0.12` (raised from 0.06 in 1.3.0) are drawn from the **same** per-slot random number,
 not independently — the two are mutually exclusive outcomes of one draw, consistent with
 `randomisation.test.ts`'s check that both rates land within ±2 percentage points of target **among
 non-fixation-check trials**. A false-negative check re-presents a point the patient has already
@@ -472,7 +472,7 @@ A test is **unreliable** if any of:
 |---|---|---|
 | Fixation losses | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
 | False positives | `> 15 %` (`fp_max_fraction`) | ditto. |
-| False negatives | `> 33 %` (`fn_max_fraction`) | ditto; FN is conventionally given the widest tolerance, since FN also rises naturally with real, extensive field loss (a patient who genuinely cannot see many points will "fail" more FN checks). |
+| False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with ~11 FN checks per eye (12 % of trials), 20 % means three misses. FN checks re-present points the patient has already seen at +0.6 log, so real field loss does not inflate the index; lapses do, and in a 2-3-presentation screening test lapses masquerade as scattered defects, which is why a FN failure also gates RED (section 5.9). |
 | Pauses taken | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
 
 **Interventions**, tracked live during the main test (`runner.ts:trackIntervention`), pause the test and
@@ -501,16 +501,20 @@ which the demonstration cannot distinguish from incomprehension, from a patient 
   twelve points, three per quadrant, six on each side of the vertical and of the horizontal midline. All are
   existing 24-2 points; they are logged with ids `G01`–`G12` and kind `gross_check`.
 - **Presentation**: each point twice, in two consecutive quadrant-constrained random orders, with blank
-  catches at 15 %. Response window **2000 ms** (`windowMs` is now carried per trial). Same ISI as the main test.
-- **Scoring** (a point is *missed* only if missed on both presentations):
+  catches at 25 % (about 8 blanks, so a random presser trips the blank-press rule reliably). Response window **2000 ms** (`windowMs` is now carried per trial). Same ISI as the main test.
+- **Scoring** (a point is *seen* only if seen on both presentations, so one stray press on a blind location
+  cannot break up a missed region):
   - `task_not_understood`: ≥ 10 of 12 points seen. The spots were visible; the demonstration failure was
     about timing or comprehension. Tier RETEST, action "Repeat demonstration once today…".
   - `no_signal`: ≥ 2 presses on blanks with a blank-press fraction > 15 % (random presser), or no coherent
     region as defined below (including a non-responder who sees nothing). Tier RETEST, same action.
-  - `severe_loss`: a dense missed region **with confirmed vision opposite it** — one half of the field
-    (either split) with ≥ 5 of its 6 points missed while the opposite half has ≥ 4 seen, or a whole quadrant
-    missed while ≥ 7 of the other 9 points are seen. Tier **RED**, action "Refer within 2 weeks (severe loss
-    suspected; demonstration not completed)".
+  - `severe_loss`: a dense missed region **with confirmed vision elsewhere** — one half of the field
+    (either split) with ≥ 4 of its 6 points missed while the opposite half has ≥ 4 seen (4 rather than 6 so
+    that macular-sparing hemianopia, which leaves the two central points seen, still qualifies), or a whole
+    quadrant missed while ≥ 7 of the other 9 points are seen, or all four outer points (±15, ±15) missed
+    while ≥ 6 of the inner 8 are seen (concentric loss), or only the central island survives (the four
+    innermost points seen with one lapse tolerated, at most one stray hit outside; ring scotoma / end-stage). Tier **RED**, action
+    "Refer within 2 weeks (severe loss suspected; demonstration not completed)".
 - The requirement for confirmed vision opposite the missed region is what protects specificity: a patient who
   never presses is `no_signal`, and one who presses at random trips the blank-press rule.
 - Simulation (1000 hemianopes, `harness.test.ts`): RED in ≥ 95 % of runs overall; about 90 % of those via the
@@ -641,4 +645,5 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-09-11 | **Demonstration gate kept as written** (4 of 5, one repeat, then `demo_failed` → RETEST). RETEST is understood to partly mean "possible severe loss". | No code change. The result screen and operator guide instruct: repeat the demonstration once the same day; if it fails again, treat as possible severe field loss and refer for formal perimetry rather than repeating further. |
 | 2026-09-11 | **Blank catch-trial rate raised from 8 % to 15 %** (`reliability_trials.fp_catch_rate`, protocol config 1.1.0). | About 13 blanks per eye instead of 6, so the 15 % false-positive flag now needs two stray presses. Adds roughly 12 s per eye. Rationale: the Humphrey full-threshold programs used few blanks with a 33 % flag; SITA uses every button press against listening windows so the 15 % flag has a large denominator. Raising the blank rate is the simplest way to give the 15 % flag a usable denominator. |
 | 2026-09-11 | **Gross field check added after a failed demonstration** (protocol config 1.2.0, section 5.11), with a constant-size Goldmann V-equivalent spot at C_max. | A hemianope who cannot pass the demonstration is now routed to RED instead of RETEST; RETEST after `demo_failed` carries the gross-check outcome and the same-day repeat instruction. |
+| 2026-09-11 | **False-negative index strengthened and made to gate RED** (protocol config 1.3.0): `fn_check_rate` 0.06 → 0.12, `fn_max_fraction` 0.33 → 0.20, and two tier flags: `fn_failure_requires_absolute_cluster_for_red` (a false-negative failure means the misses are untrustworthy: RED stands only when a cluster contains an absolute point, any other non-normal pattern becomes RETEST) and `unusable_when_fp_and_fn_fail` (both indices failed: the presses carry no information, RETEST regardless of pattern). Proposed from the persona simulation; awaiting confirmation. | Fatigued and inattentive healthy eyes: false RED roughly halved (26 % → 12 %, 20 % → 7 % in the experiment); random pressers: RED 68 % → 0 %. Cost: about 6 more trials (~15 s) per eye, and patients with scattered defects who also lapse heavily are sent to RETEST instead of RED. Cooperative patients are unaffected. |
 | 2026-09-11 | **Blind-spot-adjacent points P26/P35 excluded from tier counts** (`tier.exclude_blind_spot_adjacent_from_counts = true`). Confirmed. | They are tested and drawn on the map but do not count towards the non-normal or absolute totals, as in the Humphrey Glaucoma Hemifield Test. |

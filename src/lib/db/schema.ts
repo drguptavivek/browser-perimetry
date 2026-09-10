@@ -111,6 +111,7 @@ export const test = sqliteTable(
 		fnTotal: integer('fn_total').notNull(),
 		pauses: integer('pauses').notNull(),
 		abortReason: text('abort_reason'),
+		grossField: text('gross_field'),
 		rangeLimited: integer('range_limited', { mode: 'boolean' }).notNull(),
 		fullscreenStatus: text('fullscreen_status').notNull(),
 		tier: text('tier').notNull(),
@@ -137,6 +138,8 @@ export const presentation = sqliteTable(
 		xPx: real('x_px'),
 		yPx: real('y_px'),
 		contrast: real('contrast'),
+		stimulusDiameterDeg: real('stimulus_diameter_deg').notNull().default(0.43),
+		windowMs: real('window_ms').notNull().default(1500),
 		rgbRendered: text('rgb_rendered'), // JSON [r,g,b]
 		onsetMs: real('onset_ms').notNull(),
 		offsetMs: real('offset_ms').notNull(),

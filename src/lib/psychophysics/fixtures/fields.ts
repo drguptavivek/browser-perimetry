@@ -34,7 +34,12 @@ export type FieldName =
 	// macular / retinal
 	| 'central_scotoma'
 	| 'ring_scotoma'
-	| 'scattered_retinal';
+	| 'scattered_retinal'
+	// archetypes from Kim et al. 2024 (24-2) and Wang et al. 2020 (10-2) not covered above
+	| 'superior_depression_ptosis'
+	| 'total_loss'
+	| 'superonasal_central'
+	| 'inferonasal_central';
 
 export interface SyntheticField {
 	name: FieldName;
@@ -111,10 +116,11 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 	// superior/inferior partial arcuate, nasal step, altitudinal, temporal wedge, central, concentric, near-total.
 	early_nasal_step: {
 		name: 'early_nasal_step',
-		elevation: elev([[-27, 3, 0.7], [-21, 3, 0.7]]),
+		elevation: elev([[-15, 3, 0.7], [-15, 9, 0.7]]),
 		uniform: 0,
 		expectedTiers: ['GREEN', 'AMBER'],
-		description: 'Two-point superior nasal step, 0.7 log elevation. Below the 3-point cluster and 3-point AMBER thresholds: screening is expected to pass it (an accepted miss).'
+		description:
+			'Two-point superior nasal defect at 15 deg, 0.7 log elevation. Below the 3-point cluster and 3-point AMBER thresholds: screening is expected to pass it (an accepted miss). Note that at 21-27 deg nasal even a 0.2 log loss exceeds the device range under the placeholder hill table, so a "subtle" far-nasal step is not subtle on this device.'
 	},
 	inferior_arcuate: {
 		name: 'inferior_arcuate',
@@ -228,6 +234,40 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 		uniform: 0,
 		expectedTiers: ['AMBER', 'RED'],
 		description: 'Five scattered relative points (diabetic retinopathy / laser scars): the 3-5 non-normal AMBER rule.'
+	},
+
+	// ---- Archetypes from the 24-2 archetypal analysis of Kim et al. (PLOS ONE 2024, 16 archetypes: normal, four
+	// superior and four inferior hemifield defects including superior altitudinal, double arcuate, temporal
+	// wedge, ring scotoma, total loss, central scotoma, temporal hemianopsia, superior depression) and the
+	// 10-2 central archetypes of Wang et al. (Ophthalmology 2020, 17 archetypes: superonasal, inferonasal and
+	// extended inferonasal loss were the strongest predictors of central worsening).
+	superior_depression_ptosis: {
+		name: 'superior_depression_ptosis',
+		elevation: pointsWhere((_x, y) => y > 0, 0.5),
+		uniform: 0,
+		expectedTiers: ['RED', 'AMBER', 'GREEN'],
+		description: 'Uniform 0.5 log depression of the superior hemifield (Kim 2024 AT16, associated with ptosis). Not glaucoma; a known false-positive source for any field test.'
+	},
+	total_loss: {
+		name: 'total_loss',
+		elevation: pointsWhere(() => true, Infinity),
+		uniform: 0,
+		expectedTiers: ['RETEST'],
+		description: 'Total loss (Kim 2024 AT13). The demonstration fails and the gross check sees nothing, so the tool cannot separate this from a non-responder: RETEST with the same-day repeat / refer instruction. Documented limitation.'
+	},
+	superonasal_central: {
+		name: 'superonasal_central',
+		elevation: elev([[-3, 3, 1.0], [-9, 3, 1.2], [-3, 9, 1.0], [-9, 9, 1.4]]),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Superonasal central loss within 10 deg (Wang 2020 archetype 3): four connected relative points in the upper nasal paracentral field.'
+	},
+	inferonasal_central: {
+		name: 'inferonasal_central',
+		elevation: elev([[-3, -3, 1.0], [-9, -3, 1.2], [-3, -9, 1.0], [-9, -9, 1.4], [-15, -9, 1.0]]),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Extended inferonasal central loss (Wang 2020 archetypes 5/6): five connected relative points in the lower nasal paracentral field.'
 	}
 };
 
@@ -235,7 +275,8 @@ export const FIELD_FAMILIES: Record<string, FieldName[]> = {
 	control: ['normal', 'random_noise', 'generalised_depression'],
 	glaucoma: ['early_nasal_step', 'nasal_step', 'arcuate', 'inferior_arcuate', 'paracentral_mvz', 'single_paracentral', 'temporal_wedge', 'double_arcuate', 'concentric_peripheral', 'tunnel', 'central_island'],
 	neuro: ['hemianopia', 'hemianopia_left', 'quadrantanopia_superior', 'hemianopia_macular_sparing', 'altitudinal_superior'],
-	retinal: ['central_scotoma', 'ring_scotoma', 'scattered_retinal']
+	retinal: ['central_scotoma', 'ring_scotoma', 'scattered_retinal'],
+	archetypes: ['superonasal_central', 'inferonasal_central', 'superior_depression_ptosis', 'total_loss']
 };
 
 export function randomNoiseField(rng: Rng, sd = 0.1): SyntheticField {

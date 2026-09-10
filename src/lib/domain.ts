@@ -10,6 +10,7 @@ import type {
 	Confidence,
 	Eye,
 	GridVariant,
+	GrossFieldStatus,
 	PointClassification,
 	PresentationKind,
 	ResponseSource,
@@ -107,6 +108,8 @@ export interface TestRecord {
 	fnTotal: number;
 	pauses: number;
 	abortReason: AbortReason | null;
+	/** Outcome of the gross field check, present only when the demonstration failed. */
+	grossField: GrossFieldStatus | null;
 	rangeLimited: boolean;
 	fullscreenStatus: FullscreenStatus;
 	tier: Tier;
@@ -129,6 +132,10 @@ export interface PresentationRow {
 	xPx: number | null;
 	yPx: number | null;
 	contrast: number | null;
+	/** Stimulus diameter in degrees (0.43 size III; 1.72 size V-equivalent in the gross check). */
+	stimulusDiameterDeg: number;
+	/** Response window from onset, ms. */
+	windowMs: number;
 	rgbRendered: [number, number, number] | null;
 	onsetMs: number;
 	offsetMs: number;

@@ -146,6 +146,9 @@
 					{test.gridVariant}
 					{#if test.rangeLimited}&middot; {tt('op.report.rangeLimited')}{/if}
 				</p>
+				{#if test.abortReason === 'demo_failed'}
+					<p class="warning" data-testid="report-gross-field">Demonstration not completed. Gross field check: {test.grossField ?? 'not run'}.</p>
+				{/if}
 				<p class="muted">
 					{tt('op.report.omitted')}: {test.omittedPoints.length ? test.omittedPoints.join(', ') : tt('op.report.omittedNone')}
 				</p>

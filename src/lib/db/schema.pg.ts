@@ -110,6 +110,7 @@ export const test = pgTable(
 		fnTotal: integer('fn_total').notNull(),
 		pauses: integer('pauses').notNull(),
 		abortReason: text('abort_reason'),
+		grossField: text('gross_field'),
 		rangeLimited: boolean('range_limited').notNull(),
 		fullscreenStatus: text('fullscreen_status').notNull(),
 		tier: text('tier').notNull(),
@@ -136,6 +137,8 @@ export const presentation = pgTable(
 		xPx: doublePrecision('x_px'),
 		yPx: doublePrecision('y_px'),
 		contrast: doublePrecision('contrast'),
+		stimulusDiameterDeg: doublePrecision('stimulus_diameter_deg').notNull().default(0.43),
+		windowMs: doublePrecision('window_ms').notNull().default(1500),
 		rgbRendered: text('rgb_rendered'), // JSON [r,g,b]
 		onsetMs: doublePrecision('onset_ms').notNull(),
 		offsetMs: doublePrecision('offset_ms').notNull(),

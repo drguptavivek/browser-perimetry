@@ -87,6 +87,24 @@ describe('tier assignment', () => {
 		expect(tier({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' }, false)).toBe('RED');
 	});
 	it('demo_failed -> RETEST', () => expect(tier({}, true, 'demo_failed')).toBe('RETEST'));
+	it('false-negative failure: RED only with a cluster containing an absolute point, otherwise RETEST', () => {
+		const withReasons = (defects: Record<string, PointClassification>, reasons: ('false_negatives' | 'false_positives' | 'fixation_losses')[]) => {
+			const r = results(defects);
+			return assignTier({ results: r, clusters: findClusters(r, pts), reliable: false, reasons, abortReason: null });
+		};
+		// six scattered relative points would be RED, but with FN failure the misses are untrustworthy
+		const scattered = { [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative' } as const;
+		expect(withReasons(scattered, ['false_negatives'])).toBe('RETEST');
+		expect(withReasons(scattered, ['fixation_losses'])).toBe('RED');
+		// a relative-only cluster is not strong enough under FN failure; one with an absolute point is
+		expect(withReasons({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' }, ['false_negatives'])).toBe('RETEST');
+		expect(withReasons({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'relative' }, ['false_negatives'])).toBe('RED');
+		// AMBER pattern under FN failure -> RETEST
+		expect(withReasons({ [idAt(-27, 3)]: 'absolute' }, ['false_negatives'])).toBe('RETEST');
+		// FP and FN both failed -> RETEST even with a strong cluster
+		expect(withReasons({ [idAt(-27, -3)]: 'absolute', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'absolute' }, ['false_positives', 'false_negatives'])).toBe('RETEST');
+		expect(withReasons({ [idAt(-27, -3)]: 'absolute', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'absolute' }, ['false_positives'])).toBe('RED');
+	});
 	it('blind-spot-adjacent points are excluded from counts by default', () => {
 		expect(tier({ [idAt(15, -3)]: 'absolute' })).toBe('GREEN');
 		expect(tier({ [idAt(15, -3)]: 'absolute', [idAt(15, 3)]: 'absolute' })).toBe('GREEN');
@@ -98,12 +116,12 @@ describe('tier assignment', () => {
 });
 
 describe('reliability', () => {
-	it('thresholds: FL > 20 %, FP > 15 %, FN > 33 %', () => {
-		expect(assessReliability({ flCount: 2, flTotal: 10, fpCount: 1, fpTotal: 7, fnCount: 1, fnTotal: 4 }, 0).reliable).toBe(true);
-		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 1, fnTotal: 3 }, 0).reasons).toEqual(['false_negatives']); // 33.3 % > 33 %
+	it('thresholds: FL > 20 %, FP > 15 %, FN > 20 % (FN tightened from 33 % in config 1.3.0)', () => {
+		expect(assessReliability({ flCount: 2, flTotal: 10, fpCount: 1, fpTotal: 7, fnCount: 1, fnTotal: 5 }, 0).reliable).toBe(true);
+		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 1, fnTotal: 4 }, 0).reasons).toEqual(['false_negatives']); // 25 % > 20 %
 		expect(assessReliability({ flCount: 3, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reasons).toEqual(['fixation_losses']);
 		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 2, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reasons).toEqual(['false_positives']);
-		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 2, fnTotal: 3 }, 0).reasons).toEqual(['false_negatives']);
+		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 2, fnTotal: 9 }, 0).reasons).toEqual(['false_negatives']);
 		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reliable).toBe(true);
 	});
 	it('three pauses mark the test unreliable', () => {
@@ -149,12 +167,31 @@ describe('gross field check classification', () => {
 	it('all seen or nearly all seen -> task_not_understood', () => {
 		expect(classifyGrossField(grossRows(() => true))).toBe('task_not_understood');
 		expect(classifyGrossField(grossRows((x, y) => !(x === -15 && y === 15)))).toBe('task_not_understood');
-		expect(classifyGrossField(grossRows((x, y) => !(Math.abs(x) === 15 && y === 15)))).toBe('task_not_understood'); // 10 of 12
+		expect(classifyGrossField(grossRows((x, y) => !(Math.abs(x) === 15 && y === 15)))).toBe('task_not_understood'); // 10 of 12 seen wins over the missed-corner rules
 	});
 	it('nothing seen (non-responder) -> no_signal, never severe_loss', () => expect(classifyGrossField(grossRows(() => false))).toBe('no_signal'));
-	it('a dense missed half needs confirmed vision opposite it: 4 scattered hits are not severe loss', () => {
-		// seen only the two inner-left points and two inner-right points: left half has 4 missed (< 5), right half 4 seen
-		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) === 3 && Math.abs(y) === 3))).toBe('no_signal');
+	it('a dense missed half needs confirmed vision opposite it', () => {
+		// three of the four central points seen and everything outside missed: a central island with one lapse
+		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) === 3 && Math.abs(y) === 3 && !(x === 3 && y === -3)))).toBe('severe_loss');
+		// only two central points seen: not enough for an island, no half has confirmed vision
+		expect(classifyGrossField(grossRows((x, y) => x === -3 && Math.abs(y) === 3))).toBe('no_signal');
+		// macular-sparing hemianopia: right half missed except the two central points, left half fully seen
+		expect(classifyGrossField(grossRows((x) => x < 0 || Math.abs(x) === 3))).toBe('severe_loss');
+		// concentric loss: the four outer points missed, all inner points seen
+		expect(classifyGrossField(grossRows((x, y) => !(Math.abs(x) === 15 && Math.abs(y) === 15)))).toBe('severe_loss');
+		// central island: only the four innermost points seen (ring scotoma / end-stage), one stray hit tolerated
+		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) === 3 && Math.abs(y) === 3))).toBe('severe_loss');
+		expect(classifyGrossField(grossRows((x, y) => (Math.abs(x) === 3 && Math.abs(y) === 3) || (x === 9 && y === 9)))).toBe('severe_loss');
+		// island plus two upper hits: the lower half is missed with confirmed vision above -> coherent (inferior loss)
+		expect(classifyGrossField(grossRows((x, y) => (Math.abs(x) === 3 && Math.abs(y) === 3) || (x === 9 && y === 9) || (x === -9 && y === 9)))).toBe('severe_loss');
+		// island plus two diagonal mid-ring hits: the outer ring is fully missed with 6 of 8 inside seen -> concentric
+		expect(classifyGrossField(grossRows((x, y) => (Math.abs(x) === 3 && Math.abs(y) === 3) || (x === 9 && y === 9) || (x === -9 && y === -9)))).toBe('severe_loss');
+		// island plus two outer corners: mid ring missed, outer ring partly seen: no half, quadrant or ring is coherent
+		expect(classifyGrossField(grossRows((x, y) => (Math.abs(x) === 3 && Math.abs(y) === 3) || (x === 15 && y === 15) || (x === -15 && y === -15)))).toBe('no_signal');
+		// island with one lapsed central point still counts
+		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) === 3 && Math.abs(y) === 3 && !(x === 3 && y === 3)))).toBe('severe_loss');
+		// three outer corners missed is not a ring
+		expect(classifyGrossField(grossRows((x, y) => !(Math.abs(x) === 15 && Math.abs(y) === 15) || (x === 15 && y === 15)))).toBe('no_signal');
 		// left half fully missed but only 3 seen on the right -> not enough confirmed vision
 		expect(classifyGrossField(grossRows((x, y) => x > 0 && !(x === 15 && y === 15) && !(x === 15 && y === -15) && !(x === 9 && y === 9)))).toBe('no_signal');
 	});
@@ -171,11 +208,16 @@ describe('gross field check classification', () => {
 		// miss one point in each quadrant (4 missed, 8 seen): no quadrant fully missed, no half with >= 4 missed
 		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) !== 9 || Math.abs(y) !== 9))).toBe('no_signal');
 	});
-	it('a point seen on either presentation counts as seen', () => {
-		const rows = grossRows(() => false);
-		// mark the second presentation of every right-side point as seen -> left half missed -> severe_loss
-		for (let i = 0; i < rows.length; i += 2) if (rows[i].xDeg > 0) rows[i + 1] = { ...rows[i + 1], responseMs: 500 };
+	it('a point must be seen on both presentations to count as seen; one stray press on a blind point does not break the region', () => {
+		const rows = grossRows((x) => x < 0);
+		// a stray press on the first presentation of one blind right-side point
+		const idx = rows.findIndex((r) => r.xDeg === 9 && r.yDeg === 9);
+		rows[idx] = { ...rows[idx], responseMs: 500 };
 		expect(classifyGrossField(rows)).toBe('severe_loss');
+		// but a point seen only once on the seeing side is not confirmed vision
+		const rows2 = grossRows((x) => x < 0);
+		for (let i = 0; i < rows2.length; i += 2) if (rows2[i].xDeg < 0) rows2[i + 1] = { ...rows2[i + 1], responseMs: null };
+		expect(classifyGrossField(rows2)).toBe('no_signal');
 	});
 	it('tier: demo_failed + severe_loss -> RED, otherwise RETEST; action sentences differ', () => {
 		const base = { results: results({}), clusters: [], reliable: true, abortReason: 'demo_failed' as const };

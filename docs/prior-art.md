@@ -127,6 +127,33 @@ superonasal-and-inferonasal/peripheral-nasal-field), not a per-patient or per-si
 correspondence, and should be checked against local OCT/disc-photo correlation before being used for
 anything beyond the soft priority flag it currently drives.
 
+### Visual-field phenomenology used for the simulation fixtures (`src/lib/psychophysics/fixtures/fields.ts`)
+
+The synthetic fields the harness runs against are caricatures of published defect families, not copies of any
+product's normative data:
+
+- Kim H, Moon S, Lee J, et al. Fuzzy clustering of 24-2 visual field patterns can detect glaucoma progression.
+  *PLOS ONE* 2024;19(9):e0309011. Archetypal analysis of 132,938 24-2 fields yields 16 archetypes: normal, four
+  superior and four inferior hemifield defects (including a superior altitudinal pattern), double arcuate,
+  temporal wedge, ring scotoma, total loss, central scotoma, temporal hemianopsia and superior depression
+  (ptosis). The fixtures `arcuate`, `inferior_arcuate`, `nasal_step`, `altitudinal_superior`, `double_arcuate`,
+  `temporal_wedge`, `ring_scotoma`, `total_loss`, `central_scotoma`, `hemianopia` and
+  `superior_depression_ptosis` map onto these families.
+- Wang M, Shen LQ, Pasquale LR, et al. Artificial intelligence classification of central visual field patterns
+  in glaucoma. *Ophthalmology* 2020;127(6):731-738. Seventeen 10-2 archetypes; superonasal, inferonasal and
+  extended inferonasal central loss were the strongest predictors of central worsening, and four of five
+  diffuse-loss patterns spared the less vulnerable inferotemporal macular zone. The fixtures `paracentral_mvz`,
+  `superonasal_central` and `inferonasal_central` approximate these on the 24-2 grid (which samples the central
+  10 deg at only 12 points).
+- Hood DC, Raza AS, de Moraes CG, Liebmann JM, Ritch R. Glaucomatous damage of the macula. *Progress in Retinal
+  and Eye Research* 2013;32:1-21. The macular vulnerability zone: the inferotemporal disc projects to a superior
+  paracentral field region close to fixation.
+
+The observer personas (`simulation/personas.ts`) are likewise caricatures: fixation instability and searching
+saccades, trigger-happy pressing, fatigue with rising lapses, slow reaction times, media opacity, inattention,
+non-response and random pressing. They are meant to stress the reliability and tier rules, not to reproduce any
+measured population.
+
 ## Features deliberately NOT implemented
 
 These are conscious scope exclusions, not omissions — each has a specific, checkable reason it stays out

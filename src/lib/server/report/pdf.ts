@@ -167,6 +167,7 @@ function drawTestInfo(doc: PDFKit.PDFDocument, data: ReportData, y: number): num
 		['Anchor C_f', `${test.cF.toFixed(3)} (${test.anchorStatus}, ${test.anchorPresentations} presentations)`],
 		['Grid', `${test.gridVariant}${test.omittedPoints.length ? ` — ${test.omittedPoints.length} point(s) omitted (off-screen)` : ''}`],
 		['Range limited', test.rangeLimited ? 'Yes' : 'No'],
+		['Gross field check', test.abortReason === 'demo_failed' ? (test.grossField ?? 'not run') : 'n/a (demonstration passed)'],
 		['Blind spot', `${test.blindSpotStatus} at (${test.blindSpotXy.x.toFixed(1)}, ${test.blindSpotXy.y.toFixed(1)}) deg`]
 	];
 	const right: [string, string][] = [
