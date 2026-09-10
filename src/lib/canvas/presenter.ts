@@ -102,7 +102,7 @@ export class CanvasPresenter {
 	readonly state: Readable<PresenterState>;
 
 	private readonly ctx: CanvasRenderingContext2D;
-	private readonly size: CanvasSize;
+	private size: CanvasSize;
 	private readonly input: ResponseCapture;
 	private readonly fullscreen: FullscreenController;
 
@@ -127,6 +127,7 @@ export class CanvasPresenter {
 
 	private readonly boundLoop = (now: number): void => this.loop(now);
 	private readonly boundVisibility = (): void => this.onVisibilityChange();
+	private readonly boundResize = (): void => this.onResize();
 
 	constructor(private readonly opts: CanvasPresenterOptions) {
 		this.store = writable<PresenterState>(initialState(opts.estimatedTrials));
@@ -148,6 +149,8 @@ export class CanvasPresenter {
 		this.input.start();
 		this.unsubscribeFullscreen = this.fullscreen.onChange((status) => this.onFullscreenChange(status));
 		document.addEventListener('visibilitychange', this.boundVisibility);
+		window.addEventListener('resize', this.boundResize);
+		document.addEventListener('fullscreenchange', this.boundResize);
 		this.isiAnchorMs = performance.now();
 		this.patch({ running: true, fullscreenStatus: this.fullscreen.status });
 		// Paint the background and fixation target at once: the patient must never face a black screen while
@@ -155,6 +158,23 @@ export class CanvasPresenter {
 		this.drawBaseFrame();
 		this.advance();
 		this.scheduleFrame();
+	}
+
+	/**
+	 * The window changed size (entering or leaving fullscreen, a resized window, an external display
+	 * attached): resize the backing store, re-centre the fixation target, and repaint whatever is showing.
+	 */
+	private onResize(): void {
+		if (this.stopped) return;
+		const prepared = prepareCanvas(this.opts.canvas);
+		this.size = prepared.size;
+		this.opts.geom = { ...this.opts.geom, centerPx: { x: prepared.size.cssWidth / 2, y: prepared.size.cssHeight / 2 } };
+		if (this.mode === 'showing' && this.trial && this.trial.contrast !== null) {
+			const t = this.trial;
+			drawFrame(this.ctx, this.opts.geom, this.size, this.opts.gamma, { target: this.opts.fixationTarget, gamma: this.opts.gamma }, { xDeg: t.xDeg, yDeg: t.yDeg, contrast: t.contrast!, sizeDeg: t.sizeDeg });
+		} else {
+			this.drawBaseFrame();
+		}
 	}
 
 	/** Background + fixation target, no stimulus. */
@@ -169,6 +189,8 @@ export class CanvasPresenter {
 		this.unsubscribeFullscreen?.();
 		this.unsubscribeFullscreen = null;
 		document.removeEventListener('visibilitychange', this.boundVisibility);
+		window.removeEventListener('resize', this.boundResize);
+		document.removeEventListener('fullscreenchange', this.boundResize);
 		if (this.rafHandle !== null) cancelAnimationFrame(this.rafHandle);
 		this.rafHandle = null;
 		this.patch({ running: false });
@@ -244,7 +266,9 @@ export class CanvasPresenter {
 	}
 
 	private onFullscreenChange(status: FullscreenStatus): void {
-		this.pausedForFullscreen = status !== 'fullscreen';
+		// 'lost' pauses the test (the operator can retry or continue); 'unavailable' (iPadOS, embedded browsers)
+		// is only logged, as the protocol requires, and the test runs in the window it has.
+		this.pausedForFullscreen = status === 'lost';
 		this.patch({ fullscreenStatus: status, pausedForFullscreen: this.pausedForFullscreen });
 		this.emit({ type: 'fullscreen', status });
 	}
