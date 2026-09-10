@@ -9,7 +9,32 @@ import type { Rng } from '../rng';
 import { hillDelta } from '../screening';
 import type { Eye } from '../types';
 
-export type FieldName = 'normal' | 'arcuate' | 'nasal_step' | 'hemianopia' | 'generalised_depression' | 'random_noise';
+export type FieldName =
+	| 'normal'
+	| 'arcuate'
+	| 'nasal_step'
+	| 'hemianopia'
+	| 'generalised_depression'
+	| 'random_noise'
+	// glaucoma phenotypes
+	| 'early_nasal_step'
+	| 'inferior_arcuate'
+	| 'paracentral_mvz'
+	| 'single_paracentral'
+	| 'temporal_wedge'
+	| 'double_arcuate'
+	| 'tunnel'
+	| 'central_island'
+	| 'concentric_peripheral'
+	// neuro-ophthalmic
+	| 'hemianopia_left'
+	| 'quadrantanopia_superior'
+	| 'hemianopia_macular_sparing'
+	| 'altitudinal_superior'
+	// macular / retinal
+	| 'central_scotoma'
+	| 'ring_scotoma'
+	| 'scattered_retinal';
 
 export interface SyntheticField {
 	name: FieldName;
@@ -34,6 +59,14 @@ function elev(entries: [number, number, number][]): Map<string, number> {
 	for (const [x, y, e] of entries) m.set(idAt(x, y), e);
 	return m;
 }
+
+const pointsWhere = (pred: (x: number, y: number) => boolean, e: number): Map<string, number> =>
+	new Map(odPoints.filter((p) => pred(p.x, p.y)).map((p) => [p.id, e]));
+const merge = (...maps: Map<string, number>[]): Map<string, number> => {
+	const out = new Map<string, number>();
+	for (const m of maps) for (const [k, v] of m) out.set(k, Math.max(out.get(k) ?? -Infinity, v));
+	return out;
+};
 
 export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> = {
 	normal: { name: 'normal', elevation: new Map(), uniform: 0, expectedTiers: ['GREEN'], description: 'Healthy field following the age-corrected hill of vision.' },
@@ -69,7 +102,140 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 		expectedTiers: ['RED', 'AMBER'],
 		description:
 			'Uniform 0.5 log unit depression. The foveal anchor absorbs the loss at the centre, but the 0.06 log/deg hill plus the 0.6 margin exceeds the device range (C_max = 9) beyond ~14 deg, so peripheral points come out relative/absolute and the test is marked range_limited.'
+	},
+
+	// ---- Glaucoma phenotypes. Patterns follow the classical descriptions (Bjerrum arcuate, Roenne nasal step,
+	// temporal wedge, tunnel) and the macular vulnerability zone of Hood et al. (2013), which maps the
+	// inferotemporal disc to a superior paracentral field defect close to fixation. The unsupervised
+	// "archetype" decompositions of 24-2 fields (Elze et al. 2015; Wang et al. 2019) recover the same families:
+	// superior/inferior partial arcuate, nasal step, altitudinal, temporal wedge, central, concentric, near-total.
+	early_nasal_step: {
+		name: 'early_nasal_step',
+		elevation: elev([[-27, 3, 0.7], [-21, 3, 0.7]]),
+		uniform: 0,
+		expectedTiers: ['GREEN', 'AMBER'],
+		description: 'Two-point superior nasal step, 0.7 log elevation. Below the 3-point cluster and 3-point AMBER thresholds: screening is expected to pass it (an accepted miss).'
+	},
+	inferior_arcuate: {
+		name: 'inferior_arcuate',
+		elevation: elev([[-21, -3, 1.2], [-21, -9, 1.5], [-15, -9, Infinity], [-15, -15, Infinity], [-9, -15, 1.4], [-3, -15, 1.2], [3, -15, 1.0], [-9, -9, 1.0]]),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Inferior arcuate scotoma (mirror of the superior fixture).'
+	},
+	paracentral_mvz: {
+		name: 'paracentral_mvz',
+		elevation: elev([[-3, 3, Infinity], [3, 3, 1.2], [-3, 9, 1.0]]),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Superior paracentral defect in the macular vulnerability zone (Hood 2013): three connected points hugging fixation, one absolute.'
+	},
+	single_paracentral: {
+		name: 'single_paracentral',
+		elevation: elev([[-3, 3, Infinity]]),
+		uniform: 0,
+		expectedTiers: ['AMBER'],
+		description: 'A single absolute paracentral point: the one-absolute AMBER rule.'
+	},
+	temporal_wedge: {
+		name: 'temporal_wedge',
+		elevation: elev([[21, 3, 1.1], [21, 9, 1.0], [15, 9, 0.9], [21, -3, 1.0]]),
+		uniform: 0,
+		expectedTiers: ['RED', 'AMBER'],
+		description: 'Temporal wedge (nasal disc sector): three connected points in the upper hemifield plus one below the meridian.'
+	},
+	double_arcuate: {
+		name: 'double_arcuate',
+		elevation: merge(
+			elev([[-21, 3, 1.2], [-21, 9, 1.5], [-15, 9, Infinity], [-15, 15, Infinity], [-9, 15, 1.4], [-3, 15, 1.2], [3, 15, 1.0], [-9, 9, 1.0]]),
+			elev([[-21, -3, 1.2], [-21, -9, 1.5], [-15, -9, Infinity], [-15, -15, Infinity], [-9, -15, 1.4], [-3, -15, 1.2], [3, -15, 1.0], [-9, -9, 1.0]])
+		),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Double arcuate (ring) scotoma with a spared central and temporal field: moderate glaucoma.'
+	},
+	tunnel: {
+		name: 'tunnel',
+		elevation: merge(pointsWhere((x, y) => Math.hypot(x, y) > 13, Infinity), pointsWhere((x, y) => Math.hypot(x, y) > 9 && Math.hypot(x, y) <= 13, 1.0)),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Advanced glaucoma: absolute loss beyond 13 deg, relative loss 9 to 13 deg, central 9 deg spared.'
+	},
+	central_island: {
+		name: 'central_island',
+		elevation: pointsWhere((x, y) => !(Math.abs(x) === 3 && Math.abs(y) === 3), Infinity),
+		uniform: 0.3,
+		expectedTiers: ['RED'],
+		description: 'End-stage: only the four central points survive, with a 0.3 log general depression. The demonstration (mid-eccentricity spots) will fail; the gross check must carry it.'
+	},
+	concentric_peripheral: {
+		name: 'concentric_peripheral',
+		elevation: merge(pointsWhere((x, y) => Math.hypot(x, y) >= 21, Infinity), pointsWhere((x, y) => Math.hypot(x, y) >= 15 && Math.hypot(x, y) < 21, 0.8)),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Concentric peripheral loss (archetype "peripheral rim"): outer ring absolute, next ring relative.'
+	},
+
+	// ---- Neuro-ophthalmic. Homonymous defects respect the vertical meridian; the hemianopia fixture above is
+	// the right homonymous case for OD (temporal field).
+	hemianopia_left: {
+		name: 'hemianopia_left',
+		elevation: pointsWhere((x) => x < 0, Infinity),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Left homonymous hemianopia (nasal field of OD), including the nasal 27 deg points.'
+	},
+	quadrantanopia_superior: {
+		name: 'quadrantanopia_superior',
+		elevation: pointsWhere((x, y) => x > 0 && y > 0, Infinity),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Right superior homonymous quadrantanopia (temporal lobe lesion).'
+	},
+	hemianopia_macular_sparing: {
+		name: 'hemianopia_macular_sparing',
+		elevation: pointsWhere((x, y) => x > 0 && !(x === 3 && Math.abs(y) === 3), Infinity),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Right homonymous hemianopia sparing the central 5 deg (occipital lesion).'
+	},
+	altitudinal_superior: {
+		name: 'altitudinal_superior',
+		elevation: pointsWhere((_x, y) => y > 0, Infinity),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Superior altitudinal defect respecting the horizontal meridian (e.g. inferior NAION).'
+	},
+
+	// ---- Macular and retinal.
+	central_scotoma: {
+		name: 'central_scotoma',
+		elevation: merge(pointsWhere((x, y) => Math.abs(x) === 3 && Math.abs(y) === 3, Infinity), elev([[-9, 3, 0.8], [9, 3, 0.8], [-9, -3, 0.8], [9, -3, 0.8], [-3, 9, 0.8], [3, 9, 0.8], [-3, -9, 0.8], [3, -9, 0.8]])),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Central scotoma (advanced AMD / macular dystrophy). The foveal anchor cannot be measured: expect anchor = unreliable and fallback C_f. Fixation is eccentric in reality; the fixture keeps the fovea at centre.'
+	},
+	ring_scotoma: {
+		name: 'ring_scotoma',
+		elevation: pointsWhere((x, y) => Math.hypot(x, y) >= 12 && Math.hypot(x, y) <= 22, Infinity),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'Mid-peripheral ring scotoma (retinitis pigmentosa) with spared centre and far periphery.'
+	},
+	scattered_retinal: {
+		name: 'scattered_retinal',
+		elevation: elev([[-9, 15, 0.9], [21, -9, 0.9], [3, -21, 0.9], [-21, -3, 0.9], [15, 9, 0.9]]),
+		uniform: 0,
+		expectedTiers: ['AMBER', 'RED'],
+		description: 'Five scattered relative points (diabetic retinopathy / laser scars): the 3-5 non-normal AMBER rule.'
 	}
+};
+
+export const FIELD_FAMILIES: Record<string, FieldName[]> = {
+	control: ['normal', 'random_noise', 'generalised_depression'],
+	glaucoma: ['early_nasal_step', 'nasal_step', 'arcuate', 'inferior_arcuate', 'paracentral_mvz', 'single_paracentral', 'temporal_wedge', 'double_arcuate', 'concentric_peripheral', 'tunnel', 'central_island'],
+	neuro: ['hemianopia', 'hemianopia_left', 'quadrantanopia_superior', 'hemianopia_macular_sparing', 'altitudinal_superior'],
+	retinal: ['central_scotoma', 'ring_scotoma', 'scattered_retinal']
 };
 
 export function randomNoiseField(rng: Rng, sd = 0.1): SyntheticField {

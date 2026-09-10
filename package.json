@@ -13,7 +13,14 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:e2e": "playwright test",
-		"simulate": "vitest run src/lib/psychophysics/simulation"
+		"simulate": "vitest run src/lib/psychophysics/simulation",
+		"seed": "node scripts/seed.mjs",
+		"backup": "node scripts/backup.mjs",
+		"db:generate": "drizzle-kit generate",
+		"db:generate:pg": "node scripts/gen-pg-schema.mjs && drizzle-kit generate --config drizzle.pg.config.ts",
+		"db:migrate:pg": "drizzle-kit migrate --config drizzle.pg.config.ts",
+		"simulate:report": "WRITE_SIM_REPORT=1 vitest run src/lib/psychophysics/simulation/matrix.test.ts",
+		"start": "node build"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.60.0",

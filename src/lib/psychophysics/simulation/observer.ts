@@ -27,8 +27,19 @@ export interface ObserverParams {
 	offGridLogThreshold: number;
 	/** Threshold reduction (log10 units) for the size V-equivalent spot relative to size III (spatial summation). */
 	largeStimulusGainLog?: number;
-	/** Log threshold lookup by (x, y) for trials without a grid id, e.g. gross-check points. */
+	/** Log threshold lookup by (x, y) for trials without a grid id, e.g. gross-check points or displaced stimuli. */
 	logThresholdAt?: (x: number, y: number) => number | undefined;
+	/** Lapse rate as a function of trial index (fatigue); overrides lapseRate when given. */
+	lapseRateAt?: (trialIndex: number) => number;
+	/** Latency distribution as a function of trial index (fatigue / learning). */
+	latencyAt?: (trialIndex: number) => { meanMs: number; sdMs: number };
+	/** Fixation instability: eye position jitter (sd, deg) applied to every trial. */
+	fixationJitterSdDeg?: number;
+	/** Probability that a trial coincides with a saccade away from fixation, and its amplitude (deg). */
+	saccadeProbability?: number;
+	saccadeAmplitudeDeg?: number;
+	/** Probability per trial of an extra press outside any response window (anxious / trigger-happy). */
+	spuriousPressRate?: number;
 }
 
 export function normalCdf(z: number): number {
@@ -45,6 +56,11 @@ export function gaussian(rng: Rng, mean: number, sd: number): number {
 }
 
 export class SimulatedObserver {
+	/** Number of trials responded to so far (drives fatigue functions). */
+	trialIndex = 0;
+	/** Whether the last trial coincided with an eye displacement (for diagnostics). */
+	lastDisplacement: { dx: number; dy: number } = { dx: 0, dy: 0 };
+
 	constructor(
 		readonly params: ObserverParams,
 		private rng: Rng
@@ -55,25 +71,65 @@ export class SimulatedObserver {
 		return Math.hypot(x - b.x, y - b.y) <= b.radius;
 	}
 
+	/** Eye displacement for this trial: gaussian jitter plus an occasional saccade. */
+	private displacement(): { dx: number; dy: number } {
+		const p = this.params;
+		let dx = 0,
+			dy = 0;
+		if (p.fixationJitterSdDeg) {
+			dx += gaussian(this.rng, 0, p.fixationJitterSdDeg);
+			dy += gaussian(this.rng, 0, p.fixationJitterSdDeg);
+		}
+		if (p.saccadeProbability && this.rng.next() < p.saccadeProbability) {
+			const angle = this.rng.range(0, 2 * Math.PI);
+			const amp = p.saccadeAmplitudeDeg ?? 5;
+			dx += amp * Math.cos(angle);
+			dy += amp * Math.sin(angle);
+		}
+		return { dx, dy };
+	}
+
+	/** Threshold at a retinal location: exact grid id when the eye is steady, nearest grid point otherwise. */
+	private thresholdFor(trial: Trial, x: number, y: number, displaced: boolean): number {
+		const p = this.params;
+		if (trial.kind === 'anchor' && !displaced) return p.fovealLogThreshold;
+		if (!displaced && trial.pointId && p.logThresholdByPoint.has(trial.pointId)) return p.logThresholdByPoint.get(trial.pointId)!;
+		const t = p.logThresholdAt?.(x, y);
+		if (t !== undefined) return t;
+		if (Math.hypot(x, y) < 2) return p.fovealLogThreshold;
+		return p.offGridLogThreshold;
+	}
+
 	/** Returns response latency in ms, or null for no response, given a trial and the response window. */
 	respond(trial: Trial, windowMs: number): number | null {
 		const p = this.params;
+		const i = this.trialIndex++;
+		const lapse = p.lapseRateAt ? p.lapseRateAt(i) : p.lapseRate;
+		const { dx, dy } = this.displacement();
+		this.lastDisplacement = { dx, dy };
+		const displaced = Math.hypot(dx, dy) > 0.5;
+		// Retinal position of the stimulus relative to where the eye is actually pointing.
+		const rx = trial.xDeg - dx;
+		const ry = trial.yDeg - dy;
 		let prob: number;
 		if (trial.contrast === null) {
 			prob = p.falsePositiveRate;
-		} else if (this.inBlindSpot(trial.xDeg, trial.yDeg)) {
+		} else if (this.inBlindSpot(rx, ry)) {
 			prob = p.fixationLossRate;
 		} else {
-			let logT: number;
-			if (trial.kind === 'anchor') logT = p.fovealLogThreshold;
-			else if (trial.pointId && p.logThresholdByPoint.has(trial.pointId)) logT = p.logThresholdByPoint.get(trial.pointId)!;
-			else logT = p.logThresholdAt?.(trial.xDeg, trial.yDeg) ?? p.offGridLogThreshold;
+			let logT = this.thresholdFor(trial, rx, ry, displaced);
 			if (trial.sizeDeg > 1 && logT !== Infinity) logT -= p.largeStimulusGainLog ?? 0.6;
 			const detect = logT === Infinity ? 0 : normalCdf((Math.log10(trial.contrast) - logT) / p.sigma);
-			prob = p.falsePositiveRate + (1 - p.falsePositiveRate - p.lapseRate) * detect;
+			prob = p.falsePositiveRate + (1 - p.falsePositiveRate - lapse) * detect;
 		}
 		if (this.rng.next() >= prob) return null;
-		const latency = Math.max(120, gaussian(this.rng, p.latencyMeanMs, p.latencySdMs));
+		const lat = p.latencyAt ? p.latencyAt(i) : { meanMs: p.latencyMeanMs, sdMs: p.latencySdMs };
+		const latency = Math.max(120, gaussian(this.rng, lat.meanMs, lat.sdMs));
 		return latency < windowMs ? Math.round(latency) : null;
+	}
+
+	/** Whether the observer makes an extra press outside any window on this trial. */
+	spuriousPress(): boolean {
+		return !!this.params.spuriousPressRate && this.rng.next() < this.params.spuriousPressRate;
 	}
 }

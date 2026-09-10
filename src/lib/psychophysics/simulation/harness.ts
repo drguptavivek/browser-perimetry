@@ -3,12 +3,13 @@
  * every trial costs ISI + stimulus duration + (response latency or the full response window).
  */
 import { computeGeometry, type ScreenSpec } from '../geometry';
-import { fitGridToScreen } from '../grid';
+import { fitGridToScreen, gridForEye } from '../grid';
 import { createRng } from '../rng';
 import { TestRunner, type RunnerOptions } from '../runner';
 import type { Eye, TestResult, TrialOutcome } from '../types';
 import { DEFAULT_CONFIG, type ConfigBundle } from '../config';
 import { SimulatedObserver, type ObserverParams } from './observer';
+import { PERSONAS, type PersonaName } from './personas';
 import { thresholdMap, type SyntheticField } from '../fixtures/fields';
 import { expectedBlindSpot } from '../grid';
 
@@ -19,6 +20,8 @@ export interface SimulationOptions {
 	fovealContrast?: number;
 	seed: number;
 	screen?: ScreenSpec;
+	/** Observer behaviour preset; explicit `observer` overrides are applied on top. */
+	persona?: PersonaName;
 	observer?: Partial<Omit<ObserverParams, 'logThresholdByPoint' | 'fovealLogThreshold' | 'blindSpot'>>;
 	/** Offset the true blind spot from the expected location (deg) to exercise mapping. */
 	blindSpotOffset?: { x: number; y: number };
@@ -46,6 +49,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 	const rng = createRng(o.seed ^ 0x9e3779b9);
 	const geom = computeGeometry(o.screen ?? REFERENCE_SCREEN, cfg.protocol.viewing_distance_mm);
 	const fit = fitGridToScreen(eye, geom, cfg.protocol.stimulus_diameter_deg, cfg.grid);
+	const allPoints = gridForEye(eye, cfg.grid);
 	const tm = thresholdMap(o.field, { eye, ageYears: age, fovealContrast: o.fovealContrast ?? 0.15, cfg });
 	const bs = expectedBlindSpot(eye, cfg.grid);
 	const observer = new SimulatedObserver(
@@ -59,10 +63,16 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 			latencyMeanMs: 380,
 			latencySdMs: 90,
 			offGridLogThreshold: tm.fovealLog + 0.06 * 15,
+			// Nearest grid point within 4.5 deg gives the threshold at a displaced retinal location.
 			logThresholdAt: (x, y) => {
-				const p = fit.points.find((q) => Math.abs(q.x - x) < 1e-6 && Math.abs(q.y - y) < 1e-6);
-				return p ? tm.byPoint.get(p.id) : undefined;
+				let best: { d: number; id: string } | null = null;
+				for (const q of allPoints) {
+					const d = Math.hypot(q.x - x, q.y - y);
+					if (d <= 4.5 && (!best || d < best.d)) best = { d, id: q.id };
+				}
+				return best ? tm.byPoint.get(best.id) : undefined;
 			},
+			...(o.persona ? PERSONAS[o.persona].params : {}),
 			blindSpot: { x: bs.x + (o.blindSpotOffset?.x ?? 0), y: bs.y + (o.blindSpotOffset?.y ?? 0), radius: 2.6 },
 			...o.observer
 		},
@@ -116,6 +126,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 		};
 		runner.report(outcome);
 		clock = latency === null ? onset + t.windowMs : onset + latency; // ISI restarts from the response
+		if (observer.spuriousPress()) runner.recordSpurious(clock + 200, 'simulated');
 		trials++;
 	}
 	return { result: runner.result(), durationMs: clock, mainDurationMs: mainStart ? clock - mainStart : 0, trials, runner };

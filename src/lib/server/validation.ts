@@ -87,6 +87,7 @@ const PRESENTATION_KINDS: readonly PresentationKind[] = [
 	'fixation_check',
 	'fp_catch',
 	'fn_check',
+	'gross_check',
 	'pause',
 	'resume',
 	'instruction_replay'
