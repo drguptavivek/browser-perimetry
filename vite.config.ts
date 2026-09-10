@@ -25,13 +25,21 @@ export default defineConfig({
 				]
 			},
 			workbox: {
-				navigateFallback: '/',
-				// The app shell is precached; API calls must always hit the network (or fail loudly)
-				// so the offline queue (src/lib/offline) is the single source of truth for retries.
+				// adapter-node serves the HTML shell dynamically, so there is no static fallback page to precache.
+				// Navigations are cached at runtime instead: once a page has been loaded online through the
+				// service worker, a reload while offline is served from that cache (the app itself is client-only).
+				navigateFallback: null,
 				runtimeCaching: [
 					{
 						urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+						// API calls must always hit the network (or fail loudly) so the offline queue
+						// (src/lib/offline) is the single source of truth for retries.
 						handler: 'NetworkOnly'
+					},
+					{
+						urlPattern: ({ request }) => request.mode === 'navigate',
+						handler: 'NetworkFirst',
+						options: { cacheName: 'pages', networkTimeoutSeconds: 4, expiration: { maxEntries: 50 } }
 					}
 				]
 			}

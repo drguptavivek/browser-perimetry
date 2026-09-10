@@ -363,7 +363,10 @@
 					if (i === 59) for (let k = 0; k < 6; k++) after(k * 100 * simTimeScale, press); // burst of angry presses
 					return;
 				}
-				const latency = observer.respond(trial, trial.windowMs);
+				// The presenter hands over the trial as presented (window already shortened in fast mode); the
+				// observer decides against the protocol's nominal window and the delay is scaled afterwards.
+				const nominalWindowMs = simFast ? Math.round(trial.windowMs / simTimeScale) : trial.windowMs;
+				const latency = observer.respond(trial, nominalWindowMs);
 				if (latency === null) return;
 				let delay = latency;
 				if (behaviour === 'late') delay += 1200;

@@ -31,6 +31,7 @@ test('technician can register a patient, run a simulated OD test, and open its r
 	let patientId = '';
 	await test.step('start OD test in simulated-observer mode', async () => {
 		await page.locator(tid(testid.startTestOD)).click();
+		await page.waitForURL(/\/test\//);
 		const url = new URL(page.url());
 		patientId = url.pathname.split('/').filter(Boolean).pop()!;
 		url.searchParams.set('sim', '1');

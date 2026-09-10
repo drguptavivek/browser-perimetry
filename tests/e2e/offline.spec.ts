@@ -18,6 +18,16 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		await expect(page).toHaveURL('/');
 	});
 
+	await test.step('wait for the service worker to control the page and cache the shell', async () => {
+		// The first load installs the worker but is not controlled by it; a second online load goes through
+		// the worker and puts the HTML shell in its runtime cache. This mirrors real use: the app is opened
+		// more than once before a connection drops.
+		await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 30_000 });
+		await page.reload();
+		await expect(page).toHaveURL('/');
+		await page.goto('/login');
+	});
+
 	await test.step('go offline and log in again from the cached credential', async () => {
 		await context.setOffline(true);
 		await page.reload();
@@ -38,6 +48,7 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		await page.locator(tid(testid.patientSave)).click();
 
 		await page.locator(tid(testid.startTestOD)).click();
+		await page.waitForURL(/\/test\//);
 		const url = new URL(page.url());
 		patientId = url.pathname.split('/').filter(Boolean).pop()!;
 		url.searchParams.set('sim', '1');
