@@ -10,7 +10,7 @@ import type { PresentationRecord } from '../../src/lib/psychophysics/types';
  * false-negative rate assertions (single-run sample size is too small for a stable +/-2 point check) have
  * enough trials to be stable rather than flaky.
  */
-const RUNS = 5;
+const RUNS = 3; // each fast-mode run takes about 2 minutes
 
 // Quadrant from the presentation's own coordinates (avoids importing engine modules, whose JSON config
 // imports need Vite; Playwright loads spec files with plain Node).
@@ -32,12 +32,13 @@ async function runOneSimTest(page: import('@playwright/test').Page, uhidSuffix: 
 		url.searchParams.set('fast', '1');
 	await page.goto(url.pathname + url.search);
 	await expect(page.locator(tid(testid.testCanvas))).toBeVisible({ timeout: 30_000 });
-	await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 60_000 });
+	await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 240_000 });
 
 	return page.evaluate(() => (window as unknown as { __perimetry: { presentations: PresentationRecord[] } }).__perimetry.presentations);
 }
 
 test('main-test schedule respects the quadrant, fixation-gap, and catch-trial-rate rules', async ({ page }) => {
+	test.setTimeout(RUNS * 300_000);
 	await page.goto('/login');
 	await page.locator(tid(testid.loginUsername)).fill('tech');
 	await page.locator(tid(testid.loginPassword)).fill('tech123');

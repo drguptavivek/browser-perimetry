@@ -226,3 +226,18 @@ The result screen then shows one of three messages:
   than repeating further.
 
 Do not repeat a failed demonstration more than once on the same day.
+
+## Full screen
+
+Pressing **Start** asks the browser for full screen and locks the pointer. This only works from a normal
+browser window (Chrome, Edge, Firefox, Safari on macOS); browsers embedded in other applications, and Safari
+on iPad outside the installed app, may refuse. If the request is refused the test shows a message with
+**Retry** and **Continue without full screen**. Continuing is acceptable for a demonstration but not for a
+screening test on a desktop: the patient can see the browser chrome and the operating system can steal
+focus. On iPad, install the app to the home screen first; it then runs full screen on its own.
+
+If full screen is lost during a test (Esc, a notification, a window switch) the test pauses, keeps the
+patient on the grey background, and resumes only when you choose. Resizing the window, attaching an external
+display, or changing display scaling during a test is handled: the background, fixation target and stimuli
+are redrawn at the new size, but the pixel scale still comes from the diagonal you entered, so do not move
+the window to a different monitor mid-test.
