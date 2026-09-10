@@ -1,0 +1,1 @@
+ALTER TABLE `session_check` ADD `gamma_source` text DEFAULT 'measured' NOT NULL;

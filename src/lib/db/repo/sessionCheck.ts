@@ -19,6 +19,7 @@ export function createSessionCheckRepo(db: Db): SessionCheckRepo {
 							gamma1: c.gamma1,
 							gamma2: c.gamma2,
 							gammaUsed: c.gammaUsed,
+							gammaSource: c.gammaSource,
 							darkStepsOk: c.darkStepsOk,
 							angleOk: c.angleOk,
 							ambientOk: c.ambientOk,

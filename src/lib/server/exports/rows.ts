@@ -32,7 +32,7 @@ export const EXPORT_COLUMNS: Record<ExportEntity, readonly string[]> = {
 		'stimulusDiameterDeg', 'windowMs', 'framesShown', 'frameIntervalMsMean', 'frameIntervalMsMax', 'responseMs', 'responseSource', 'isiMs', 'passNumber',
 		'classificationPass'
 	],
-	session_check: ['id', 'deviceId', 'technicianId', 'gamma1', 'gamma2', 'gammaUsed', 'darkStepsOk', 'angleOk', 'ambientOk', 'timestamp'],
+	session_check: ['id', 'deviceId', 'technicianId', 'gamma1', 'gamma2', 'gammaUsed', 'gammaSource', 'darkStepsOk', 'angleOk', 'ambientOk', 'timestamp'],
 	device: ['id', 'siteId', 'label', 'diagonalIn', 'cssWidth', 'cssHeight', 'dpr', 'platform', 'userAgent', 'measuredRefreshHz', 'createdAt', 'lastSeen']
 };
 

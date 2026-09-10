@@ -73,6 +73,8 @@ export interface SessionCheckRecord {
 	gamma1: number;
 	gamma2: number;
 	gammaUsed: number;
+	/** 'measured' this session, or 'reused' from a previous passing check on the same device. */
+	gammaSource: 'measured' | 'reused';
 	darkStepsOk: boolean;
 	angleOk: boolean;
 	ambientOk: boolean;

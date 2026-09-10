@@ -50,12 +50,12 @@
       "diagonal_hint": "Saved per device; confirm it each session.",
       "diagonal_confirm": "Confirm screen size",
       "gamma_title": "Brightness match",
-      "gamma_instructions_50": "Move the slider until the grey patch matches the striped patch beside it.",
-      "gamma_instructions_25": "Now repeat with this finer stripe pattern.",
+      "gamma_instructions_50": "Move the slider until the grey square in the middle disappears into the stripes. Step back about a metre, or half-close your eyes, to judge it.",
+      "gamma_instructions_25": "Now the same with a darker stripe pattern: slide until the square disappears.",
       "gamma_slider_label": "Grey level",
       "gamma_next": "Confirm match",
       "gamma_retry": "The two matches disagree too much. Please try again.",
-      "gamma_failed": "The brightness match failed twice. This device cannot be calibrated for a screening test; please try a different screen or contact support.",
+      "gamma_failed": "The brightness match failed twice. Check that the screen is at full brightness with night-light filters off, then restart the check. If a previous calibration exists for this screen you may reuse it below.",
       "dark_steps_title": "Dark-step check",
       "dark_steps_instructions": "Confirm that all five grey steps below are visibly different from each other.",
       "dark_steps_confirm": "All five steps are distinct",
@@ -67,7 +67,10 @@
       "ambient_title": "Ambient reflections",
       "ambient_instructions": "With a black field showing, check for reflections of room lights or windows on the screen.",
       "ambient_ok": "No visible reflections",
-      "done": "Start test"
+      "done": "Start test",
+      "gamma_hint": "Use the − and + buttons or the arrow keys for fine steps. The square should be neither lighter nor darker than the stripes.",
+      "gamma_reuse": "Use the previous calibration for this screen",
+      "gamma_reuse_detail": "Gamma {gamma} measured on {date}. Use only if the screen and its settings have not changed."
     },
     "run": {
       "start": "Start",

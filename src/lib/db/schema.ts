@@ -74,6 +74,7 @@ export const sessionCheck = sqliteTable('session_check', {
 	gamma1: real('gamma_1').notNull(),
 	gamma2: real('gamma_2').notNull(),
 	gammaUsed: real('gamma_used').notNull(),
+	gammaSource: text('gamma_source').$type<'measured' | 'reused'>().notNull().default('measured'),
 	darkStepsOk: integer('dark_steps_ok', { mode: 'boolean' }).notNull(),
 	angleOk: integer('angle_ok', { mode: 'boolean' }).notNull(),
 	ambientOk: integer('ambient_ok', { mode: 'boolean' }).notNull(),

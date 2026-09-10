@@ -72,6 +72,14 @@ export async function findPatientByUhid(uhid: string): Promise<PatientRecord | u
 
 // -- session checks --
 
+/** Most recent session check on this device whose gamma match passed (measured, not reused), or undefined. */
+export async function latestSessionCheckForDevice(deviceId: string): Promise<SessionCheckRecord | undefined> {
+	const rows = await offlineDb().sessionChecks.where('deviceId').equals(deviceId).toArray();
+	return rows
+		.filter((r) => r.gammaSource !== 'reused' && Number.isFinite(r.gammaUsed) && r.gammaUsed >= 1.6 && r.gammaUsed <= 2.8)
+		.sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+}
+
 export async function saveSessionCheck(c: SessionCheckRecord): Promise<void> {
 	await offlineDb().sessionChecks.put(c);
 	await enqueue('session_check', c.id);

@@ -25,6 +25,7 @@ const sessionCheck: SessionCheckRecord = {
 	gamma1: 2.2,
 	gamma2: 2.2,
 	gammaUsed: 2.2,
+	gammaSource: 'measured',
 	darkStepsOk: true,
 	angleOk: true,
 	ambientOk: true,

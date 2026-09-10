@@ -73,6 +73,7 @@ export const sessionCheck = pgTable('session_check', {
 	gamma1: doublePrecision('gamma_1').notNull(),
 	gamma2: doublePrecision('gamma_2').notNull(),
 	gammaUsed: doublePrecision('gamma_used').notNull(),
+	gammaSource: text('gamma_source').$type<'measured' | 'reused'>().notNull().default('measured'),
 	darkStepsOk: boolean('dark_steps_ok').notNull(),
 	angleOk: boolean('angle_ok').notNull(),
 	ambientOk: boolean('ambient_ok').notNull(),

@@ -55,6 +55,7 @@ export function makeSessionCheck(deviceId: string, technicianId: string, overrid
 		gamma1: 1,
 		gamma2: 1,
 		gammaUsed: 1,
+		gammaSource: 'measured',
 		darkStepsOk: true,
 		angleOk: true,
 		ambientOk: true,

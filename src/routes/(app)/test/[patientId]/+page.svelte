@@ -21,7 +21,7 @@
 	import { t } from '$lib/i18n';
 	import { speak } from '$lib/i18n/audio';
 	import { currentUser } from '$lib/offline/auth';
-	import { getDevice, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
+	import { getDevice, latestSessionCheckForDevice, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
 	import { syncNow } from '$lib/offline/sync';
 
 	import { actionSentence } from '$lib/psychophysics/classification';
@@ -33,6 +33,7 @@
 	import { FIELDS, thresholdMap } from '$lib/psychophysics/fixtures/fields';
 	import { SimulatedObserver } from '$lib/psychophysics/simulation/observer';
 	import { PERSONAS, type PersonaName } from '$lib/psychophysics/simulation/personas';
+	import GammaPatch from '$lib/canvas/GammaPatch.svelte';
 	import { randomNoiseField, type FieldName } from '$lib/psychophysics/fixtures/fields';
 	import type { Eye, EyePoint, PointResult, TestResult, Trial } from '$lib/psychophysics/types';
 
@@ -136,16 +137,29 @@
 
 	let measuredRefreshHz = $state<number | null>(null);
 
-	const STRIPE_50 = 'repeating-linear-gradient(to right, #000 0, #000 1px, #fff 1px, #fff 2px)';
-	const STRIPE_25 = 'repeating-linear-gradient(to right, #000 0, #000 3px, #fff 3px, #fff 4px)';
 
 	let gammaStage = $state<'50' | '25' | 'done'>('50');
-	let grey50 = $state(0.5);
-	let grey25 = $state(0.35);
+	// Start near the values a gamma-2.2 panel needs (0.5^(1/2.2), 0.25^(1/2.2)) so the first slide is short.
+	let grey50 = $state(0.73);
+	let grey25 = $state(0.53);
+	let gammaSource = $state<'measured' | 'reused'>('measured');
+	let previousCheck = $state<SessionCheckRecord | null>(null);
 	let gammaAttempt = $state(1);
 	let gammaResult = $state<GammaEstimate | null>(null);
 	let gammaBlocked = $state(false);
-	const gammaPatchValue = $derived(Math.round((gammaStage === '50' ? grey50 : grey25) * 255));
+	const currentGrey = $derived(gammaStage === '50' ? grey50 : grey25);
+	function nudgeGamma(delta: number): void {
+		if (gammaStage === '50') grey50 = Math.min(0.99, Math.max(0.01, +(grey50 + delta).toFixed(3)));
+		else if (gammaStage === '25') grey25 = Math.min(0.99, Math.max(0.01, +(grey25 + delta).toFixed(3)));
+	}
+	/** After two failed matches: adopt the last passing calibration recorded for this device (same panel). */
+	function reusePreviousGamma(): void {
+		if (!previousCheck) return;
+		gammaResult = { gamma1: previousCheck.gamma1, gamma2: previousCheck.gamma2, gammaUsed: previousCheck.gammaUsed, rejection: null };
+		gammaSource = 'reused';
+		gammaBlocked = false;
+		gammaStage = 'done';
+	}
 
 	let darkStepsOk = $state<boolean | null>(null);
 	let angleOk = $state<boolean | null>(null);
@@ -167,7 +181,10 @@
 
 	onMount(async () => {
 		existingDevice = (await getDevice()) ?? null;
-		if (existingDevice) diagonalIn = existingDevice.diagonalIn;
+		if (existingDevice) {
+			diagonalIn = existingDevice.diagonalIn;
+			previousCheck = (await latestSessionCheckForDevice(existingDevice.id)) ?? null;
+		}
 		measuredRefreshHz = (await measureRefreshHz()).hz;
 	});
 
@@ -234,6 +251,7 @@
 			gamma1: gamma.gamma1,
 			gamma2: gamma.gamma2,
 			gammaUsed: gamma.gammaUsed,
+			gammaSource,
 			darkStepsOk: darkStepsOk === true,
 			angleOk: angleOk === true,
 			ambientOk: ambientOk === true,
@@ -317,7 +335,9 @@
 			},
 			rng
 		);
-		const press = (): void => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+		const press = (): void => {
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+		};
 		const timers: ReturnType<typeof setTimeout>[] = [];
 		const intervals: ReturnType<typeof setInterval>[] = [];
 		const after = (ms: number, fn: () => void): void => {
@@ -410,10 +430,17 @@
 			});
 		} else if (ev.type === 'pause') {
 			activePause = ev.reason;
-			void say(ev.reason === 'fixation_losses' ? 'patient.pause_fixation' : 'patient.pause_fp');
+			void say(ev.reason === 'fixation_losses' ? 'patient.pause_fixation' : 'patient.pause_fp').then(() => {
+				// Simulated runs have no operator: replay is instantaneous and the test resumes by itself.
+				if (simMode) setTimeout(() => onResumeFromPause(), simFast ? 200 : 1000);
+			});
 		} else if (ev.type === 'rest_offer') {
 			activeRestOffer = true;
 			void say('patient.rest_offer');
+			if (simMode) {
+				activeRestOffer = false;
+				presenter?.declineRest();
+			}
 		} else if (ev.type === 'done') {
 			void say('patient.done').then(() => void finishTest());
 		}
@@ -661,11 +688,15 @@
 				<h2>{t('operator.check.gamma_title')}</h2>
 				{#if gammaBlocked}
 					<p class="error">{t('operator.check.gamma_failed')}</p>
+					{#if previousCheck}
+						<button type="button" data-testid="gamma-reuse" onclick={reusePreviousGamma}>{t('operator.check.gamma_reuse')}</button>
+						<p class="hint">{t('operator.check.gamma_reuse_detail', { gamma: previousCheck.gammaUsed.toFixed(2), date: previousCheck.timestamp.slice(0, 10) })}</p>
+					{/if}
+					<button type="button" data-testid="gamma-restart" onclick={() => { gammaBlocked = false; gammaAttempt = 1; gammaStage = '50'; gammaResult = null; }}>{t('operator.check.gamma_next')}</button>
 				{:else if gammaStage !== 'done'}
 					<p>{gammaStage === '50' ? t('operator.check.gamma_instructions_50') : t('operator.check.gamma_instructions_25')}</p>
 					<div class="gamma-patches">
-						<div class="gamma-solid" style={`background: rgb(${gammaPatchValue}, ${gammaPatchValue}, ${gammaPatchValue})`}></div>
-						<div class="gamma-stripes" style={`background-image: ${gammaStage === '50' ? STRIPE_50 : STRIPE_25}`}></div>
+						<GammaPatch grey={currentGrey} density={gammaStage === '50' ? 2 : 4} sizePx={280} />
 					</div>
 					<label class="control field">
 						{t('operator.check.gamma_slider_label')}
@@ -673,12 +704,18 @@
 							type="range"
 							min="0.01"
 							max="0.99"
-							step="0.01"
+							step="0.005"
 							data-testid="gamma-slider"
-							value={gammaStage === '50' ? grey50 : grey25}
+							value={currentGrey}
 							oninput={onGammaSlide}
 						/>
 					</label>
+					<div class="gamma-fine">
+						<button type="button" data-testid="gamma-minus" onclick={() => nudgeGamma(-0.005)} aria-label="darker">−</button>
+						<span>{currentGrey.toFixed(3)}</span>
+						<button type="button" data-testid="gamma-plus" onclick={() => nudgeGamma(0.005)} aria-label="lighter">+</button>
+					</div>
+					<p class="hint">{t('operator.check.gamma_hint')}</p>
 					{#if gammaResult?.rejection}
 						<p class="error">{t('operator.check.gamma_retry')}</p>
 					{/if}
@@ -905,12 +942,13 @@
 		height: 4rem;
 	}
 
-	.gamma-solid,
-	.gamma-stripes {
-		flex: 1;
-		height: 100%;
+	.gamma-fine {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+		justify-content: center;
+		font-variant-numeric: tabular-nums;
 	}
-
 	.dark-steps-row {
 		display: flex;
 	}

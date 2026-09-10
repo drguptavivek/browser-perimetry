@@ -120,6 +120,7 @@ export const isSessionCheckRecord: Guard<SessionCheckRecord> = shape<SessionChec
 	gamma1: isFiniteNumber,
 	gamma2: isFiniteNumber,
 	gammaUsed: isFiniteNumber,
+	gammaSource: isOneOf(['measured', 'reused'] as const),
 	darkStepsOk: isBoolean,
 	angleOk: isBoolean,
 	ambientOk: isBoolean,
