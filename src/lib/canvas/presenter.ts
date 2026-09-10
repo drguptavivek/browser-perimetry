@@ -134,6 +134,8 @@ export class CanvasPresenter {
 		const prepared = prepareCanvas(opts.canvas);
 		this.ctx = prepared.ctx;
 		this.size = prepared.size;
+		// The fixation target sits at the centre of the canvas, whatever the panel's full size is.
+		this.opts.geom = { ...this.opts.geom, centerPx: { x: prepared.size.cssWidth / 2, y: prepared.size.cssHeight / 2 } };
 		this.fullscreen = opts.fullscreen ?? createFullscreenController();
 		this.input = new ResponseCapture((r) => this.onResponse(r));
 	}
@@ -148,8 +150,16 @@ export class CanvasPresenter {
 		document.addEventListener('visibilitychange', this.boundVisibility);
 		this.isiAnchorMs = performance.now();
 		this.patch({ running: true, fullscreenStatus: this.fullscreen.status });
+		// Paint the background and fixation target at once: the patient must never face a black screen while
+		// instruction audio plays, a phase starts, or the loop is paused.
+		this.drawBaseFrame();
 		this.advance();
 		this.scheduleFrame();
+	}
+
+	/** Background + fixation target, no stimulus. */
+	private drawBaseFrame(): void {
+		drawFrame(this.ctx, this.opts.geom, this.size, this.opts.gamma, { target: this.opts.fixationTarget, gamma: this.opts.gamma }, null);
 	}
 
 	stop(): void {
@@ -295,6 +305,7 @@ export class CanvasPresenter {
 	private loop(now: number): void {
 		if (this.stopped) return;
 		if (this.pausedForFullscreen || this.pausedForVisibility) {
+			if (this.mode === 'showing') this.endShowing(now); // never leave a stimulus up across a pause
 			this.scheduleFrame();
 			return;
 		}

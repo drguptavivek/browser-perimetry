@@ -34,6 +34,7 @@ test('technician can register a patient, run a simulated OD test, and open its r
 		const url = new URL(page.url());
 		patientId = url.pathname.split('/').filter(Boolean).pop()!;
 		url.searchParams.set('sim', '1');
+		url.searchParams.set('fast', '1');
 		await page.goto(url.pathname + url.search);
 		// Sim mode auto-completes device check (tests/README.md); go straight to waiting for the canvas
 		// and then the result, rather than interacting with any check-* control.

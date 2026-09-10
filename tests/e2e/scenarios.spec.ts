@@ -36,7 +36,7 @@ const SCENARIOS: Scenario[] = [
 	{ id: 'arcuate-typical', persona: 'typical', field: 'arcuate', behaviour: 'none', allowed: ['RED', 'RETEST'], note: 'superior arcuate scotoma' },
 	{ id: 'hemianopia-typical', persona: 'typical', field: 'hemianopia', behaviour: 'none', allowed: ['RED'], note: 'dense loss must be RED, via the main test or the gross check' },
 	{ id: 'nasal-step-typical', persona: 'typical', field: 'nasal_step', behaviour: 'none', allowed: ['RED', 'AMBER'], note: 'three-point nasal step' },
-	{ id: 'jitter-normal', persona: 'unsteady_fixation', field: 'normal', behaviour: 'none', allowed: ['GREEN', 'RETEST', 'AMBER'], check: (g) => expect(g.result!.reliability.flTotal).toBeGreaterThan(5), note: 'unsteady fixation: blind-spot probes get seen' },
+	{ id: 'jitter-normal', persona: 'unsteady_fixation', field: 'normal', behaviour: 'none', allowed: ['GREEN', 'RETEST', 'AMBER'], check: (g) => { if (!g.result!.abortReason) expect(g.result!.reliability.flTotal).toBeGreaterThan(5); }, note: 'unsteady fixation: blind-spot probes get seen (when the demonstration passes)' },
 	{ id: 'saccadic-arcuate', persona: 'saccadic', field: 'arcuate', behaviour: 'none', allowed: ['RED', 'RETEST', 'AMBER'], note: 'searching eye with a real scotoma' },
 	{
 		id: 'constant-tapper',

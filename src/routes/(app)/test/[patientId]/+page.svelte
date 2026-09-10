@@ -99,6 +99,9 @@
 		const odDoneToday = priorTests.some((rec) => rec.eye === 'OD' && rec.testDate === today && rec.completedAt);
 		if (odDoneToday) eye = 'OS';
 		if (simMode && (step === 'eye' || step === 'check')) await simAutoSetup();
+		// A reload on the run or result step loses the in-memory session check: start the wizard again.
+		if (!simMode && (step === 'run' || step === 'result') && !sessionCheck) goStep('eye');
+		if (simMode && step === 'run' && !sessionCheck) await simAutoSetup();
 	});
 
 	/** `?sim=1`: complete the eye step and the device check with nominal values (gamma 2.2, all checks OK). */
@@ -168,6 +171,8 @@
 	const gammaUsed = $derived(gammaResult && !gammaResult.rejection ? gammaResult.gammaUsed : 2.2);
 	const DARK_STEP_LINEAR = [0.02, 0.04, 0.06, 0.08, 0.1];
 	const darkStepRgb = $derived(DARK_STEP_LINEAR.map((v) => encode8(v, gammaUsed)));
+	/** The test background (10 % linear) at the session gamma, so the stage is never black even before the first frame. */
+	const bgRgb = $derived(encode8(BACKGROUND_FRACTION, gammaUsed));
 
 	const checkComplete = $derived(
 		checklistDone &&
@@ -221,8 +226,10 @@
 	async function finishCheck(): Promise<void> {
 		if (!checkComplete || !patient || !gammaResult || diagonalIn === null) return;
 		const gamma = gammaResult;
-		const cssWidth = window.innerWidth;
-		const cssHeight = window.innerHeight;
+		// Pixel scale comes from the physical panel (operator-entered diagonal over the screen's CSS size), never
+		// from the viewport: outside fullscreen the viewport is smaller than the panel but the pixels are not.
+		const cssWidth = window.screen.width;
+		const cssHeight = window.screen.height;
 		const dpr = window.devicePixelRatio || 1;
 		geom = computeGeometry({ diagonalIn, cssWidth, cssHeight, dpr });
 		gridFit = fitGridToScreen(eye, geom);
@@ -768,7 +775,7 @@
 	</section>
 {:else if step === 'run'}
 	<div class="run-stage">
-		<canvas data-testid="test-canvas" bind:this={canvasEl}></canvas>
+		<canvas data-testid="test-canvas" bind:this={canvasEl} style={`background: rgb(${bgRgb}, ${bgRgb}, ${bgRgb})`}></canvas>
 
 		{#if !started}
 			<button type="button" class="overlay-button" data-testid="test-start" onclick={startTest}>
@@ -938,8 +945,8 @@
 
 	.gamma-patches {
 		display: flex;
-		gap: 0.5rem;
-		height: 4rem;
+		justify-content: center;
+		margin: 1rem 0;
 	}
 
 	.gamma-fine {

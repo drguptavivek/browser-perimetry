@@ -46,8 +46,22 @@ function speakWithSynthesis(text: string, lang: string): Promise<void> {
 		const voices = speechSynthesis.getVoices();
 		const shortLang = lang.split('-')[0];
 		utter.voice = voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(shortLang)) ?? null;
-		utter.onend = () => resolve();
-		utter.onerror = () => resolve();
+		let settled = false;
+		const done = (): void => {
+			if (settled) return;
+			settled = true;
+			resolve();
+		};
+		utter.onend = done;
+		utter.onerror = done;
+		// Browsers without a usable voice can accept the utterance and never fire onend; the on-screen text
+		// is always shown, so cap the wait: give up if speech has not started within 1.5 s, and never wait
+		// longer than a generous reading time for the text.
+		const maxMs = Math.min(20_000, 1500 + text.split(/\s+/).length * 450);
+		setTimeout(() => {
+			if (!speechSynthesis.speaking && !speechSynthesis.pending) done();
+		}, 1500);
+		setTimeout(done, maxMs);
 		speechSynthesis.speak(utter);
 	});
 }

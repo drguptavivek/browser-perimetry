@@ -45,13 +45,16 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
    the monitor/device or its documentation — not the resolution, not an OS-reported value. **Pass**: the
    value matches the known physical panel, since this single number sets `px_per_mm` for the whole test
    (`docs/protocol.md` §1.3).
-2. **Gamma match** (`gamma-slider`, `gamma-next`): adjust the slider until the solid grey patch looks
-   equally bright as the striped pattern next to it, twice (a 50%-density pattern, then a 25%-density
-   pattern). **Pass**: both matches are accepted automatically once made — a rejected match (out-of-range
-   or the two estimates disagreeing by more than a small tolerance, `docs/protocol.md` §2.2) re-prompts
-   the same step rather than advancing; if it repeatedly rejects, the panel itself may be unsuitable
-   (very high or very low native gamma, or aggressive local-dimming/contrast enhancement — try disabling
-   any "dynamic contrast" or "eco/vivid" picture mode in the display's own settings).
+2. **Brightness match** (`gamma-slider`, `gamma-minus`, `gamma-plus`, `gamma-next`): a square of solid
+   grey sits in the middle of a field of fine black-and-white stripes. Move the slider until the square
+   **disappears into the stripes** — neither lighter nor darker than its surroundings. Judge it from about
+   a metre away, or with half-closed eyes, so the stripes blur into an even grey; the − and + buttons (or
+   the arrow keys) make fine steps. Confirm, then repeat with a darker stripe pattern. **Pass**: both
+   matches are accepted automatically. If the two disagree, the step asks for one repeat; if it fails
+   again, check that the display is at full brightness with night-light and "vivid"/"dynamic contrast"
+   modes off, then restart the check. If a previous calibration exists for this same screen, the app
+   offers to **reuse it** (`gamma-reuse`); accept only if the screen and its settings have not changed
+   since — the reuse is recorded on the session check (`gamma_source = reused`).
 3. **Dark steps** (`dark-steps-ok`): five grey bars are shown, each slightly brighter than the last, all
    quite dark. **Pass**: the technician can see all five as visibly distinct steps, not just 3 or 4
    blurred together. If two adjacent steps look identical, the panel is crushing near-black detail —

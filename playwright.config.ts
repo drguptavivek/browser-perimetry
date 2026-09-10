@@ -12,6 +12,7 @@ const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
 	testDir: './tests/e2e',
+	timeout: 300_000, // a simulated session takes 1-2 minutes in fast mode, ~5 in real time
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 1 : 0,

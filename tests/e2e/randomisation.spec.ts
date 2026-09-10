@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import { testid, tid } from './selectors';
-import { gridForEye } from '../../src/lib/psychophysics/grid';
 import type { PresentationRecord } from '../../src/lib/psychophysics/types';
 
 /**
@@ -13,8 +12,9 @@ import type { PresentationRecord } from '../../src/lib/psychophysics/types';
  */
 const RUNS = 5;
 
-// Quadrant lookup by point id, OD frame (this test always runs OD).
-const pointsById = new Map(gridForEye('OD').map((p) => [p.id, p]));
+// Quadrant from the presentation's own coordinates (avoids importing engine modules, whose JSON config
+// imports need Vite; Playwright loads spec files with plain Node).
+const quadrantOf = (x: number, y: number): string => (y > 0 ? 'U' : 'L') + (x < 0 ? 'L' : 'R');
 
 async function runOneSimTest(page: import('@playwright/test').Page, uhidSuffix: string): Promise<PresentationRecord[]> {
 	await page.goto('/');
@@ -29,6 +29,7 @@ async function runOneSimTest(page: import('@playwright/test').Page, uhidSuffix: 
 	await page.locator(tid(testid.startTestOD)).click();
 	const url = new URL(page.url());
 	url.searchParams.set('sim', '1');
+		url.searchParams.set('fast', '1');
 	await page.goto(url.pathname + url.search);
 	await expect(page.locator(tid(testid.testCanvas))).toBeVisible({ timeout: 30_000 });
 	await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 60_000 });
@@ -75,7 +76,7 @@ test('main-test schedule respects the quadrant, fixation-gap, and catch-trial-ra
 
 			if (p.kind === 'stimulus') {
 				stimulusCount++;
-				const quadrant = pointsById.get(p.pointId!)!.quadrant;
+				const quadrant = quadrantOf(p.xDeg, p.yDeg);
 				if (quadrant === lastStimulusQuadrant) {
 					// Pass 1 is fully constrained (docs/protocol.md §5.5); only the adaptive pass-2 tail can
 					// legitimately run out of distinct quadrants to offer.

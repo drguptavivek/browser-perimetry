@@ -41,6 +41,7 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		const url = new URL(page.url());
 		patientId = url.pathname.split('/').filter(Boolean).pop()!;
 		url.searchParams.set('sim', '1');
+		url.searchParams.set('fast', '1');
 		await page.goto(url.pathname + url.search);
 		await expect(page.locator(tid(testid.testCanvas))).toBeVisible({ timeout: 30_000 });
 		await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 120_000 });
