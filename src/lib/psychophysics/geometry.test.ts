@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { angularDiameterPx, computeGeometry, degToPx, type ScreenSpec } from './geometry';
+import { fitGridToScreen, gridForEye, neighbourIds, expectedBlindSpot } from './grid';
+import { DEFAULT_CONFIG } from './config';
+
+const fhd = (diagonalIn: number): ScreenSpec => ({ diagonalIn, cssWidth: 1920, cssHeight: 1080, dpr: 1 });
+
+describe('geometry', () => {
+	it('derives px/mm from the physical diagonal, not from reported pixels', () => {
+		const g = computeGeometry(fhd(23.8));
+		expect(g.widthMm).toBeCloseTo(526.85, 1);
+		expect(g.heightMm).toBeCloseTo(296.35, 1);
+		expect(g.pxPerMm).toBeCloseTo(1920 / 526.85, 3);
+		// A scaled display reporting fewer CSS px has fewer px per mm; physical size is unchanged.
+		const scaled = computeGeometry({ diagonalIn: 23.8, cssWidth: 1280, cssHeight: 720, dpr: 1.5 });
+		expect(scaled.widthMm).toBeCloseTo(g.widthMm, 6);
+		expect(scaled.pxPerMm).toBeCloseTo(g.pxPerMm * (1280 / 1920), 6);
+	});
+
+	it('converts visual angle to pixels with d*tan(theta) per axis, independently', () => {
+		const g = computeGeometry(fhd(23.8));
+		const p = degToPx(g, 10, -10);
+		const mm = 380 * Math.tan((10 * Math.PI) / 180);
+		expect(p.x - g.centerPx.x).toBeCloseTo(mm * g.pxPerMm, 6);
+		expect(p.y - g.centerPx.y).toBeCloseTo(mm * g.pxPerMm, 6); // +y up -> screen y down
+		// Not radial: offset at (10, 10) is d*tan(10) on each axis, not d*tan(14.1) along the diagonal.
+		const q = degToPx(g, 10, 10);
+		expect(q.x - g.centerPx.x).toBeCloseTo(mm * g.pxPerMm, 6);
+	});
+
+	it('mirrors x between eyes: the same point id lands on opposite sides', () => {
+		const g = computeGeometry(fhd(24));
+		const od = gridForEye('OD').find((p) => p.id === 'P19')!; // nasal 27 deg
+		const os = gridForEye('OS').find((p) => p.id === 'P19')!;
+		expect(od.x).toBe(-27);
+		expect(os.x).toBe(27);
+		const pOd = degToPx(g, od.x, od.y);
+		const pOs = degToPx(g, os.x, os.y);
+		expect(pOd.x).toBeLessThan(g.centerPx.x);
+		expect(pOs.x).toBeGreaterThan(g.centerPx.x);
+		expect(pOd.y).toBe(pOs.y);
+		expect(expectedBlindSpot('OD')).toEqual({ x: 15.5, y: -1.5 });
+		expect(expectedBlindSpot('OS')).toEqual({ x: -15.5, y: -1.5 });
+	});
+
+	it('renders the stimulus at a constant pixel size at all eccentricities', () => {
+		const g = computeGeometry(fhd(23.8));
+		const d = angularDiameterPx(g, 0.43);
+		expect(d).toBeCloseTo(2 * 380 * Math.tan((0.215 * Math.PI) / 180) * g.pxPerMm, 6);
+		expect(d).toBeGreaterThan(9); // ~10.4 px on a 23.8" FHD panel
+	});
+
+	it('grid has 54 points with the right rows and nasal extension', () => {
+		const pts = gridForEye('OD');
+		expect(pts).toHaveLength(54);
+		const count = (y: number) => pts.filter((p) => p.y === y).length;
+		expect([count(21), count(15), count(9), count(3)]).toEqual([4, 6, 8, 9]);
+		expect(pts.filter((p) => Math.abs(p.x) === 27).map((p) => p.y).sort()).toEqual([-3, 3]);
+		expect(pts.filter((p) => Math.abs(p.x) === 27).every((p) => p.x < 0)).toBe(true); // nasal for OD
+		expect(new Set(pts.map((p) => p.id)).size).toBe(54);
+	});
+
+	it('neighbourIds are 8-connected on the 6 degree lattice', () => {
+		const pts = gridForEye('OD');
+		const centre = pts.find((p) => p.x === -3 && p.y === 9)!;
+		expect(neighbourIds(centre, pts)).toHaveLength(8);
+		const nasal27 = pts.find((p) => p.x === -27 && p.y === 3)!;
+		expect(neighbourIds(nasal27, pts).sort()).toEqual(
+			pts.filter((p) => (p.x === -21 && Math.abs(p.y) === 3) || (p.x === -27 && p.y === -3) || (p.x === -21 && p.y === 9)).map((p) => p.id).sort()
+		);
+	});
+});
+
+describe('screen-fit rule', () => {
+	it.each([
+		[22, '24-2-reduced', 8],
+		[23.8, '24-2', 0],
+		[24, '24-2', 0],
+		[27, '24-2', 0]
+	])('%s inch 16:9 panel -> %s with %i omitted', (diag, variant, omitted) => {
+		const fit = fitGridToScreen('OD', computeGeometry(fhd(diag)));
+		expect(fit.variant).toBe(variant);
+		expect(fit.omitted).toHaveLength(omitted);
+		if (omitted) expect(fit.omitted.every((id) => Math.abs(gridForEye('OD').find((p) => p.id === id)!.y) === 21)).toBe(true);
+		expect(fit.points.length + fit.omitted.length).toBe(54);
+	});
+
+	it('never rescales: remaining points keep their exact coordinates', () => {
+		const fit = fitGridToScreen('OS', computeGeometry(fhd(22)));
+		const full = gridForEye('OS');
+		for (const p of fit.points) expect(full.find((q) => q.id === p.id)).toMatchObject({ x: p.x, y: p.y });
+	});
+
+	it('a 16:10 22 inch panel keeps the 21 degree rows', () => {
+		const fit = fitGridToScreen('OD', computeGeometry({ diagonalIn: 22, cssWidth: 1680, cssHeight: 1050, dpr: 1 }));
+		expect(fit.variant).toBe('24-2');
+	});
+
+	it('the stimulus radius counts towards fitting', () => {
+		// 23.8" FHD half-height is 21.3 deg; a 21 deg point with a 0.43 deg spot fits, with a 1 deg spot it would not.
+		const g = computeGeometry(fhd(23.8));
+		expect(fitGridToScreen('OD', g, 0.43).variant).toBe('24-2');
+		expect(fitGridToScreen('OD', g, 1.0, DEFAULT_CONFIG.grid).variant).toBe('24-2-reduced');
+	});
+});

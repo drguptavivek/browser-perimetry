@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { assessReliability, assignTier, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
+import { DEFAULT_CONFIG } from './config';
+import { gridForEye } from './grid';
+import type { EyePoint, PointClassification, PointResult, PresentationRecord } from './types';
+
+const pts = gridForEye('OD');
+const idAt = (x: number, y: number) => pts.find((p) => p.x === x && p.y === y)!.id;
+
+function results(defects: Record<string, PointClassification>): PointResult[] {
+	return pts.map((p) => ({ pointId: p.id, classification: defects[p.id] ?? 'normal', confidence: 'normal', presentationsCount: 1 }));
+}
+
+let seq = 0;
+function rec(kind: PresentationRecord['kind'], pointId: string | null, seen: boolean, classificationPass: PresentationRecord['classificationPass'] = null): PresentationRecord {
+	return {
+		seq: seq++, kind, pointId, xDeg: 0, yDeg: 0, contrast: kind === 'fp_catch' ? null : 1, isiMs: 1000, passNumber: 1, classificationPass,
+		onsetMs: 0, offsetMs: 200, framesShown: 12, frameIntervalMeanMs: 16.7, frameIntervalMaxMs: 17, responseMs: seen ? 400 : null,
+		responseSource: seen ? 'key' : null, xPx: null, yPx: null, rgbRendered: null
+	};
+}
+
+describe('point classification from presentations', () => {
+	it('seen at screening -> normal', () => expect(classifyPoint([rec('stimulus', 'P01', true, 'screen1')])).toBe('normal'));
+	it('missed, missed, seen at C_max -> relative', () =>
+		expect(classifyPoint([rec('stimulus', 'P01', false, 'screen1'), rec('stimulus', 'P01', false, 'screen2'), rec('stimulus', 'P01', true, 'cmax')])).toBe('relative'));
+	it('missed at C_max -> absolute', () =>
+		expect(classifyPoint([rec('stimulus', 'P01', false, 'screen1'), rec('stimulus', 'P01', false, 'screen2'), rec('stimulus', 'P01', false, 'cmax')])).toBe('absolute'));
+	it('missed then seen on repeat -> normal', () =>
+		expect(classifyPoint([rec('stimulus', 'P01', false, 'screen1'), rec('stimulus', 'P01', true, 'screen2')])).toBe('normal'));
+	it('no presentations, or aborted before C_max -> untested', () => {
+		expect(classifyPoint([])).toBe('untested');
+		expect(classifyPoint([rec('stimulus', 'P01', false, 'screen1')])).toBe('untested');
+	});
+	it('fn checks do not affect classification', () =>
+		expect(classifyPoint([rec('stimulus', 'P01', true, 'screen1'), rec('fn_check', 'P01', false)])).toBe('normal'));
+});
+
+describe('cluster detection', () => {
+	it('three 8-connected defective points in one hemifield form a cluster', () => {
+		const r = results({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'relative' });
+		const c = findClusters(r, pts);
+		expect(c).toHaveLength(1);
+		expect(c[0].hemifield).toBe('lower');
+		expect(c[0].pointIds).toHaveLength(3);
+	});
+	it('does not connect across the horizontal meridian', () => {
+		// (-3,3) upper, (-3,-3) lower, (3,-3) lower: vertically adjacent across the hemifield boundary.
+		const r = results({ [idAt(-3, 3)]: 'relative', [idAt(-3, -3)]: 'relative', [idAt(3, -3)]: 'relative' });
+		expect(findClusters(r, pts)).toHaveLength(0);
+		const r2 = results({ [idAt(-3, 3)]: 'relative', [idAt(3, 3)]: 'relative', [idAt(9, 3)]: 'relative', [idAt(3, -3)]: 'relative' });
+		const c = findClusters(r2, pts);
+		expect(c).toHaveLength(1);
+		expect(c[0].pointIds).not.toContain(idAt(3, -3));
+	});
+	it('excludes the two blind-spot-adjacent points', () => {
+		const r = results({ [idAt(15, 3)]: 'absolute', [idAt(15, -3)]: 'absolute', [idAt(21, 3)]: 'relative', [idAt(21, -3)]: 'relative' });
+		expect(findClusters(r, pts)).toHaveLength(0);
+		const r2 = results({ [idAt(15, 3)]: 'absolute', [idAt(21, 3)]: 'relative', [idAt(21, 9)]: 'relative', [idAt(15, 9)]: 'relative' });
+		expect(findClusters(r2, pts)[0].pointIds.sort()).toEqual([idAt(21, 3), idAt(21, 9), idAt(15, 9)].sort());
+	});
+	it('two points are not a cluster; diagonal adjacency counts', () => {
+		expect(findClusters(results({ [idAt(-3, 9)]: 'relative', [idAt(3, 15)]: 'relative' }), pts)).toHaveLength(0);
+		expect(findClusters(results({ [idAt(-3, 9)]: 'relative', [idAt(3, 15)]: 'relative', [idAt(9, 21)]: 'absolute' }), pts)).toHaveLength(1);
+	});
+});
+
+describe('tier assignment', () => {
+	const tier = (defects: Record<string, PointClassification>, reliable = true, abortReason: 'demo_failed' | null = null) => {
+		const r = results(defects);
+		return assignTier({ results: r, clusters: findClusters(r, pts), reliable, abortReason });
+	};
+	it('GREEN when nothing is wrong', () => expect(tier({})).toBe('GREEN'));
+	it('RED on a cluster', () => expect(tier({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' })).toBe('RED'));
+	it('RED on >= 6 scattered non-normal points', () =>
+		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative' })).toBe('RED'));
+	it('RED on >= 2 absolute points', () => expect(tier({ [idAt(-27, 3)]: 'absolute', [idAt(9, -21)]: 'absolute' })).toBe('RED'));
+	it('AMBER on 3-5 scattered non-normal points or one absolute', () => {
+		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative' })).toBe('AMBER');
+		expect(tier({ [idAt(-27, 3)]: 'absolute' })).toBe('AMBER');
+		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(9, -21)]: 'relative' })).toBe('GREEN');
+	});
+	it('unreliable: >= 2 non-normal -> AMBER, otherwise RETEST', () => {
+		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(9, -21)]: 'relative' }, false)).toBe('AMBER');
+		expect(tier({ [idAt(-27, 3)]: 'relative' }, false)).toBe('RETEST');
+		expect(tier({}, false)).toBe('RETEST');
+		expect(tier({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' }, false)).toBe('RED');
+	});
+	it('demo_failed -> RETEST', () => expect(tier({}, true, 'demo_failed')).toBe('RETEST'));
+	it('blind-spot-adjacent points are excluded from counts by default', () => {
+		expect(tier({ [idAt(15, -3)]: 'absolute' })).toBe('GREEN');
+		expect(tier({ [idAt(15, -3)]: 'absolute', [idAt(15, 3)]: 'absolute' })).toBe('GREEN');
+		const cfg = structuredClone(DEFAULT_CONFIG);
+		cfg.protocol.tier.exclude_blind_spot_adjacent_from_counts = false;
+		const r = results({ [idAt(15, -3)]: 'absolute' });
+		expect(assignTier({ results: r, clusters: [], reliable: true, abortReason: null }, cfg)).toBe('AMBER');
+	});
+});
+
+describe('reliability', () => {
+	it('thresholds: FL > 20 %, FP > 15 %, FN > 33 %', () => {
+		expect(assessReliability({ flCount: 2, flTotal: 10, fpCount: 1, fpTotal: 7, fnCount: 1, fnTotal: 4 }, 0).reliable).toBe(true);
+		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 1, fnTotal: 3 }, 0).reasons).toEqual(['false_negatives']); // 33.3 % > 33 %
+		expect(assessReliability({ flCount: 3, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reasons).toEqual(['fixation_losses']);
+		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 2, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reasons).toEqual(['false_positives']);
+		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 2, fnTotal: 3 }, 0).reasons).toEqual(['false_negatives']);
+		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reliable).toBe(true);
+	});
+	it('three pauses mark the test unreliable', () => {
+		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 3).reasons).toEqual(['too_many_pauses']);
+	});
+	it('counts are derived from presentation rows', () => {
+		const rows = [rec('fixation_check', null, true), rec('fixation_check', null, false), rec('fp_catch', null, true), rec('fn_check', 'P01', false), rec('fn_check', 'P02', true)];
+		expect(reliabilityCounts(rows)).toEqual({ flCount: 1, flTotal: 2, fpCount: 1, fpTotal: 1, fnCount: 1, fnTotal: 2 });
+	});
+});
+
+describe('computeResult', () => {
+	it('marks outer-ring points low confidence when the viewing-angle check failed', () => {
+		const rows = pts.map((p) => rec('stimulus', p.id, true, 'screen1'));
+		const r = computeResult(rows, { points: pts, angleOk: false, blindSpotStatus: 'mapped', pauses: 0, abortReason: null });
+		const low = r.points.filter((p) => p.confidence === 'low').map((p) => p.pointId);
+		const outer = pts.filter((p) => p.eccentricity >= 21).map((p) => p.id);
+		expect(low.sort()).toEqual(outer.sort());
+		expect(r.tier).toBe('GREEN');
+		const ok = computeResult(rows, { points: pts, angleOk: true, blindSpotStatus: 'mapped', pauses: 0, abortReason: null });
+		expect(ok.points.every((p) => p.confidence === 'normal')).toBe(true);
+	});
+	it('works on a reduced grid (omitted points are simply absent)', () => {
+		const reduced: EyePoint[] = pts.filter((p) => Math.abs(p.y) !== 21);
+		const rows = reduced.map((p) => rec('stimulus', p.id, true, 'screen1'));
+		expect(computeResult(rows, { points: reduced, angleOk: true, blindSpotStatus: 'mapped', pauses: 0, abortReason: null }).points).toHaveLength(46);
+	});
+});

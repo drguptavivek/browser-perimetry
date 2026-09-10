@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { gridForEye } from './grid';
+import { TestRunner, type RunnerStep } from './runner';
+import type { Trial, TrialOutcome } from './types';
+import { simulateTest } from './simulation/harness';
+import { FIELDS } from './fixtures/fields';
+
+const outcome = (t: Trial, seen: boolean): TrialOutcome => ({
+	onsetMs: t.seq * 2000, offsetMs: t.seq * 2000 + 200, framesShown: 12, frameIntervalMeanMs: 16.7, frameIntervalMaxMs: 17,
+	responseMs: seen ? 400 : null, responseSource: seen ? 'key' : null, xPx: 0, yPx: 0, rgbRendered: null
+});
+
+function makeRunner(seed = 1) {
+	const points = gridForEye('OD');
+	return new TestRunner({ eye: 'OD', ageYears: 40, points, gridVariant: '24-2', omittedPoints: [], angleOk: true, seed });
+}
+
+/** Drive the runner with a policy deciding seen/unseen per trial; returns all steps. */
+function drive(runner: TestRunner, policy: (t: Trial) => boolean, onStep?: (s: RunnerStep) => void) {
+	for (let i = 0; i < 10000; i++) {
+		const s = runner.next();
+		onStep?.(s);
+		if (s.type === 'done') return;
+		if (s.type === 'trial') runner.report(outcome(s.trial, policy(s.trial)));
+		else if (s.type === 'pause') {
+			runner.pauseStarted(0);
+			runner.instructionReplayed(1);
+			runner.resume(2);
+		} else if (s.type === 'rest_offer') runner.declineRest();
+	}
+	throw new Error('runner did not finish');
+}
+
+describe('TestRunner', () => {
+	it('phases run in order: demo, anchor, blindspot, main', () => {
+		const r = makeRunner();
+		const phases: string[] = [];
+		drive(r, (t) => t.kind !== 'fp_catch' && t.kind !== 'fixation_check' && t.kind !== 'blindspot', (s) => s.type === 'phase' && phases.push(s.phase));
+		expect(phases).toEqual(['demo', 'anchor', 'blindspot', 'main']);
+		expect(r.done).toBe(true);
+		const res = r.result();
+		expect(res.tier).toBe('GREEN');
+		expect(res.reliability.reliable).toBe(true);
+		expect(res.blindSpotStatus).toBe('mapped');
+		expect(res.points.every((p) => p.classification === 'normal')).toBe(true);
+		expect(res.configVersion).toMatch(/^protocol@/);
+	});
+
+	it('aborts with demo_failed after two failed demonstration attempts', () => {
+		const r = makeRunner();
+		let demoCount = 0;
+		drive(r, (t) => {
+			if (t.kind === 'demo') demoCount++;
+			return false;
+		});
+		expect(demoCount).toBe(10);
+		expect(r.abortReason).toBe('demo_failed');
+		expect(r.result().tier).toBe('RETEST');
+		expect(r.presentations.filter((p) => p.kind === 'anchor')).toHaveLength(0);
+	});
+
+	it('passes the demo on the second attempt', () => {
+		const r = makeRunner();
+		let demoCount = 0;
+		drive(r, (t) => {
+			if (t.kind === 'demo') return ++demoCount > 5;
+			return t.kind !== 'fp_catch' && t.kind !== 'fixation_check' && t.kind !== 'blindspot';
+		});
+		expect(r.abortReason).toBeNull();
+		expect(demoCount).toBe(10);
+	});
+
+	it('maps the blind spot to the unseen probes and falls back to the expected location', () => {
+		const r = makeRunner();
+		drive(r, (t) => t.kind !== 'fp_catch' && t.kind !== 'fixation_check' && !(t.kind === 'blindspot' && t.xDeg === 17.5));
+		expect(r.result().blindSpotXY).toEqual({ x: 17.5, y: -1.5 });
+		const r2 = makeRunner();
+		drive(r2, (t) => t.kind !== 'fp_catch' && t.kind !== 'fixation_check');
+		expect(r2.result().blindSpotStatus).toBe('not_found');
+		expect(r2.result().blindSpotXY).toEqual({ x: 15.5, y: -1.5 });
+		expect(r2.presentations.filter((p) => p.kind === 'blindspot')).toHaveLength(9);
+	});
+
+	it('pauses after 2 consecutive fixation losses and after 3 false positives; 3 pauses -> unreliable', () => {
+		const r = makeRunner();
+		const pauses: string[] = [];
+		drive(r, (t) => t.kind !== 'blindspot', (s) => s.type === 'pause' && pauses.push(s.reason));
+		expect(pauses.length).toBe(3);
+		expect(pauses[0]).toBe('fixation_losses');
+		expect(r.pauses).toBe(3);
+		const res = r.result();
+		expect(res.reliability.reliable).toBe(false);
+		expect(res.reliability.reasons).toContain('too_many_pauses');
+		expect(r.presentations.filter((p) => p.kind === 'instruction_replay')).toHaveLength(3);
+		expect(r.presentations.filter((p) => p.kind === 'pause')).toHaveLength(3);
+	});
+
+	it('escalates a point missed twice to C_max and classifies relative / absolute', () => {
+		const r = makeRunner();
+		const target = 'P02';
+		drive(r, (t) => {
+			if (t.kind === 'fp_catch' || t.kind === 'fixation_check' || t.kind === 'blindspot') return false;
+			if (t.pointId === target && t.kind === 'stimulus') return t.classificationPass === 'cmax';
+			return true;
+		});
+		const rows = r.presentations.filter((p) => p.pointId === target && p.kind === 'stimulus');
+		expect(rows.map((p) => p.classificationPass)).toEqual(['screen1', 'screen2', 'cmax']);
+		expect(rows[2].contrast).toBe(9);
+		expect(r.result().points.find((p) => p.pointId === target)!.classification).toBe('relative');
+		expect(r.result().tier).toBe('GREEN');
+	});
+
+	it('re-presents a seen point whose neighbours include two misses (lucky-hit guard)', () => {
+		const r = makeRunner();
+		const misses = new Set(['P05', 'P07']); // (-15,15) and (-3,15): both neighbours of P06 (-9,15)
+		drive(r, (t) => {
+			if (t.kind === 'fp_catch' || t.kind === 'fixation_check' || t.kind === 'blindspot') return false;
+			if (t.kind === 'stimulus' && misses.has(t.pointId!)) return false;
+			return true;
+		});
+		const p06 = r.presentations.filter((p) => p.pointId === 'P06' && p.kind === 'stimulus');
+		expect(p06.length).toBe(2);
+		expect(p06[1].passNumber).toBe(2);
+		expect(r.result().points.find((p) => p.pointId === 'P06')!.classification).toBe('normal');
+		expect(r.result().points.filter((p) => p.classification === 'absolute').map((p) => p.pointId).sort()).toEqual(['P05', 'P07']);
+		expect(r.result().tier).toBe('RED'); // two absolute points
+	});
+
+	it('offers a rest once, midway through pass 1', () => {
+		const r = makeRunner();
+		let offers = 0;
+		let stimAtOffer = -1;
+		drive(r, (t) => t.kind === 'stimulus' || t.kind === 'demo' || t.kind === 'anchor' || t.kind === 'fn_check', (s) => {
+			if (s.type === 'rest_offer') {
+				offers++;
+				stimAtOffer = r.presentations.filter((p) => p.kind === 'stimulus').length;
+			}
+		});
+		expect(offers).toBe(1);
+		expect(stimAtOffer).toBe(27);
+	});
+
+	it('is deterministic for a given seed', () => {
+		const a = simulateTest({ field: FIELDS.arcuate, seed: 42 });
+		const b = simulateTest({ field: FIELDS.arcuate, seed: 42 });
+		expect(a.runner.presentations).toEqual(b.runner.presentations);
+		expect(a.result).toEqual(b.result);
+	});
+
+	it('records spurious responses and abort reasons', () => {
+		const r = makeRunner();
+		r.recordSpurious(123, 'key');
+		r.next();
+		r.abort('fullscreen_lost');
+		expect(r.spurious).toHaveLength(1);
+		expect(r.result().abortReason).toBe('fullscreen_lost');
+		expect(r.next().type).toBe('done');
+	});
+});

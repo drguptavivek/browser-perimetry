@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { simulateBatch, simulateTest } from './harness';
+import { FIELDS, randomNoiseField } from '../fixtures/fields';
+import { createRng } from '../rng';
+
+const RUNS = 1000;
+
+describe('simulation harness (1000 runs per fixture)', () => {
+	it('normal field: GREEN unless the reliability gate fires; never RED', () => {
+		const s = simulateBatch({ field: FIELDS.normal }, RUNS);
+		expect(s.tierCounts.RED).toBe(0);
+		// AMBER in normals arises only from unreliable runs with two peripheral relative points (see docs/protocol.md, device range).
+		expect(s.tierCounts.AMBER / RUNS).toBeLessThan(0.1);
+		expect(s.tierCounts.GREEN / RUNS).toBeGreaterThan(0.8);
+		expect(s.meanDurationMs).toBeLessThan(240_000);
+	});
+
+	it('arcuate scotoma: RED in every run that passes the demonstration', () => {
+		const s = simulateBatch({ field: FIELDS.arcuate }, RUNS);
+		expect(s.tierCounts.RED / (RUNS - s.tierCounts.RETEST)).toBeGreaterThan(0.99);
+		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.8);
+		expect(s.meanDurationMs).toBeLessThan(240_000);
+	});
+
+	it('nasal step: cluster detected -> RED', () => {
+		const s = simulateBatch({ field: FIELDS.nasal_step }, RUNS);
+		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.97);
+		expect(s.meanDurationMs).toBeLessThan(240_000);
+	});
+
+	it('hemianopia: RED whenever the demonstration passes (the 4-of-5 demo gate fails most hemianopes -> RETEST)', () => {
+		const s = simulateBatch({ field: FIELDS.hemianopia }, RUNS);
+		expect(s.tierCounts.GREEN + s.tierCounts.AMBER).toBe(0);
+		if (RUNS - s.tierCounts.RETEST > 0) expect(s.tierCounts.RED / (RUNS - s.tierCounts.RETEST)).toBeGreaterThan(0.99);
+	});
+
+	it('generalised depression: exceeds device range peripherally -> RED/AMBER with range_limited', () => {
+		let rangeLimited = 0;
+		let completed = 0;
+		for (let i = 0; i < 200; i++) {
+			const r = simulateTest({ field: FIELDS.generalised_depression, seed: 5000 + i });
+			if (r.result.abortReason) continue; // a 0.5 log depression makes the C = 4 demo marginal at 15 deg
+			completed++;
+			if (r.result.rangeLimited) rangeLimited++;
+		}
+		expect(rangeLimited / completed).toBeGreaterThan(0.95);
+		const s = simulateBatch({ field: FIELDS.generalised_depression }, RUNS);
+		expect((s.tierCounts.RED + s.tierCounts.AMBER) / (RUNS - s.tierCounts.RETEST)).toBeGreaterThan(0.97);
+		expect(s.meanCf).toBeGreaterThan(0.3);
+	});
+
+	it('random noise: rarely RED', () => {
+		const s = simulateBatch({ field: randomNoiseField(createRng(7)) }, RUNS);
+		expect(s.tierCounts.RED / RUNS).toBeLessThan(0.02);
+		expect(s.meanDurationMs).toBeLessThan(240_000);
+	});
+
+	it('mean duration under 4 minutes for the screening fixtures; every run terminates', () => {
+		for (const f of [FIELDS.normal, FIELDS.arcuate, FIELDS.nasal_step]) {
+			const s = simulateBatch({ field: f }, 300);
+			expect(s.meanDurationMs).toBeLessThan(240_000);
+			expect(s.meanTrials).toBeLessThan(140);
+		}
+	});
+
+	it('left eye and reduced 22 inch grid run to completion', () => {
+		const os = simulateTest({ field: FIELDS.nasal_step, eye: 'OS', seed: 9 });
+		expect(os.result.eye).toBe('OS');
+		expect(os.result.tier).toBe('RED');
+		expect(os.result.blindSpotXY.x).toBeLessThan(0);
+		const small = simulateTest({ field: FIELDS.normal, seed: 9, screen: { diagonalIn: 22, cssWidth: 1920, cssHeight: 1080, dpr: 1 } });
+		expect(small.result.gridVariant).toBe('24-2-reduced');
+		expect(small.result.omittedPoints).toHaveLength(8);
+		expect(small.result.points).toHaveLength(46);
+	});
+
+	it('finds a displaced blind spot', () => {
+		const r = simulateTest({ field: FIELDS.normal, seed: 11, blindSpotOffset: { x: 2, y: 0 } });
+		expect(r.result.blindSpotStatus).toBe('mapped');
+		expect(r.result.blindSpotXY.x).toBeGreaterThan(15.5);
+	});
+});

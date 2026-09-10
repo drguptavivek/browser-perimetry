@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "source": "starting model from development prompt; to be replaced by site-derived normative data (protocol section 8)",
+  "model": "log10 C_threshold(e) = log10 C_f + slope(age) * e",
+  "base_slope_log_per_deg": 0.06,
+  "age_breakpoint_years": 50,
+  "slope_increment_per_decade_above_breakpoint": 0.005,
+  "decade_rule": "completed decades: floor((age - 50) / 10), minimum 0"
+}
