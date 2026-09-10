@@ -1,115 +1,84 @@
 # Perimetry screening
 
-A browser-based **suprathreshold 24-2 perimetry screening tool**: a technician runs a patient through a
-fixed-distance, full-screen visual-field test on an ordinary monitor or tablet, and gets back a coarse
-tier (RED/AMBER/GREEN/RETEST) and an action sentence.
+A browser-based **suprathreshold 24-2 visual-field screening tool** for vision centres. A technician runs a
+patient through a fixed-distance, full-screen test on an ordinary 22-24 inch monitor (or a tablet driving
+one) and gets back a triage tier, RED / AMBER / GREEN / RETEST, with a one-sentence action.
 
-## What this is — and is not
-
-- **It is a triage / screening tool**, meant to flag patients who should see an eye-care professional for
-  a formal visual field exam (Humphrey/Octopus perimetry). A RED or AMBER result is a referral signal,
-  not a finding.
-- **It is not a diagnostic instrument.** It reports a three/four-way category, never a sensitivity value
-  in dB, never a probability map, and is not a substitute for formal perimetry, OCT, or clinical
-  examination.
-- **It is not yet clinically validated.** `docs/protocol.md`'s "Known consequences" section documents,
-  with numbers from this repo's own simulation harness, specific known limitations of the shipped
-  constants (most notably: the age/eccentricity model needs to be replaced with real normative data
-  before deployment — see `docs/validation-plan.md`). Read that before treating any result as more
-  reliable than "worth a second look."
-
-See `docs/prior-art.md` for exactly which established perimetry techniques this tool adapts (and which it
-deliberately does not implement).
+**It is a triage tool, not a diagnostic perimeter.** It never measures thresholds; each point is known only
+as a bracket (seen at a screening level, seen only at the screen's maximum, not seen). A RED or AMBER result
+means "refer for formal perimetry", never a diagnosis. The shipped constants are placeholders until the
+normative study in `docs/validation-plan.md` has run.
 
 ## Quick start
 
-```sh
+```bash
 npm install
-npm run seed   # see "Scripts" below — creates/migrates the local SQLite DB and a technician login
-npm run dev
 ```
 
-Or with Docker (app + Keycloak for SSO; add `--profile pg` for the Postgres portability target):
-
-```sh
-docker compose up
-# docker compose --profile pg up   # also starts the postgres service
+```bash
+npm run seed
 ```
 
-`docker-compose.yml` documents every environment variable it sets (there is no `.env.example` in this
-repo yet — see `docs/ARCHITECTURE.md`'s auth-model section and `docker-compose.yml`'s own comments for
-the full list, principally `DATABASE_URL`, `ORIGIN`, and `OIDC_*`).
+```bash
+npm run build && npm start
+```
+
+Then open http://localhost:3000. Seeded local accounts: `tech` / `tech123` (technician),
+`supervisor` / `super123`, `admin` / `admin123`. `npm run dev` gives a live-reload server instead of the
+production build. With Docker: `docker compose up` (app + Keycloak; `--profile pg` adds Postgres for the
+portability job).
+
+Environment variables are listed in `docs/ARCHITECTURE.md` (auth model) and `docker-compose.yml`:
+`DATABASE_URL`, `ORIGIN`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`,
+`BACKUP_ENABLED`, `BACKUP_DIR`.
+
+## Running a test manually
+
+1. Sign in, register a patient (UHID, name, age, sex), press **Start test — OD**.
+2. Eye step: occluder on the fellow eye, chin rest at 38 cm, confirm the date.
+3. Device check: room and screen checklist, screen diagonal in inches, brightness match (slide until the
+   grey square vanishes into the stripes, twice), dark-step chart, viewing angle, ambient reflections.
+4. Press **Start**. The browser goes full screen. The patient presses **any key, the mouse, the touchpad or
+   the screen** whenever a spot appears. Escape twice aborts.
+5. The result screen shows the tier, the action sentence, the point map with legend and blind spot, the
+   numeric dB-bracket view, the indices and the reliability table. The test syncs to the server in the
+   background; reports live at `/reports/<id>` and `/api/reports/<id>.pdf`.
+
+The full operator procedure, including external displays on iPad and Android and the audio scripts, is in
+`docs/operator-guide.md`.
 
 ## Scripts
 
-From `package.json`, as of this writing:
-
 | Script | Does |
 |---|---|
-| `npm run dev` | Vite dev server. |
-| `npm run build` | Production build (`@sveltejs/adapter-node`, output to `build/`). |
-| `npm run preview` | Preview the production build locally. |
-| `npm run check` / `check:watch` | `svelte-kit sync` + `svelte-check`. |
-| `npm test` | `vitest run` (whole repo). |
-| `npm run test:watch` | `vitest`, watch mode. |
-| `npm run test:e2e` | `playwright test` (`playwright.config.ts`; see `tests/README.md`). |
-| `npm run simulate` | `vitest run src/lib/psychophysics/simulation` — the synthetic-field regression suite `docs/protocol.md` §7's numbers came from. |
-
-**Not yet in `package.json` — needed by the workflows above and by CI (`.github/workflows/ci.yml`), and
-owned by whoever builds `scripts/seed.mjs` / the Postgres schema mirror, not this documentation pass:**
-
-| Suggested script | Would run |
-|---|---|
-| `seed` | `node scripts/seed.mjs` — seed/migrate a local SQLite DB with a technician login and minimal site/device fixtures (`tests/README.md` documents exactly what the e2e suite assumes this produces). |
-| `db:generate` | `drizzle-kit generate` (SQLite, `drizzle.config.ts`) — regenerate migrations from `src/lib/db/schema.ts`. |
-| `db:generate:pg` | `node scripts/gen-pg-schema.mjs && drizzle-kit generate --config drizzle.pg.config.ts` — keep `schema.pg.ts` and its migrations in lock-step with the SQLite schema. |
-| `db:migrate:pg` | `drizzle-kit migrate --config drizzle.pg.config.ts` — apply Postgres migrations (what `.github/workflows/ci.yml`'s `pg-portability` job runs directly, since the script doesn't exist yet). |
+| `npm run dev` / `build` / `start` / `preview` | Vite dev server; production build (`adapter-node`, `build/`); run it; preview it. |
+| `npm run check` | `svelte-kit sync` + `svelte-check` (zero errors is the bar). |
+| `npm test` | `vitest run`: engine, server, offline, component tests (about 200 tests). |
+| `npm run simulate` | The synthetic-field regression suite (1000 runs per fixture). |
+| `npm run simulate:report` | Persona x field matrix; writes `docs/simulation-report.md`. |
+| `npm run test:e2e` | Playwright (chromium, firefox, webkit) against the built server; see `tests/README.md`. |
+| `npm run samples` | Simulates every scenario for both eyes, pushes them to the local server, screenshots the reports and writes `samples/index.html`. |
+| `npm run seed` / `backup` | Seed the SQLite database; nightly file backup. |
+| `npm run db:generate` / `db:generate:pg` / `db:migrate:pg` | Drizzle migrations for SQLite and the Postgres mirror. |
 
 ## Repo layout
 
-```
-src/lib/psychophysics/   Pure protocol engine — grid, geometry, luminance, staircase, screening,
-                         classification/tier, concordance, the headless TestRunner, and the
-                         deterministic simulation harness. No DOM/framework imports (docs/ARCHITECTURE.md).
-src/lib/config/          Versioned constants: protocol.json, hill_of_vision.json, grid_24-2.json,
-                         sector_map.json.
-src/lib/canvas/          The full-screen test loop (rendering, input, timing, fullscreen).
-src/lib/db/              Drizzle schema (SQLite + generated Postgres mirror), migrations, repositories.
-src/lib/server/          Server services: auth, sync, reprocessing, report/export generation.
-src/lib/offline/         Dexie schema, offline store, sync queue, cached-credential login.
-src/lib/i18n/            en/hi/mr strings, locale switching, instruction audio playback.
-src/lib/components/      Shared Svelte UI components.
-src/routes/              SvelteKit routes: operator app + JSON API (docs/ARCHITECTURE.md has the full map).
-docs/                    Protocol, prior art, validation plan, platform matrix, operator guide, FHIR
-                         mapping, architecture (see "Docs index" below).
-tests/e2e/               Playwright end-to-end suite; tests/README.md documents the sim-mode contract.
-```
-
-## Testing
-
-- **Unit / protocol logic**: `npm test` (or `npm run test:watch`). `src/lib/psychophysics/` has the bulk
-  of the meaningful test coverage — geometry, luminance, staircase, screening, classification, scheduler,
-  runner, reprocessing, and `concordance.ts`.
-- **Simulation regression**: `npm run simulate` runs the synthetic-field batch simulations
-  (`src/lib/psychophysics/simulation/`) that back `docs/protocol.md`'s "Known consequences" numbers and
-  `docs/validation-plan.md`'s config-change gating process.
-- **End-to-end**: `npm run test:e2e` (Playwright, `playwright.config.ts`, `tests/e2e/`). Requires a build
-  and a seeded database first — see `tests/README.md` for the exact contract (including the `?sim=1`
-  simulated-observer mode the suite drives the app through) and `.github/workflows/ci.yml`'s `e2e` job
-  for the working CI sequence.
-- **Postgres portability**: `.github/workflows/ci.yml`'s `pg-portability` job migrates a real Postgres
-  instance from `src/lib/db/schema.pg.ts` and asserts every expected table exists — this is the
-  automated check behind the "SQLite by default, Postgres-portable" claim in `docs/ARCHITECTURE.md`.
+| Path | What |
+|---|---|
+| `src/lib/psychophysics/` | The protocol engine: geometry, grid, luminance, staircase, screening levels, classification, tier, runner, indices, simulation harness, personas, synthetic fields. Pure TypeScript, no DOM. |
+| `src/lib/config/` | Versioned constants: `protocol.json`, `hill_of_vision.json`, `grid_24-2.json`, `sector_map.json`. |
+| `src/lib/canvas/` | The full-screen test loop: presenter, renderer, input capture, fullscreen, gamma patch. |
+| `src/lib/offline/` | Dexie store, sync queue, offline login. |
+| `src/lib/db/`, `src/lib/server/` | Drizzle schema and repositories; auth, sync, reprocessing, PDF, exports, dashboard. |
+| `src/routes/` | Operator app (`(app)/`), login, server API (`api/`). |
+| `src/lib/components/` | Point map, legend, field summary, reliability table, tier badge, comparison. |
+| `tests/e2e/` | Playwright: workflow, offline, randomisation, timing, patient scenarios, sample gallery. |
+| `docs/` | See the index below. |
 
 ## Docs index
 
-| Doc | Covers |
-|---|---|
-| `docs/ARCHITECTURE.md` | Module ownership, routes, API, auth/offline model, data flow, `data-testid` conventions. |
-| `docs/protocol.md` | The clinical protocol exactly as implemented — every constant, the algorithms, and an honest "known consequences of the starting constants" section with real simulation numbers. |
-| `docs/prior-art.md` | What established perimetry technique each design choice adapts, and what was deliberately left out. |
-| `docs/validation-plan.md` | Normative study, agreement study (vs. HFA 24-2 SITA), technician usability study, and how the simulation harness / data exports / reprocessing endpoint feed them. |
-| `docs/platform-matrix.md` | Manual sign-off matrix (OS × browser × external display) for behaviour the automated Playwright suite can't cover, and notes on what it does cover. |
-| `docs/operator-guide.md` | Step-by-step technician procedure: room/device setup, device check, running a test, patient instructions (English/Hindi/Marathi audio scripts), pauses, results, syncing. |
-| `docs/fhir.md` | Documented (not implemented) mapping of a completed test to a FHIR R4 `Observation`. |
-| `tests/README.md` | The e2e suite's seed-data assumptions and the `?sim=1` simulated-observer contract. |
+- `TECH.md`: technical overview, how the pieces fit, and how to change them safely.
+- `docs/protocol.md`: the clinical protocol as implemented, every constant and its rationale, the decision log.
+- `docs/simulation-model.md`: the observer, persona and field models, and how to extend them.
+- `docs/simulation-report.md`: generated persona x field results.
+- `docs/prior-art.md`, `docs/validation-plan.md`, `docs/platform-matrix.md`, `docs/operator-guide.md`, `docs/fhir.md`, `docs/ARCHITECTURE.md`.
