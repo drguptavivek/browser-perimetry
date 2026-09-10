@@ -77,7 +77,7 @@ The full operator procedure, including external displays on iPad and Android and
 
 ## Docs index
 
-- `TECH.md`: technical overview, how the pieces fit, and how to change them safely.
+- `Tech.md`: technical overview, how the pieces fit, and how to change them safely.
 - `docs/protocol.md`: the clinical protocol as implemented, every constant and its rationale, the decision log.
 - `docs/simulation-model.md`: the observer, persona and field models, and how to extend them.
 - `docs/simulation-report.md`: generated persona x field results.
