@@ -28,7 +28,7 @@ describe('randomisation', () => {
 		const gaps: number[] = [];
 		for (let seed = 1; seed <= 60; seed++) {
 			const run = simulateTest({ field: FIELDS.normal, seed });
-			const pts = new Map(gridForEye('OD').map((p) => [p.id, p]));
+			const pts = new Map(gridForEye('OD', DEFAULT_CONFIG.grid, { central: true }).map((p) => [p.id, p]));
 			let lastQ: string | null = null;
 			let violations = 0;
 			let sinceFl = 0;

@@ -8,6 +8,7 @@
  * it never affects point classification, clustering, or tier.
  */
 import sectorMap from '../config/sector_map.json';
+import { DEFAULT_CONFIG } from './config';
 import type { PointClassification, PointResult, Tier } from './types';
 
 export type DiscSector = keyof typeof sectorMap.sectors;
@@ -21,8 +22,20 @@ for (const [sector, ids] of Object.entries(sectorMap.sectors)) {
 
 /** Disc sector(s) a 24-2 point id maps to under sector_map.json. At most one under the current map (a strict partition); empty for an unknown id. */
 export function sectorsForPoint(pointId: string): DiscSector[] {
-	const sector = pointToSector.get(pointId);
+	const sector = pointToSector.get(pointId) ?? nearestMainSector(pointId);
 	return sector ? [sector] : [];
+}
+
+/** Central supplement points (ids C..) are not in the sector map: use the sector of the nearest main-grid point. */
+function nearestMainSector(pointId: string): DiscSector | undefined {
+	const sup = DEFAULT_CONFIG.grid.central_supplement.points.find((p) => p.id === pointId);
+	if (!sup) return undefined;
+	let best: { d: number; id: string } | null = null;
+	for (const q of DEFAULT_CONFIG.grid.points) {
+		const d = Math.hypot(q.x - sup.x, q.y - sup.y);
+		if (!best || d < best.d) best = { d, id: q.id };
+	}
+	return best ? pointToSector.get(best.id) : undefined;
 }
 
 export interface ConcordanceResult {

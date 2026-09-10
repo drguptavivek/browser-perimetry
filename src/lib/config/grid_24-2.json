@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "24-2",
   "frame": "OD: +x temporal (screen right for right eye), +y superior. Left eye mirrors x.",
   "spacing_deg": 6,
@@ -284,5 +284,62 @@
       "x": 9,
       "y": -21
     }
-  ]
+  ],
+  "central_supplement": {
+    "version": "1.0.0",
+    "note": "Own selection of ten points inside the central 10 deg (five per hemifield), weighted to the nasal paracentral region that maps to the inferotemporal macula (Hood 2013). Not the manufacturer's 24-2C coordinates. Ids C01-C10; OD frame like the main grid.",
+    "points": [
+      {
+        "id": "C01",
+        "x": -7,
+        "y": 5
+      },
+      {
+        "id": "C02",
+        "x": -1,
+        "y": 5
+      },
+      {
+        "id": "C03",
+        "x": 5,
+        "y": 5
+      },
+      {
+        "id": "C04",
+        "x": -5,
+        "y": 1
+      },
+      {
+        "id": "C05",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "id": "C06",
+        "x": -7,
+        "y": -5
+      },
+      {
+        "id": "C07",
+        "x": -1,
+        "y": -5
+      },
+      {
+        "id": "C08",
+        "x": 5,
+        "y": -5
+      },
+      {
+        "id": "C09",
+        "x": -5,
+        "y": -1
+      },
+      {
+        "id": "C10",
+        "x": 1,
+        "y": -1
+      }
+    ],
+    "connect_within_deg": 6.1
+  }
 }

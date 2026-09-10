@@ -74,6 +74,12 @@ export interface CanvasPresenterOptions {
 	 * so Playwright measures real presentation timing without a human present. No-op in production.
 	 */
 	onTrialStart?: (trial: Trial, onsetMs: number) => void;
+	/**
+	 * Test/e2e hook only: lets a `?sim=1&fast=1` harness shorten the inter-stimulus interval and the
+	 * response window of each trial as presented (the stimulus duration is never changed, and the runner's
+	 * telemetry keeps the protocol's nominal values). No-op in production.
+	 */
+	transformTrial?: (trial: Trial) => Trial;
 }
 
 function initialState(estimatedTrials: number): PresenterState {
@@ -257,7 +263,7 @@ export class CanvasPresenter {
 		const step = this.opts.runner.next();
 		switch (step.type) {
 			case 'trial':
-				this.trial = step.trial;
+				this.trial = this.opts.transformTrial ? this.opts.transformTrial(step.trial) : step.trial;
 				this.mode = 'awaiting-isi';
 				break;
 			case 'phase':

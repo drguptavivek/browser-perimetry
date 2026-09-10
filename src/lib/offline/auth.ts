@@ -122,7 +122,8 @@ export interface LoginResult {
 }
 
 interface LoginApiResponse {
-	user: AuthUser;
+	/** The server returns `id`; older builds returned `userId`. Both are accepted. */
+	user: { id?: string; userId?: string; username: string; role: Role; siteId: string };
 	credentialCache: { passwordHash: string };
 }
 
@@ -136,18 +137,21 @@ export async function login(username: string, password: string): Promise<LoginRe
 			});
 			if (res.ok) {
 				const body = (await res.json()) as LoginApiResponse;
+				const userId = body.user.id ?? body.user.userId;
+				if (!userId) throw new Error('login response without a user id');
+				const user: AuthUser = { userId, username: body.user.username, role: body.user.role, siteId: body.user.siteId };
 				const cred: CachedCredential = {
-					userId: body.user.userId,
-					username: body.user.username,
-					role: body.user.role,
-					siteId: body.user.siteId,
+					userId,
+					username: user.username,
+					role: user.role,
+					siteId: user.siteId,
 					passwordHash: body.credentialCache.passwordHash,
 					cachedAt: new Date().toISOString(),
 					revoked: false
 				};
 				await offlineDb().credentials.put(cred);
-				await setSession(body.user);
-				return { user: body.user, offline: false };
+				await setSession(user);
+				return { user, offline: false };
 			}
 			if (res.status === 401) throw new Error('invalid credentials');
 			// any other server error: fall through to the offline cache below

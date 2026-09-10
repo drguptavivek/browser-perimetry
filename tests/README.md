@@ -44,9 +44,15 @@ behaviour is representative of a real session.
 | Param | Meaning | Used by |
 |---|---|---|
 | `sim=1` | Activate simulated-observer mode. Required for every other param below. | all sim-mode tests |
-| `presentations=<n>` | Keep the main phase presenting stimuli (looping over the grid with fresh screening draws as needed) until at least `n` `kind: 'stimulus'` presentations have been shown, instead of stopping at the protocol's normal one-pass-plus-retest completion. Only for gathering a large timing sample; do not use this in tests that assert on protocol *shape* (pass 1/pass 2 structure, reliability rates), since it changes when the phase ends. | `timing.spec.ts` (`presentations=300`) |
-| `field=<name>` | Ground-truth field name, one of `FieldName` (`normal`, `arcuate`, `nasal_step`, `hemianopia`, `generalised_depression`). Defaults to `normal`. | reserved for future use; not currently used by this suite |
-| `seed=<n>` | RNG seed forwarded to `TestRunner`'s `seed` option, for a reproducible run. If omitted, a random seed is used (production behaviour). | reserved for future use; not currently used by this suite |
+| `field=<name>` | Ground-truth field, any `FieldName` in `src/lib/psychophysics/fixtures/fields.ts` (`normal`, `arcuate`, `nasal_step`, `hemianopia`, `random_noise`, ...). Defaults to `normal`. | `scenarios.spec.ts` |
+| `persona=<name>` | Observer persona from `src/lib/psychophysics/simulation/personas.ts` (`ideal`, `typical`, `anxious`, `unsteady_fixation`, `saccadic`, `fatigued`, `slow`, `elderly_cataract`, `inattentive`, `non_responder`, `random_presser`). Defaults to `ideal`. | `scenarios.spec.ts` |
+| `behaviour=<name>` | Front-end driver producing real key events: `none`, `constant_tapper`, `rhythmic`, `late`, `irritated`, `double_press`, `half_only`. See docs/simulation-model.md section 6. | `scenarios.spec.ts` |
+| `fast=1` | ISI 80 ms and response windows scaled by 400/1500 (stimulus duration unchanged). Not for the timing test. | `scenarios.spec.ts`, `workflow.spec.ts` may use it |
+| `eye=OD|OS` | Eye to test; the eye step is auto-completed in sim mode. | all sim-mode tests |
+| `seed=<n>` | Observer RNG seed for a reproducible scenario (the runner's own seed stays random, as in production). Defaults to 42. | `scenarios.spec.ts` |
+
+The earlier `presentations=<n>` idea was dropped: a full 24-2C run already presents 130-170 stimuli, and
+`timing.spec.ts` now samples one complete run per eye (>= 120 stimulus presentations) instead of looping.
 
 **Exposed state**: while (and after) a `?sim=1` run, the page must set `window.__perimetry` to:
 

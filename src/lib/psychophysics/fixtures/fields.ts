@@ -21,6 +21,7 @@ export type FieldName =
 	| 'inferior_arcuate'
 	| 'paracentral_mvz'
 	| 'single_paracentral'
+	| 'small_paracentral_scotoma'
 	| 'temporal_wedge'
 	| 'double_arcuate'
 	| 'tunnel'
@@ -53,6 +54,7 @@ export interface SyntheticField {
 }
 
 const odPoints = gridForEye('OD', DEFAULT_CONFIG.grid);
+const odAllPoints = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
 const idAt = (x: number, y: number): string => {
 	const p = odPoints.find((q) => q.x === x && q.y === y);
 	if (!p) throw new Error(`no 24-2 point at (${x}, ${y})`);
@@ -138,10 +140,17 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 	},
 	single_paracentral: {
 		name: 'single_paracentral',
-		elevation: elev([[-3, 3, Infinity]]),
+		elevation: new Map([[idAt(-3, 3), Infinity], ['C02', 0], ['C04', 0]]),
 		uniform: 0,
 		expectedTiers: ['AMBER'],
-		description: 'A single absolute paracentral point: the one-absolute AMBER rule.'
+		description: 'A single absolute paracentral point with the adjacent central supplement points explicitly normal: the one-absolute AMBER rule.'
+	},
+	small_paracentral_scotoma: {
+		name: 'small_paracentral_scotoma',
+		elevation: elev([[-3, 3, Infinity]]),
+		uniform: 0,
+		expectedTiers: ['RED'],
+		description: 'A ~4 deg paracentral scotoma: absolute at (-3, 3) and, by proximity, at the supplement points (-1, 5) and (-5, 1). Resolved as a 3-point cluster (RED) with the central supplement; only a single absolute point (AMBER) on the plain 24-2 grid.'
 	},
 	temporal_wedge: {
 		name: 'temporal_wedge',
@@ -273,7 +282,7 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 
 export const FIELD_FAMILIES: Record<string, FieldName[]> = {
 	control: ['normal', 'random_noise', 'generalised_depression'],
-	glaucoma: ['early_nasal_step', 'nasal_step', 'arcuate', 'inferior_arcuate', 'paracentral_mvz', 'single_paracentral', 'temporal_wedge', 'double_arcuate', 'concentric_peripheral', 'tunnel', 'central_island'],
+	glaucoma: ['early_nasal_step', 'nasal_step', 'arcuate', 'inferior_arcuate', 'paracentral_mvz', 'single_paracentral', 'small_paracentral_scotoma', 'temporal_wedge', 'double_arcuate', 'concentric_peripheral', 'tunnel', 'central_island'],
 	neuro: ['hemianopia', 'hemianopia_left', 'quadrantanopia_superior', 'hemianopia_macular_sparing', 'altitudinal_superior'],
 	retinal: ['central_scotoma', 'ring_scotoma', 'scattered_retinal'],
 	archetypes: ['superonasal_central', 'inferonasal_central', 'superior_depression_ptosis', 'total_loss']
@@ -286,6 +295,18 @@ export function randomNoiseField(rng: Rng, sd = 0.1): SyntheticField {
 		m.set(p.id, sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng.next()));
 	}
 	return { name: 'random_noise', elevation: m, uniform: 0, expectedTiers: ['GREEN', 'AMBER'], description: `Normal hill with random per-point threshold jitter (sd ${sd} log). Peripheral points sit within ~0.15 log of C_max, so jitter above ~0.15 log produces relative points.` };
+}
+
+/** Elevation for a central supplement point: that of the nearest main-grid point (fields are keyed by main ids). */
+function nearestMainElevation(field: SyntheticField, id: string): number {
+	const p = odAllPoints.find((q) => q.id === id);
+	if (!p) return 0;
+	let best: { d: number; id: string } | null = null;
+	for (const q of odPoints) {
+		const d = Math.hypot(q.x - p.x, q.y - p.y);
+		if (!best || d < best.d) best = { d, id: q.id };
+	}
+	return best ? (field.elevation.get(best.id) ?? 0) : 0;
 }
 
 export interface ThresholdMapOptions {
@@ -301,8 +322,8 @@ export function thresholdMap(field: SyntheticField, opts: ThresholdMapOptions): 
 	const cfg = opts.cfg ?? DEFAULT_CONFIG;
 	const fovealLog = Math.log10(opts.fovealContrast) + field.uniform;
 	const byPoint = new Map<string, number>();
-	for (const p of gridForEye(opts.eye, cfg.grid)) {
-		const e = field.elevation.get(p.id) ?? 0;
+	for (const p of gridForEye(opts.eye, cfg.grid, { central: true })) {
+		const e = field.elevation.get(p.id) ?? nearestMainElevation(field, p.id);
 		byPoint.set(p.id, e === Infinity ? Infinity : fovealLog + hillDelta(p.eccentricity, opts.ageYears, cfg) + e);
 	}
 	return { byPoint, fovealLog };

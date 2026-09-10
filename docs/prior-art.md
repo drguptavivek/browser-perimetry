@@ -154,6 +154,26 @@ saccades, trigger-happy pressing, fatigue with rising lapses, slow reaction time
 non-response and random pressing. They are meant to stress the reliability and tier rules, not to reproduce any
 measured population.
 
+### The central 10 degrees and tablet perimetry (central supplement, `grid_24-2.json: central_supplement`)
+
+- Hood DC, Raza AS, de Moraes CG, Liebmann JM, Ritch R. Glaucomatous damage of the macula. *Prog Retin Eye Res*
+  2013;32:1-21. The 24-2 grid's 6-degree spacing samples the macula poorly; the inferotemporal macula (which
+  projects to the superior nasal field) is the most vulnerable zone.
+- Traynis I, De Moraes CG, Raza AS, Liebmann JM, Ritch R, Hood DC. Prevalence and nature of early glaucomatous
+  defects in the central 10 degrees of the visual field. *JAMA Ophthalmol* 2014;132(3):291-297. Central
+  defects on 10-2 in eyes whose 24-2 looked normal; a single depressed central point can be significant.
+- The Humphrey 24-2C pattern (Carl Zeiss Meditec, HFA3) adds ten points inside the central 10 degrees to the
+  24-2. The *concept* of supplementing the 24-2 centrally is public prior art through the 10-2 pattern; the
+  specific 24-2C coordinates are the manufacturer's selection and are **not** copied here. Our supplement is
+  our own selection of ten points, five per hemifield, weighted to the superior and inferior nasal
+  paracentral region, and is stored in config so it can be revised.
+- Vingrys AJ, Healey JK, Liew S, et al. Validation of a tablet as a tangent perimeter. *Transl Vis Sci Technol*
+  2016;5(4):3, and Kong YXG, He M, Crowston JG, Vingrys AJ. A comparison of perimetric results from a tablet
+  perimeter and Humphrey Field Analyzer in glaucoma patients. *Transl Vis Sci Technol* 2016;5(6):2. The
+  Melbourne Rapid Fields tablet perimeter demonstrates that consumer displays at a fixed working distance can
+  produce fields comparable to the HFA 24-2; our tool differs in being a fixed vision-centre installation
+  with a device check, a suprathreshold screening strategy and a triage tier rather than thresholds.
+
 ## Features deliberately NOT implemented
 
 These are conscious scope exclusions, not omissions — each has a specific, checkable reason it stays out

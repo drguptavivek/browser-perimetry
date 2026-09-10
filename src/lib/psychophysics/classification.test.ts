@@ -151,6 +151,32 @@ describe('computeResult', () => {
 	});
 });
 
+describe('central 10 degree rule', () => {
+	const allPts = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
+	const all = (defects: Record<string, PointClassification>): PointResult[] =>
+		allPts.map((p) => ({ pointId: p.id, classification: defects[p.id] ?? 'normal', confidence: 'normal', presentationsCount: 1 }));
+	const tierAll = (defects: Record<string, PointClassification>) => {
+		const r = all(defects);
+		return assignTier({ results: r, clusters: findClusters(r, allPts), reliable: true, abortReason: null, points: allPts });
+	};
+	it('two relative points inside 10 degrees in one hemifield -> AMBER', () => {
+		expect(tierAll({ C01: 'relative', C02: 'relative' })).toBe('AMBER');
+		expect(tierAll({ [idAt(-3, 3)]: 'relative', C04: 'relative' })).toBe('AMBER');
+	});
+	it('one relative central point, or two in opposite hemifields, is not enough', () => {
+		expect(tierAll({ C01: 'relative' })).toBe('GREEN');
+		expect(tierAll({ C01: 'relative', C06: 'relative' })).toBe('GREEN');
+	});
+	it('two peripheral relative points are still GREEN; a central cluster is RED', () => {
+		expect(tierAll({ [idAt(-27, 3)]: 'relative', [idAt(-21, 3)]: 'relative' })).toBe('GREEN');
+		expect(tierAll({ [idAt(-3, 3)]: 'relative', C02: 'relative', C04: 'absolute' })).toBe('RED');
+	});
+	it('without point geometry the rule is skipped', () => {
+		const r = all({ C01: 'relative', C02: 'relative' });
+		expect(assignTier({ results: r, clusters: [], reliable: true, abortReason: null })).toBe('GREEN');
+	});
+});
+
 describe('gross field check classification', () => {
 	const GROSS = DEFAULT_CONFIG.protocol.gross_field.points_od_frame;
 	/** Build gross_check rows: each point presented twice; `seenAt(x,y)` decides whether the point is ever seen. */

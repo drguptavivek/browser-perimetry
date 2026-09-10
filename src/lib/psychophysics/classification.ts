@@ -221,6 +221,24 @@ export function classifyGrossField(presentations: readonly PresentationRecord[],
 	return 'no_signal';
 }
 
+/**
+ * Central-10-degree rule (Traynis 2014; Hood 2013): two or more non-normal points inside `central_deg` in one
+ * hemifield are significant even without a cluster or three scattered points elsewhere.
+ */
+export function centralHemifieldDefect(results: readonly PointResult[], points: readonly EyePoint[] | undefined, cfg: ConfigBundle = DEFAULT_CONFIG): boolean {
+	const c = cfg.protocol.central_supplement;
+	if (!points) return false;
+	const byId = new Map(points.map((p) => [p.id, p]));
+	const counts = { upper: 0, lower: 0 };
+	for (const r of results) {
+		if (r.classification !== 'relative' && r.classification !== 'absolute') continue;
+		const p = byId.get(r.pointId);
+		if (!p || p.eccentricity > c.central_deg) continue;
+		counts[p.hemifield]++;
+	}
+	return counts.upper >= c.relative_amber_min_per_hemifield || counts.lower >= c.relative_amber_min_per_hemifield;
+}
+
 export interface TierInput {
 	results: readonly PointResult[];
 	clusters: readonly Cluster[];
@@ -229,6 +247,8 @@ export interface TierInput {
 	reasons?: ReliabilityResult['reasons'];
 	abortReason: AbortReason | null;
 	grossField?: GrossFieldStatus | null;
+	/** Point geometry, needed for the central-10-degree rule; omit to skip it. */
+	points?: readonly EyePoint[];
 }
 
 /**
@@ -250,7 +270,7 @@ export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG)
 	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
 	const absolute = counted.filter((r) => r.classification === 'absolute').length;
 	const patternRed = input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
-	const patternAmber = nonNormal >= t.amber_non_normal_min || absolute >= 1;
+	const patternAmber = nonNormal >= t.amber_non_normal_min || absolute >= 1 || centralHemifieldDefect(counted, input.points, cfg);
 	if (t.fn_failure_requires_absolute_cluster_for_red && fnFail) {
 		const absoluteIds = new Set(counted.filter((r) => r.classification === 'absolute').map((r) => r.pointId));
 		const strongCluster = input.clusters.some((c) => c.pointIds.some((id) => absoluteIds.has(id)));
@@ -296,7 +316,7 @@ export function computeResult(presentations: readonly PresentationRecord[], ctx:
 	const clusters = findClusters(points, ctx.points, cfg);
 	const reliability = assessReliability(reliabilityCounts(presentations), ctx.pauses, cfg);
 	const grossField = classifyGrossField(presentations, cfg);
-	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, reasons: reliability.reasons, abortReason: ctx.abortReason, grossField }, cfg);
+	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, reasons: reliability.reasons, abortReason: ctx.abortReason, grossField, points: ctx.points }, cfg);
 	return {
 		points,
 		clusters,

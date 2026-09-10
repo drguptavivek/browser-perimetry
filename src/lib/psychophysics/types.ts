@@ -93,7 +93,7 @@ export type Tier = 'RED' | 'AMBER' | 'GREEN' | 'RETEST';
 
 export type AnchorStatus = 'ok' | 'high' | 'unreliable' | 'floor';
 export type BlindSpotStatus = 'mapped' | 'not_found';
-export type GridVariant = '24-2' | '24-2-reduced';
+export type GridVariant = '24-2' | '24-2-reduced' | '24-2C' | '24-2C-reduced';
 export type AbortReason = 'demo_failed' | 'operator' | 'fullscreen_lost' | 'error';
 /** Outcome of the gross field check that runs after a failed demonstration. */
 export type GrossFieldStatus = 'severe_loss' | 'task_not_understood' | 'no_signal';

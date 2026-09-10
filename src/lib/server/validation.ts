@@ -99,7 +99,7 @@ const CONFIDENCES: readonly Confidence[] = ['normal', 'low'];
 const TIERS: readonly Tier[] = ['RED', 'AMBER', 'GREEN', 'RETEST'];
 const ANCHOR_STATUSES: readonly AnchorStatus[] = ['ok', 'high', 'unreliable', 'floor'];
 const BLIND_SPOT_STATUSES: readonly BlindSpotStatus[] = ['mapped', 'not_found'];
-const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced'];
+const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced', '24-2C', '24-2C-reduced'];
 const ABORT_REASONS: readonly AbortReason[] = ['demo_failed', 'operator', 'fullscreen_lost', 'error'];
 
 export const isPatientRecord: Guard<PatientRecord> = shape<PatientRecord>({

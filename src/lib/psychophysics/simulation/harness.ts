@@ -49,7 +49,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 	const rng = createRng(o.seed ^ 0x9e3779b9);
 	const geom = computeGeometry(o.screen ?? REFERENCE_SCREEN, cfg.protocol.viewing_distance_mm);
 	const fit = fitGridToScreen(eye, geom, cfg.protocol.stimulus_diameter_deg, cfg.grid);
-	const allPoints = gridForEye(eye, cfg.grid);
+	const allPoints = gridForEye(eye, cfg.grid, { central: true });
 	const tm = thresholdMap(o.field, { eye, ageYears: age, fovealContrast: o.fovealContrast ?? 0.15, cfg });
 	const bs = expectedBlindSpot(eye, cfg.grid);
 	const observer = new SimulatedObserver(

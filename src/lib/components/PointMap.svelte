@@ -8,7 +8,7 @@
 	 * symbol hollow (stroke only) instead of filled. Omitted points (reduced grid) are faint
 	 * crosses; points with no result yet (`untested`) are a faint dot.
 	 */
-	import { expectedBlindSpot, gridForEye } from '$lib/psychophysics/grid';
+	import { expectedBlindSpot, gridForVariant, isSupplementPoint } from '$lib/psychophysics/grid';
 	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
 	import type { Confidence, Eye, GridVariant, PointClassification } from '$lib/psychophysics/types';
 
@@ -38,12 +38,13 @@
 	const omittedSet = $derived(new Set(omitted));
 
 	const pointVms = $derived(
-		gridForEye(eye, DEFAULT_CONFIG.grid).map((gp) => {
+		gridForVariant(eye, gridVariant ?? '24-2', DEFAULT_CONFIG.grid).map((gp) => {
 			const r = resultById.get(gp.id);
 			return {
 				id: gp.id,
 				x: gp.x,
 				y: -gp.y, // flip: visual field +y is superior, SVG +y is down
+				supplement: isSupplementPoint(gp.id),
 				omitted: omittedSet.has(gp.id),
 				classification: r?.classification ?? 'untested',
 				confidence: r?.confidence ?? ('normal' as Confidence)
@@ -56,7 +57,7 @@
 	const temporalSide = $derived(eye === 'OD' ? 1 : -1);
 
 	const eyeLabel = $derived(eye === 'OD' ? 'right eye (OD)' : 'left eye (OS)');
-	const variantLabel = $derived(gridVariant === '24-2-reduced' ? ', reduced grid' : '');
+	const variantLabel = $derived((gridVariant ?? '').endsWith('-reduced') ? ', reduced grid' : '');
 </script>
 
 <svg

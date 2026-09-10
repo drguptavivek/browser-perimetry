@@ -5,7 +5,7 @@
  */
 import PDFDocument from 'pdfkit';
 import { TIER_ACTION } from '../../psychophysics/classification';
-import { gridForEye } from '../../psychophysics/grid';
+import { gridForVariant } from '../../psychophysics/grid';
 import type { EyePoint } from '../../psychophysics/types';
 import type { PatientRecord, PointResultRow, SessionCheckRecord, SiteRecord, TestRecord } from '../../domain';
 
@@ -107,7 +107,7 @@ function drawPointMap(doc: PDFKit.PDFDocument, data: ReportData, y: number): num
 	doc.text('Superior', PAGE.margin, y - 12, { width: boxSize, align: 'center' });
 	doc.text('Inferior', PAGE.margin, y + boxSize + 2, { width: boxSize, align: 'center' });
 
-	const points: EyePoint[] = gridForEye(test.eye).filter((p) => !test.omittedPoints.includes(p.id));
+	const points: EyePoint[] = gridForVariant(test.eye, test.gridVariant).filter((p) => !test.omittedPoints.includes(p.id));
 	const resultById = new Map(data.pointResults.map((r) => [r.pointId, r]));
 	const r = 4.5;
 	for (const p of points) {

@@ -26,12 +26,14 @@
 
 	import { actionSentence } from '$lib/psychophysics/classification';
 	import { computeGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
-	import { expectedBlindSpot, fitGridToScreen, gridForEye, type GridFit } from '$lib/psychophysics/grid';
+	import { expectedBlindSpot, fitGridToScreen, gridForVariant, type GridFit } from '$lib/psychophysics/grid';
 	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
 	import { createRng, randomSeed } from '$lib/psychophysics/rng';
 	import { TestRunner } from '$lib/psychophysics/runner';
 	import { FIELDS, thresholdMap } from '$lib/psychophysics/fixtures/fields';
 	import { SimulatedObserver } from '$lib/psychophysics/simulation/observer';
+	import { PERSONAS, type PersonaName } from '$lib/psychophysics/simulation/personas';
+	import { randomNoiseField, type FieldName } from '$lib/psychophysics/fixtures/fields';
 	import type { Eye, EyePoint, PointResult, TestResult, Trial } from '$lib/psychophysics/types';
 
 	import type {
@@ -54,6 +56,26 @@
 	type Step = 'eye' | 'check' | 'run' | 'result';
 	const step = $derived(((page.url.searchParams.get('step') as Step | null) ?? 'eye') as Step);
 	const simMode = page.url.searchParams.get('sim') === '1';
+	/**
+	 * Simulated-patient scenario (tests/README.md). `persona` picks response behaviour at the observer level
+	 * (lapses, false positives, fixation instability, fatigue...), `field` the ground-truth visual field,
+	 * `behaviour` a front-end driver that produces real key events the way a difficult patient would:
+	 * constant_tapper, rhythmic, late, irritated, double_press, half_only (misunderstood instructions).
+	 * `fast=1` shortens the inter-stimulus interval and response window (never the stimulus duration).
+	 */
+	const simScenario = {
+		persona: (page.url.searchParams.get('persona') ?? 'ideal') as PersonaName,
+		field: (page.url.searchParams.get('field') ?? 'normal') as FieldName,
+		behaviour: page.url.searchParams.get('behaviour') ?? 'none',
+		seed: Number(page.url.searchParams.get('seed') ?? 42),
+		fast: page.url.searchParams.get('fast') === '1'
+	};
+	const simFast = simMode && simScenario.fast;
+	/** Time scale for latencies and drivers in fast mode: a 1500 ms window becomes 400 ms. */
+	const SIM_FAST_WINDOW_MS = 400;
+	const SIM_FAST_ISI_MS = 80;
+	const simTimeScale = simFast ? SIM_FAST_WINDOW_MS / 1500 : 1;
+	const say = (key: string): Promise<void> => (simFast ? Promise.resolve() : speak(key));
 
 	function goStep(next: Step): void {
 		const url = new URL(page.url);
@@ -75,7 +97,25 @@
 		const today = new Date().toISOString().slice(0, 10);
 		const odDoneToday = priorTests.some((rec) => rec.eye === 'OD' && rec.testDate === today && rec.completedAt);
 		if (odDoneToday) eye = 'OS';
+		if (simMode && (step === 'eye' || step === 'check')) await simAutoSetup();
 	});
+
+	/** `?sim=1`: complete the eye step and the device check with nominal values (gamma 2.2, all checks OK). */
+	async function simAutoSetup(): Promise<void> {
+		const eyeParam = page.url.searchParams.get('eye');
+		if (eyeParam === 'OD' || eyeParam === 'OS') eye = eyeParam;
+		occluderChecked = true;
+		chinRestChecked = true;
+		checklist = [true, true, true, true];
+		existingDevice = (await getDevice()) ?? null;
+		diagonalIn = existingDevice?.diagonalIn ?? 23.8;
+		gammaResult = estimateGamma(Math.pow(0.5, 1 / 2.2), Math.pow(0.25, 1 / 2.2));
+		gammaStage = 'done';
+		darkStepsOk = true;
+		angleOk = true;
+		ambientOk = true;
+		await finishCheck();
+	}
 
 	// -- step: eye --
 	let nearCorrection = $state(false);
@@ -206,6 +246,9 @@
 
 	// -- step: run --
 	let canvasEl = $state<HTMLCanvasElement | null>(null);
+	$effect(() => {
+		if (simMode && step === 'run' && canvasEl && gridFit && sessionCheck && !started) void startTest();
+	});
 	let presenter: CanvasPresenter | null = null;
 	let runner: TestRunner | null = null;
 	let presenterState = $state<PresenterState | null>(null);
@@ -217,6 +260,7 @@
 	let restCountdown = $state<number | null>(null);
 	let restTimer: ReturnType<typeof setInterval> | null = null;
 	let unsubscribePresenter: (() => void) | null = null;
+	let simStop: (() => void) | null = null;
 	let result = $state<TestResult | null>(null);
 	let resultEye = $state<Eye>('OD');
 
@@ -242,10 +286,13 @@
 		}
 	}
 
-	function setupSimulation(r: TestRunner, simEye: Eye, ageYears: number): { onTrialStart: (trial: Trial, onsetMs: number) => void } {
-		const rng = createRng(42);
-		const tm = thresholdMap(FIELDS.normal, { eye: simEye, ageYears, fovealContrast: 0.15 });
+	function setupSimulation(r: TestRunner, simEye: Eye, ageYears: number): { onTrialStart: (trial: Trial, onsetMs: number) => void; stop: () => void } {
+		const rng = createRng(simScenario.seed);
+		const field = simScenario.field === 'random_noise' ? randomNoiseField(createRng(simScenario.seed)) : (FIELDS[simScenario.field] ?? FIELDS.normal);
+		const tm = thresholdMap(field, { eye: simEye, ageYears, fovealContrast: 0.15 });
 		const bs = expectedBlindSpot(simEye);
+		const persona = PERSONAS[simScenario.persona] ?? PERSONAS.ideal;
+		const allPoints = gridForVariant(simEye, '24-2C');
 		const observer = new SimulatedObserver(
 			{
 				logThresholdByPoint: tm.byPoint,
@@ -254,18 +301,52 @@
 				falsePositiveRate: 0.02,
 				lapseRate: 0.02,
 				fixationLossRate: 0.05,
-				latencyMeanMs: 320,
-				latencySdMs: 70,
+				latencyMeanMs: 380,
+				latencySdMs: 90,
 				offGridLogThreshold: tm.fovealLog + 0.06 * 15,
-				blindSpot: { x: bs.x, y: bs.y, radius: 2.6 }
+				blindSpot: { x: bs.x, y: bs.y, radius: 2.6 },
+				logThresholdAt: (x, y) => {
+					let best: { d: number; id: string } | null = null;
+					for (const q of allPoints) {
+						const d = Math.hypot(q.x - x, q.y - y);
+						if (d <= 4.5 && (!best || d < best.d)) best = { d, id: q.id };
+					}
+					return best ? tm.byPoint.get(best.id) : undefined;
+				},
+				...persona.params
 			},
 			rng
 		);
+		const press = (): void => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+		const timers: ReturnType<typeof setTimeout>[] = [];
+		const intervals: ReturnType<typeof setInterval>[] = [];
+		const after = (ms: number, fn: () => void): void => {
+			timers.push(setTimeout(fn, ms));
+		};
+		const behaviour = simScenario.behaviour;
+		if (behaviour === 'constant_tapper') intervals.push(setInterval(press, 350 * simTimeScale));
+		if (behaviour === 'rhythmic') intervals.push(setInterval(press, 2000 * simTimeScale));
+		let trialIndex = 0;
 		return {
 			onTrialStart(trial: Trial): void {
-				const latency = observer.respond(trial, r.cfg.protocol.response_window_ms);
+				const i = trialIndex++;
+				if (behaviour === 'constant_tapper' || behaviour === 'rhythmic') return; // drivers ignore the stimulus
+				if (behaviour === 'half_only' && !(trial.contrast !== null && trial.xDeg > 0)) return; // misunderstood: reports the right side only
+				if (behaviour === 'irritated' && i >= 40 && i < 60) {
+					if (i === 59) for (let k = 0; k < 6; k++) after(k * 100 * simTimeScale, press); // burst of angry presses
+					return;
+				}
+				const latency = observer.respond(trial, trial.windowMs);
 				if (latency === null) return;
-				setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })), latency);
+				let delay = latency;
+				if (behaviour === 'late') delay += 1200;
+				after(delay * simTimeScale, press);
+				if (behaviour === 'double_press') after((delay + 150) * simTimeScale, press);
+				if (observer.spuriousPress()) after((trial.windowMs + 100) * simTimeScale, press);
+			},
+			stop(): void {
+				for (const t of timers) clearTimeout(t);
+				for (const iv of intervals) clearInterval(iv);
 			}
 		};
 	}
@@ -287,6 +368,7 @@
 		});
 
 		const sim = simMode ? setupSimulation(runner, eye, patient.age) : null;
+		simStop = sim?.stop ?? null;
 		const estimatedTrials = gridFit.points.length * 2 + 40;
 
 		presenter = new CanvasPresenter({
@@ -297,7 +379,8 @@
 			fixationTarget,
 			estimatedTrials,
 			fullscreen,
-			onTrialStart: sim?.onTrialStart
+			onTrialStart: sim?.onTrialStart,
+			transformTrial: simFast ? (t) => ({ ...t, isiMs: SIM_FAST_ISI_MS, windowMs: Math.round(t.windowMs * simTimeScale) }) : undefined
 		});
 
 		sessionStartedAt = new Date().toISOString();
@@ -307,9 +390,10 @@
 		});
 		window.addEventListener('keydown', onOperatorKeydown);
 		presenter.start();
+		if (simMode) presenter.continueWithoutFullscreen(); // no user gesture in automated runs
 
 		if (simMode) {
-			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: null };
+			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: null, scenario: simScenario };
 		}
 	}
 
@@ -320,18 +404,18 @@
 		if (!ev) return;
 		if (ev.type === 'phase') {
 			activePhase = ev.phase;
-			void speak(phaseIntroKey(ev.phase)).then(() => {
+			void say(phaseIntroKey(ev.phase)).then(() => {
 				activePhase = null;
 				presenter?.phaseAudioDone();
 			});
 		} else if (ev.type === 'pause') {
 			activePause = ev.reason;
-			void speak(ev.reason === 'fixation_losses' ? 'patient.pause_fixation' : 'patient.pause_fp');
+			void say(ev.reason === 'fixation_losses' ? 'patient.pause_fixation' : 'patient.pause_fp');
 		} else if (ev.type === 'rest_offer') {
 			activeRestOffer = true;
-			void speak('patient.rest_offer');
+			void say('patient.rest_offer');
 		} else if (ev.type === 'done') {
-			void speak('patient.done').then(() => void finishTest());
+			void say('patient.done').then(() => void finishTest());
 		}
 	}
 
@@ -455,7 +539,8 @@
 		void syncNow();
 
 		if (simMode) {
-			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: r };
+			simStop?.();
+			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: r, scenario: simScenario };
 		}
 
 		cleanupRunStep();
@@ -491,7 +576,7 @@
 	}
 
 	// -- step: result --
-	const displayPoints = $derived(result ? gridForEye(resultEye).filter((p) => !result!.omittedPoints.includes(p.id)) : []);
+	const displayPoints = $derived(result ? gridForVariant(resultEye, result.gridVariant).filter((p) => !result!.omittedPoints.includes(p.id)) : []);
 
 	function markerFor(pr: PointResult): { shape: 'dot' | 'triangle' | 'square' | 'none'; hollow: boolean } {
 		const hollow = pr.confidence === 'low';

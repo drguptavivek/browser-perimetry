@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { angularDiameterPx, computeGeometry, degToPx, type ScreenSpec } from './geometry';
-import { fitGridToScreen, gridForEye, neighbourIds, expectedBlindSpot } from './grid';
+import { fitGridToScreen, gridForEye, gridForVariant, neighbourIds, expectedBlindSpot } from './grid';
 import { DEFAULT_CONFIG } from './config';
 
 const fhd = (diagonalIn: number): ScreenSpec => ({ diagonalIn, cssWidth: 1920, cssHeight: 1080, dpr: 1 });
@@ -78,7 +78,7 @@ describe('screen-fit rule', () => {
 		[24, '24-2', 0],
 		[27, '24-2', 0]
 	])('%s inch 16:9 panel -> %s with %i omitted', (diag, variant, omitted) => {
-		const fit = fitGridToScreen('OD', computeGeometry(fhd(diag)));
+		const fit = fitGridToScreen('OD', computeGeometry(fhd(diag)), 0.43, DEFAULT_CONFIG.grid, false);
 		expect(fit.variant).toBe(variant);
 		expect(fit.omitted).toHaveLength(omitted);
 		if (omitted) expect(fit.omitted.every((id) => Math.abs(gridForEye('OD').find((p) => p.id === id)!.y) === 21)).toBe(true);
@@ -87,19 +87,61 @@ describe('screen-fit rule', () => {
 
 	it('never rescales: remaining points keep their exact coordinates', () => {
 		const fit = fitGridToScreen('OS', computeGeometry(fhd(22)));
-		const full = gridForEye('OS');
+		const full = gridForEye('OS', DEFAULT_CONFIG.grid, { central: true });
 		for (const p of fit.points) expect(full.find((q) => q.id === p.id)).toMatchObject({ x: p.x, y: p.y });
 	});
 
 	it('a 16:10 22 inch panel keeps the 21 degree rows', () => {
-		const fit = fitGridToScreen('OD', computeGeometry({ diagonalIn: 22, cssWidth: 1680, cssHeight: 1050, dpr: 1 }));
+		const fit = fitGridToScreen('OD', computeGeometry({ diagonalIn: 22, cssWidth: 1680, cssHeight: 1050, dpr: 1 }), 0.43, DEFAULT_CONFIG.grid, false);
 		expect(fit.variant).toBe('24-2');
 	});
 
 	it('the stimulus radius counts towards fitting', () => {
 		// 23.8" FHD half-height is 21.3 deg; a 21 deg point with a 0.43 deg spot fits, with a 1 deg spot it would not.
 		const g = computeGeometry(fhd(23.8));
-		expect(fitGridToScreen('OD', g, 0.43).variant).toBe('24-2');
-		expect(fitGridToScreen('OD', g, 1.0, DEFAULT_CONFIG.grid).variant).toBe('24-2-reduced');
+		expect(fitGridToScreen('OD', g, 0.43, DEFAULT_CONFIG.grid, false).variant).toBe('24-2');
+		expect(fitGridToScreen('OD', g, 1.0, DEFAULT_CONFIG.grid, false).variant).toBe('24-2-reduced');
+	});
+});
+
+describe('central supplement (24-2C-style)', () => {
+	it('adds ten points inside 10 degrees, five per hemifield, with unique ids', () => {
+		const all = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
+		expect(all).toHaveLength(64);
+		const sup = all.filter((p) => p.id.startsWith('C'));
+		expect(sup).toHaveLength(10);
+		expect(sup.every((p) => p.eccentricity <= 10)).toBe(true);
+		expect(sup.filter((p) => p.hemifield === 'upper')).toHaveLength(5);
+		expect(new Set(all.map((p) => p.id)).size).toBe(64);
+		// none coincides with a main-grid point
+		const main = gridForEye('OD');
+		for (const p of sup) expect(main.some((m) => m.x === p.x && m.y === p.y)).toBe(false);
+	});
+	it('mirrors for the left eye and is selected by grid variant', () => {
+		const od = gridForVariant('OD', '24-2C').find((p) => p.id === 'C01')!;
+		const os = gridForVariant('OS', '24-2C').find((p) => p.id === 'C01')!;
+		expect(od.x).toBe(-7);
+		expect(os.x).toBe(7);
+		expect(gridForVariant('OD', '24-2')).toHaveLength(54);
+		expect(gridForVariant('OD', '24-2C-reduced')).toHaveLength(64);
+	});
+	it('fits every panel (central points are never omitted) and names the variant', () => {
+		const fit = fitGridToScreen('OD', computeGeometry(fhd(22)), 0.43, DEFAULT_CONFIG.grid, true);
+		expect(fit.variant).toBe('24-2C-reduced');
+		expect(fit.omitted.every((id) => !id.startsWith('C'))).toBe(true);
+		expect(fitGridToScreen('OD', computeGeometry(fhd(24)), 0.43, DEFAULT_CONFIG.grid, true).variant).toBe('24-2C');
+		expect(fitGridToScreen('OD', computeGeometry(fhd(24)), 0.43, DEFAULT_CONFIG.grid, false).variant).toBe('24-2');
+	});
+	it('supplement points connect to neighbours within 6.1 degrees; main-grid adjacency is unchanged', () => {
+		const all = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
+		const c01 = all.find((p) => p.id === 'C01')!; // (-7, 5)
+		const n = neighbourIds(c01, all);
+		expect(n).toContain(all.find((p) => p.x === -9 && p.y === 3)!.id);
+		expect(n).toContain(all.find((p) => p.x === -3 && p.y === 3)!.id);
+		expect(n).toContain('C02'); // (-1, 5): 6 deg
+		expect(n).toContain('C04'); // (-5, 1)
+		expect(n).not.toContain(all.find((p) => p.x === -9 && p.y === -3)!.id); // 8.2 deg, other hemifield
+		const main = all.find((p) => p.x === -3 && p.y === 9)!;
+		expect(neighbourIds(main, gridForEye('OD'))).toHaveLength(8);
 	});
 });
