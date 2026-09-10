@@ -456,6 +456,9 @@
 			}
 		} else if (ev.type === 'done') {
 			void say('patient.done').then(() => void finishTest());
+		} else if (ev.type === 'aborted') {
+			// Operator abort (Esc twice) or an unrecoverable error: keep the telemetry, score as RETEST.
+			void finishTest();
 		}
 	}
 

@@ -261,6 +261,8 @@ export interface TierInput {
  */
 export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG): Tier {
 	if (input.abortReason === 'demo_failed') return input.grossField === 'severe_loss' ? 'RED' : 'RETEST';
+	// Any other abort (operator, fullscreen lost, error) leaves the field incompletely tested: RETEST.
+	if (input.abortReason) return 'RETEST';
 	const t = cfg.protocol.tier;
 	const reasons = input.reasons ?? [];
 	const fpFail = reasons.includes('false_positives');
@@ -296,6 +298,7 @@ export function actionSentence(tier: Tier, abortReason: AbortReason | null, gros
 		if (grossField === 'severe_loss') return 'Refer within 2 weeks (severe loss suspected; demonstration not completed)';
 		return 'Repeat demonstration once today; if it fails again, treat as possible severe loss and refer for formal perimetry';
 	}
+	if (abortReason) return `Test not completed (${abortReason.replace('_', ' ')}). Repeat test`;
 	return TIER_ACTION[tier];
 }
 

@@ -328,6 +328,10 @@ export class CanvasPresenter {
 
 	private loop(now: number): void {
 		if (this.stopped) return;
+		// Belt and braces for the resize event: if the window no longer matches the canvas, re-size now.
+		if (window.innerWidth !== this.size.cssWidth || window.innerHeight !== this.size.cssHeight || (window.devicePixelRatio || 1) !== this.size.dpr) {
+			this.onResize();
+		}
 		if (this.pausedForFullscreen || this.pausedForVisibility) {
 			if (this.mode === 'showing') this.endShowing(now); // never leave a stimulus up across a pause
 			this.scheduleFrame();

@@ -87,6 +87,13 @@ describe('tier assignment', () => {
 		expect(tier({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' }, false)).toBe('RED');
 	});
 	it('demo_failed -> RETEST', () => expect(tier({}, true, 'demo_failed')).toBe('RETEST'));
+	it('operator or fullscreen abort -> RETEST even with an otherwise clean or RED pattern', () => {
+		const r = results({});
+		expect(assignTier({ results: r, clusters: [], reliable: true, abortReason: 'operator' })).toBe('RETEST');
+		const red = results({ [idAt(-27, -3)]: 'absolute', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'absolute' });
+		expect(assignTier({ results: red, clusters: findClusters(red, pts), reliable: true, abortReason: 'fullscreen_lost' })).toBe('RETEST');
+		expect(actionSentence('RETEST', 'operator', null)).toMatch(/Test not completed \(operator\)/);
+	});
 	it('false-negative failure: RED only with a cluster containing an absolute point, otherwise RETEST', () => {
 		const withReasons = (defects: Record<string, PointClassification>, reasons: ('false_negatives' | 'false_positives' | 'fixation_losses')[]) => {
 			const r = results(defects);
