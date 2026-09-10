@@ -14,7 +14,7 @@ import { errorJson } from '$lib/server/http';
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const user = locals.user!;
 	const body: unknown = await request.json().catch(() => null);
-	const payload = normaliseLegacyPayload(body);
+	const payload = normaliseLegacyPayload(body, user.id);
 	if (!isSyncPushRequest(payload)) return errorJson(400, `Malformed sync payload: ${explainSyncPushRequest(payload)}`);
 
 	const ownsPayload =

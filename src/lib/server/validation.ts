@@ -276,16 +276,22 @@ export function isSyncPushRequest(v: unknown): v is SyncPushRequest {
  * Rows produced by builds before some fields existed omit them. Fill the documented defaults so the
  * strict guards above accept them; runs before `isSyncPushRequest`.
  */
-export function normaliseLegacyPayload(body: unknown): unknown {
+export function normaliseLegacyPayload(body: unknown, fallbackTechnicianId?: string): unknown {
 	if (!body || typeof body !== 'object') return body;
 	const b = body as Record<string, unknown>;
 	const checks = Array.isArray(b.sessionChecks) ? (b.sessionChecks as Record<string, unknown>[]) : [];
-	for (const c of checks) if (c && typeof c === 'object' && c.gammaSource === undefined) c.gammaSource = 'measured';
+	for (const c of checks) {
+		if (!c || typeof c !== 'object') continue;
+		if (c.gammaSource === undefined) c.gammaSource = 'measured';
+		// Early client builds recorded no technician; the authenticated pusher is the technician on that device.
+		if ((c.technicianId === undefined || c.technicianId === 'unknown') && fallbackTechnicianId) c.technicianId = fallbackTechnicianId;
+	}
 	const tests = Array.isArray(b.tests) ? (b.tests as Record<string, unknown>[]) : [];
 	for (const t of tests) {
 		if (!t || typeof t !== 'object') continue;
 		const rec = t.test as Record<string, unknown> | undefined;
 		if (rec && rec.grossField === undefined) rec.grossField = null;
+		if (rec && (rec.technicianId === undefined || rec.technicianId === 'unknown') && fallbackTechnicianId) rec.technicianId = fallbackTechnicianId;
 		const pres = Array.isArray(t.presentations) ? (t.presentations as Record<string, unknown>[]) : [];
 		for (const p of pres) {
 			if (p.stimulusDiameterDeg === undefined) p.stimulusDiameterDeg = 0.43;

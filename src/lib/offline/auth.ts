@@ -184,8 +184,10 @@ export async function currentUser(): Promise<CurrentUser | null> {
 		try {
 			const res = await fetch('/api/auth/me');
 			if (res.ok) {
-				const body = (await res.json()) as { user: AuthUser };
-				return { user: body.user, offline: false };
+				const body = (await res.json()) as { user: { id?: string; userId?: string; username: string; role: Role; siteId: string } };
+				const userId = body.user.id ?? body.user.userId ?? session.user.userId;
+				const user: AuthUser = { userId, username: body.user.username, role: body.user.role, siteId: body.user.siteId };
+				return { user, offline: false };
 			}
 			if (res.status === 401) {
 				await clearSession();
