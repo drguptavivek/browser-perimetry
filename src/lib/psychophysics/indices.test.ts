@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { computeIndices, contrastToDb, screeningLevelsFromPresentations } from './indices';
+import { simulateTest } from './simulation/harness';
+import { FIELDS } from './fixtures/fields';
+import { gridForEye } from './grid';
+
+describe('field indices', () => {
+	it('dB-equivalent scale: C_max is 0 dB, one log unit is 10 dB', () => {
+		expect(contrastToDb(9)).toBeCloseTo(0, 9);
+		expect(contrastToDb(0.9)).toBeCloseTo(10, 9);
+		expect(contrastToDb(0.09)).toBeCloseTo(20, 9);
+	});
+
+	it('recovers each point\'s screening level from the presentations and ignores C_max repeats', () => {
+		const run = simulateTest({ field: FIELDS.arcuate, seed: 3 });
+		const levels = screeningLevelsFromPresentations(run.runner.presentations);
+		const plan = run.runner.plan!;
+		for (const [id, level] of levels) expect(level.screeningContrast).toBeCloseTo(plan.levels.get(id)!.contrast, 9);
+		expect(levels.size).toBe(run.runner.opts.points.length);
+		for (const p of run.runner.presentations) if (p.classificationPass === 'cmax') expect(levels.get(p.pointId!)!.screeningContrast).not.toBe(9 + 1e-9);
+	});
+
+	it('counts exclude the blind-spot-adjacent points and the deviation index is a signed lower bound', () => {
+		const pts = gridForEye('OD');
+		const levels = new Map(pts.map((p) => [p.id, { pointId: p.id, screeningContrast: 0.9, screeningDb: 10, rangeDb: 10 }]));
+		const results = pts.map((p) => ({ pointId: p.id, classification: 'normal' as const }));
+		expect(computeIndices(results, levels)).toMatchObject({ normal: 52, relative: 0, absolute: 0, untested: 0, deviationLowerBoundDb: 0 });
+		// one relative (6 dB) and one absolute (6 + 10 dB) among 52 countable points
+		const r2 = results.map((r, i) => (i === 0 ? { ...r, classification: 'relative' as const } : i === 1 ? { ...r, classification: 'absolute' as const } : r));
+		const idx = computeIndices(r2, levels);
+		expect(idx.relative).toBe(1);
+		expect(idx.absolute).toBe(1);
+		expect(idx.deviationLowerBoundDb).toBeCloseTo(-Math.round(((6 + 16) / 52) * 10) / 10, 9);
+		// the blind-spot-adjacent point does not count even when absolute
+		const r3 = results.map((r) => (r.pointId === 'P35' ? { ...r, classification: 'absolute' as const } : r));
+		expect(computeIndices(r3, levels).absolute).toBe(0);
+	});
+
+	it('flags points whose screening level was clamped at C_max', () => {
+		const run = simulateTest({ field: FIELDS.normal, seed: 4, ageYears: 72 });
+		const levels = screeningLevelsFromPresentations(run.runner.presentations);
+		const idx = computeIndices(run.result.points, levels);
+		expect(idx.clampedPoints).toBe(run.runner.plan!.clampedHighCount);
+	});
+});

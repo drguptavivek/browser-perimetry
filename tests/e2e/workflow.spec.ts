@@ -49,10 +49,19 @@ test('technician can register a patient, run a simulated OD test, and open its r
 
 	let testId = '';
 	await test.step('report page renders', async () => {
-		const resp = await page.request.get(`/api/tests?patientId=${encodeURIComponent(patientId)}`);
-		expect(resp.ok()).toBeTruthy();
-		const tests = (await resp.json()) as { id: string }[];
-		expect(tests.length).toBeGreaterThan(0);
+		// The bundle is pushed by the background sync after the result screen appears; wait for it.
+		let tests: { id: string }[] = [];
+		await expect
+			.poll(
+				async () => {
+					const resp = await page.request.get(`/api/tests?patientId=${encodeURIComponent(patientId)}`);
+					if (!resp.ok()) return 0;
+					tests = (await resp.json()) as { id: string }[];
+					return tests.length;
+				},
+				{ timeout: 60_000, message: 'test bundle synced to the server' }
+			)
+			.toBeGreaterThan(0);
 		testId = tests[0].id;
 		const reportResp = await page.goto(`/reports/${testId}`);
 		expect(reportResp?.ok()).toBeTruthy();

@@ -106,9 +106,9 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 		name: 'generalised_depression',
 		elevation: new Map(),
 		uniform: 0.5,
-		expectedTiers: ['RED', 'AMBER'],
+		expectedTiers: ['GREEN'],
 		description:
-			'Uniform 0.5 log unit depression. The foveal anchor absorbs the loss at the centre, but the 0.06 log/deg hill plus the 0.6 margin exceeds the device range (C_max = 9) beyond ~14 deg, so peripheral points come out relative/absolute and the test is marked range_limited.'
+			'Uniform 0.5 log unit depression (media opacity). The foveal anchor absorbs it, so the field screens GREEN and the raised C_f is the only signal; with hill table 1.0.0 this fixture saturated the device range peripherally and came out RED with range_limited.'
 	},
 
 	// ---- Glaucoma phenotypes. Patterns follow the classical descriptions (Bjerrum arcuate, Roenne nasal step,

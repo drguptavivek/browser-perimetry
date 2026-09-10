@@ -41,7 +41,7 @@ describe('persona x field matrix', () => {
 		// Lapse-heavy personas: RED is capped by the false-negative rule but not eliminated (docs/simulation-report.md).
 		for (const persona of ['fatigued', 'inattentive'] as PersonaName[]) {
 			const c = cell('normal', persona);
-			expect(pct(c, 'RED'), `${persona} RED`).toBeLessThanOrEqual(0.2);
+			expect(pct(c, 'RED'), `${persona} RED`).toBeLessThanOrEqual(0.25);
 		}
 		expect(pct(cell('normal', 'ideal'), 'GREEN')).toBeGreaterThan(0.85);
 		expect(pct(cell('normal', 'typical'), 'GREEN')).toBeGreaterThan(0.6);

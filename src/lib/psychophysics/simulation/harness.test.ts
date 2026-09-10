@@ -61,19 +61,16 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		expect(red).toBeLessThanOrEqual(4);
 	});
 
-	it('generalised depression: exceeds device range peripherally -> RED/AMBER with range_limited', () => {
-		let rangeLimited = 0;
-		let completed = 0;
-		for (let i = 0; i < 200; i++) {
-			const r = simulateTest({ field: FIELDS.generalised_depression, seed: 5000 + i });
-			if (r.result.abortReason) continue; // a 0.5 log depression makes the C = 4 demo marginal at 15 deg
-			completed++;
-			if (r.result.rangeLimited) rangeLimited++;
-		}
-		expect(rangeLimited / completed).toBeGreaterThan(0.95);
+	it('generalised depression: absorbed by the foveal anchor -> GREEN with a raised C_f and a range-limited flag (hill 1.1.0)', () => {
 		const s = simulateBatch({ field: FIELDS.generalised_depression }, RUNS);
-		expect((s.tierCounts.RED + s.tierCounts.AMBER) / (RUNS - s.tierCounts.RETEST)).toBeGreaterThan(0.97);
+		expect(s.tierCounts.RED / RUNS).toBeLessThan(0.03);
+		expect(s.tierCounts.GREEN / RUNS).toBeGreaterThan(0.7);
 		expect(s.meanCf).toBeGreaterThan(0.3);
+		// The raised C_f pushes the screening levels of the outer points to the device limit, so the test is
+		// flagged range_limited even though those points are still seen at C_max and classified normal.
+		let rangeLimited = 0;
+		for (let i = 0; i < 100; i++) if (simulateTest({ field: FIELDS.generalised_depression, seed: 5000 + i }).result.rangeLimited) rangeLimited++;
+		expect(rangeLimited).toBeGreaterThan(80);
 	});
 
 	it('random noise: rarely RED', () => {

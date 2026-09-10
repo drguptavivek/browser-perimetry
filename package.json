@@ -20,7 +20,8 @@
 		"db:generate:pg": "node scripts/gen-pg-schema.mjs && drizzle-kit generate --config drizzle.pg.config.ts",
 		"db:migrate:pg": "drizzle-kit migrate --config drizzle.pg.config.ts",
 		"simulate:report": "WRITE_SIM_REPORT=1 vitest run src/lib/psychophysics/simulation/matrix.test.ts",
-		"start": "node build"
+		"start": "node build",
+		"samples": "WRITE_SAMPLES=1 vitest run src/lib/server/samples.test.ts && playwright test --project=chromium tests/e2e/samples.spec.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.60.0",

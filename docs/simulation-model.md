@@ -27,8 +27,9 @@ with `Infinity` for an absolute defect and an optional uniform depression:
 log10 T(point) = log10 C_f,true + slope(age) * eccentricity + elevation(point) + uniform
 ```
 
-`slope(age)` is the same hill table the protocol uses (`hill_of_vision.json`), so a "normal" field is, by
-construction, exactly what the screening level expects. The default true foveal contrast is 0.15.
+`slope(age)` and the fovea-to-parafovea step are the same hill table the protocol uses
+(`hill_of_vision.json`, 1.1.0: 0.25 log step + 0.033 log/deg), so a "normal" field is, by construction,
+exactly what the screening level expects. The default true foveal contrast is 0.15.
 
 Fields are keyed by the 24-2 point ids (`P01`-`P54`, OD frame, +x temporal). Central supplement points
 (`C01`-`C10`) inherit the elevation of the nearest main-grid point unless the fixture sets them explicitly

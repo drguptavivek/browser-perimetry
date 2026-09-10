@@ -13,9 +13,13 @@ export function hillSlope(ageYears: number, cfg: ConfigBundle = DEFAULT_CONFIG):
 	return h.base_slope_log_per_deg + decades * h.slope_increment_per_decade_above_breakpoint;
 }
 
-/** Expected sensitivity fall-off at eccentricity e, in log10 units of contrast. */
+/**
+ * Expected sensitivity fall-off at eccentricity e, in log10 units of contrast: a fixed fovea-to-parafovea
+ * step (foveal_offset_log, applied to every point off the fovea) plus a linear fall-off with eccentricity.
+ */
 export function hillDelta(eccentricityDeg: number, ageYears: number, cfg: ConfigBundle = DEFAULT_CONFIG): number {
-	return hillSlope(ageYears, cfg) * eccentricityDeg;
+	const offset = eccentricityDeg > 0 ? (cfg.hillOfVision.foveal_offset_log ?? 0) : 0;
+	return offset + hillSlope(ageYears, cfg) * eccentricityDeg;
 }
 
 export interface ScreeningLevel {

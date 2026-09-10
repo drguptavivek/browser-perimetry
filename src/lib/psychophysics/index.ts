@@ -9,3 +9,4 @@ export * from './staircase';
 export * from './classification';
 export * from './scheduler';
 export * from './runner';
+export * from './indices';

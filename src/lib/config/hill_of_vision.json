@@ -1,9 +1,16 @@
 {
-  "version": "1.0.0",
-  "source": "starting model from development prompt; to be replaced by site-derived normative data (protocol section 8)",
-  "model": "log10 C_threshold(e) = log10 C_f + slope(age) * e",
-  "base_slope_log_per_deg": 0.06,
+  "version": "1.1.0",
+  "source": "Starting model revised 2026-09-11 from published Humphrey 24-2 normal values (Heijl, Lindgren & Olsson 1987): sensitivity falls about 0.3-0.35 dB/deg from 3 deg outwards, with a further 2-3 dB step between the fovea and 3 deg. The prompt's 0.06 log/deg (0.6 dB/deg) is roughly twice that and asked for peripheral stimuli beyond the screen's range while leaving central levels faint. To be replaced by site-derived data (protocol section 8).",
+  "model": "log10 C_threshold(e) = log10 C_f + foveal_offset (for e > 0) + slope(age) * e",
+  "foveal_offset_log": 0.25,
+  "base_slope_log_per_deg": 0.033,
   "age_breakpoint_years": 50,
   "slope_increment_per_decade_above_breakpoint": 0.005,
-  "decade_rule": "completed decades: floor((age - 50) / 10), minimum 0"
+  "decade_rule": "completed decades: floor((age - 50) / 10), minimum 0",
+  "previous": {
+    "version": "1.0.0",
+    "foveal_offset_log": 0,
+    "base_slope_log_per_deg": 0.06,
+    "note": "the development prompt's starting model; kept for reprocessing comparisons"
+  }
 }
