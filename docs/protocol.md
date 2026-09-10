@@ -520,6 +520,24 @@ which the demonstration cannot distinguish from incomprehension, from a patient 
 - Simulation (1000 hemianopes, `harness.test.ts`): RED in ≥ 95 % of runs overall; about 90 % of those via the
   gross check. Non-responders and slow responders never reach RED.
 
+### 5.12 What the report can and cannot say (`indices.ts`)
+
+A suprathreshold screen shows each point at one level, plus the device maximum when missed twice. It
+therefore measures a **bracket**, not a threshold, and the report is written in those terms:
+
+| Classification | Meaning at that point | Loss bracket (dB-equivalent, 10 x log10 units) |
+|---|---|---|
+| normal | seen at the screening level (expected threshold + 6 dB) | less than 6 dB |
+| relative | missed twice at the screening level, seen at C_max | 6 dB up to 6 dB + the device range at that point |
+| absolute | missed at C_max | more than 6 dB + the device range (beyond what the screen can show) |
+
+The dB scale used on the numeric map is `10 x log10(C_max / C)`, so the device maximum is 0 dB and the
+screening level of a point is written as "at least N dB" when seen. The **deviation index (lower bound)**
+is the mean over tested countable points of the smallest loss consistent with each bracket (0, 6, or 6 +
+range), reported negative like a mean deviation. It can only understate loss and is meant for
+comparing visits of the same eye, never for a diagnosis. The two blind-spot-adjacent points are excluded
+from all counts and from the index.
+
 ## 6. Config versioning (`config.ts:configVersion`)
 
 ```

@@ -102,7 +102,7 @@ const BLIND_SPOT_STATUSES: readonly BlindSpotStatus[] = ['mapped', 'not_found'];
 const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced', '24-2C', '24-2C-reduced'];
 const ABORT_REASONS: readonly AbortReason[] = ['demo_failed', 'operator', 'fullscreen_lost', 'error'];
 
-export const isPatientRecord: Guard<PatientRecord> = shape<PatientRecord>({
+const PATIENT_SPEC = {
 	id: isNonEmptyString,
 	siteId: isNonEmptyString,
 	uhid: isNonEmptyString,
@@ -111,9 +111,10 @@ export const isPatientRecord: Guard<PatientRecord> = shape<PatientRecord>({
 	sex: isOneOf(SEXES),
 	createdAt: isNonEmptyString,
 	updatedAt: isNonEmptyString
-});
+};
+export const isPatientRecord: Guard<PatientRecord> = shape<PatientRecord>(PATIENT_SPEC);
 
-export const isSessionCheckRecord: Guard<SessionCheckRecord> = shape<SessionCheckRecord>({
+const SESSION_CHECK_SPEC = {
 	id: isNonEmptyString,
 	deviceId: isNonEmptyString,
 	technicianId: isNonEmptyString,
@@ -125,9 +126,10 @@ export const isSessionCheckRecord: Guard<SessionCheckRecord> = shape<SessionChec
 	angleOk: isBoolean,
 	ambientOk: isBoolean,
 	timestamp: isNonEmptyString
-});
+};
+export const isSessionCheckRecord: Guard<SessionCheckRecord> = shape<SessionCheckRecord>(SESSION_CHECK_SPEC);
 
-export const isTestRecord: Guard<TestRecord> = shape<TestRecord>({
+const TEST_SPEC = {
 	id: isNonEmptyString,
 	patientId: isNonEmptyString,
 	testDate: isNonEmptyString,
@@ -167,9 +169,10 @@ export const isTestRecord: Guard<TestRecord> = shape<TestRecord>({
 	syncStatus: isOneOf(SYNC_STATUSES),
 	startedAt: isNonEmptyString,
 	completedAt: nullable(isNonEmptyString)
-});
+};
+export const isTestRecord: Guard<TestRecord> = shape<TestRecord>(TEST_SPEC);
 
-export const isPresentationRow: Guard<PresentationRow> = shape<PresentationRow>({
+const PRESENTATION_SPEC = {
 	testId: isNonEmptyString,
 	seq: isFiniteNumber,
 	kind: isOneOf(PRESENTATION_KINDS),
@@ -192,21 +195,24 @@ export const isPresentationRow: Guard<PresentationRow> = shape<PresentationRow>(
 	isiMs: isFiniteNumber,
 	passNumber: isFiniteNumber,
 	classificationPass: nullable(isOneOf(CLASSIFICATION_PASSES))
-});
+};
+export const isPresentationRow: Guard<PresentationRow> = shape<PresentationRow>(PRESENTATION_SPEC);
 
-export const isPointResultRow: Guard<PointResultRow> = shape<PointResultRow>({
+const POINT_RESULT_SPEC = {
 	testId: isNonEmptyString,
 	pointId: isNonEmptyString,
 	classification: isOneOf(POINT_CLASSIFICATIONS),
 	confidence: isOneOf(CONFIDENCES),
 	presentationsCount: isFiniteNumber
-});
+};
+export const isPointResultRow: Guard<PointResultRow> = shape<PointResultRow>(POINT_RESULT_SPEC);
 
-export const isSpuriousResponseRow: Guard<SpuriousResponseRow> = shape<SpuriousResponseRow>({
+const SPURIOUS_SPEC = {
 	testId: isNonEmptyString,
 	timestampMs: isFiniteNumber,
 	responseSource: isOneOf(RESPONSE_SOURCES)
-});
+};
+export const isSpuriousResponseRow: Guard<SpuriousResponseRow> = shape<SpuriousResponseRow>(SPURIOUS_SPEC);
 
 /** A bundle is well-formed only if every child row's `testId` matches the test's own id. */
 export function isTestBundle(v: unknown): v is TestBundle {
@@ -287,4 +293,54 @@ export function normaliseLegacyPayload(body: unknown): unknown {
 		}
 	}
 	return body;
+}
+
+
+/**
+ * Diagnostic for a rejected sync payload: the first field that fails its guard, as a dotted path such as
+ * "tests[2].presentations[17].rgbRendered = ...". Used only to build the 400 message.
+ */
+export function explainSyncPushRequest(v: unknown): string {
+	if (!isObject(v)) return 'body is not an object';
+	const failing = (spec: Record<string, Guard<unknown>>, obj: unknown, path: string): string | null => {
+		if (!isObject(obj)) return `${path} is not an object`;
+		for (const key of Object.keys(spec)) if (!spec[key](obj[key])) return `${path}.${key} = ${JSON.stringify(obj[key])?.slice(0, 80)}`;
+		return null;
+	};
+	if (!isNonEmptyString(v.deviceId)) return 'deviceId';
+	if (!isNonEmptyString(v.clientTimeUtc)) return 'clientTimeUtc';
+	const lists: [string, Record<string, Guard<unknown>>][] = [
+		['patients', PATIENT_SPEC as unknown as Record<string, Guard<unknown>>],
+		['sessionChecks', SESSION_CHECK_SPEC as unknown as Record<string, Guard<unknown>>]
+	];
+	for (const [name, spec] of lists) {
+		const arr = v[name];
+		if (!Array.isArray(arr)) return `${name} is not an array`;
+		for (let i = 0; i < arr.length; i++) {
+			const f = failing(spec, arr[i], `${name}[${i}]`);
+			if (f) return f;
+		}
+	}
+	const tests = v.tests;
+	if (!Array.isArray(tests)) return 'tests is not an array';
+	for (let i = 0; i < tests.length; i++) {
+		const b = tests[i];
+		if (!isObject(b)) return `tests[${i}] is not an object`;
+		const t = failing(TEST_SPEC as unknown as Record<string, Guard<unknown>>, b.test, `tests[${i}].test`);
+		if (t) return t;
+		const parts: [string, Record<string, Guard<unknown>>][] = [
+			['presentations', PRESENTATION_SPEC as unknown as Record<string, Guard<unknown>>],
+			['pointResults', POINT_RESULT_SPEC as unknown as Record<string, Guard<unknown>>],
+			['spurious', SPURIOUS_SPEC as unknown as Record<string, Guard<unknown>>]
+		];
+		for (const [name, spec] of parts) {
+			const arr = b[name];
+			if (!Array.isArray(arr)) return `tests[${i}].${name} is not an array`;
+			for (let j = 0; j < arr.length; j++) {
+				const f = failing(spec, arr[j], `tests[${i}].${name}[${j}]`);
+				if (f) return f;
+			}
+		}
+	}
+	return 'unknown';
 }

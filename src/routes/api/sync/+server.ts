@@ -8,14 +8,14 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getRepos } from '$lib/db';
 import { handleSyncPush } from '$lib/server/sync';
-import { isSyncPushRequest, normaliseLegacyPayload } from '$lib/server/validation';
+import { explainSyncPushRequest, isSyncPushRequest, normaliseLegacyPayload } from '$lib/server/validation';
 import { errorJson } from '$lib/server/http';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const user = locals.user!;
 	const body: unknown = await request.json().catch(() => null);
 	const payload = normaliseLegacyPayload(body);
-	if (!isSyncPushRequest(payload)) return errorJson(400, 'Malformed sync payload');
+	if (!isSyncPushRequest(payload)) return errorJson(400, `Malformed sync payload: ${explainSyncPushRequest(payload)}`);
 
 	const ownsPayload =
 		payload.patients.every((p) => p.siteId === user.siteId) &&
