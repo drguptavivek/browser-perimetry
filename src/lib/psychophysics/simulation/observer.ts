@@ -25,6 +25,10 @@ export interface ObserverParams {
 	latencySdMs: number;
 	/** Threshold (log10 C) for locations without a grid id (blind-spot probes, demo uses ids). */
 	offGridLogThreshold: number;
+	/** Threshold reduction (log10 units) for the size V-equivalent spot relative to size III (spatial summation). */
+	largeStimulusGainLog?: number;
+	/** Log threshold lookup by (x, y) for trials without a grid id, e.g. gross-check points. */
+	logThresholdAt?: (x: number, y: number) => number | undefined;
 }
 
 export function normalCdf(z: number): number {
@@ -63,7 +67,8 @@ export class SimulatedObserver {
 			let logT: number;
 			if (trial.kind === 'anchor') logT = p.fovealLogThreshold;
 			else if (trial.pointId && p.logThresholdByPoint.has(trial.pointId)) logT = p.logThresholdByPoint.get(trial.pointId)!;
-			else logT = p.offGridLogThreshold;
+			else logT = p.logThresholdAt?.(trial.xDeg, trial.yDeg) ?? p.offGridLogThreshold;
+			if (trial.sizeDeg > 1 && logT !== Infinity) logT -= p.largeStimulusGainLog ?? 0.6;
 			const detect = logT === Infinity ? 0 : normalCdf((Math.log10(trial.contrast) - logT) / p.sigma);
 			prob = p.falsePositiveRate + (1 - p.falsePositiveRate - p.lapseRate) * detect;
 		}

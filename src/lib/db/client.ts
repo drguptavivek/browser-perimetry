@@ -5,8 +5,8 @@
 import { drizzle as drizzleSqlite, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { migrate as migrateSqlite } from 'drizzle-orm/better-sqlite3/migrator';
 import Database from 'better-sqlite3';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import * as schema from './schema';
 
 export type Db = BetterSQLite3Database<typeof schema>;
@@ -16,6 +16,21 @@ let raw: Database.Database | null = null;
 
 export function databaseUrl(): string {
 	return process.env.DATABASE_URL ?? './data/perimetry.db';
+}
+
+/**
+ * `import.meta.url`-relative resolution (the original approach) works under Vite (dev, vitest,
+ * the seed/backup scripts) because modules are served from their source location, but breaks once
+ * adapter-node bundles this file into build/server/chunks/** — the .sql files are plain migration
+ * content, not a JS import, so Rollup doesn't move them alongside the chunk, and the relative path
+ * no longer points anywhere. Falling back to a path relative to the process's cwd matches this
+ * project's deployment model (the whole checkout, `src` included, runs `node build/index.js` from
+ * its own root) and matches `databaseUrl()`'s own default, which is already cwd-relative.
+ */
+function migrationsFolder(): string {
+	const fromModuleUrl = new URL('./migrations/sqlite', import.meta.url).pathname;
+	if (existsSync(fromModuleUrl)) return fromModuleUrl;
+	return join(process.cwd(), 'src/lib/db/migrations/sqlite');
 }
 
 export function getDb(): Db {
@@ -30,7 +45,7 @@ export function getDb(): Db {
 	raw.pragma('foreign_keys = ON');
 	raw.pragma('busy_timeout = 5000');
 	db = drizzleSqlite(raw, { schema });
-	migrateSqlite(db, { migrationsFolder: new URL('./migrations/sqlite', import.meta.url).pathname });
+	migrateSqlite(db, { migrationsFolder: migrationsFolder() });
 	return db;
 }
 
@@ -39,7 +54,7 @@ export function createMemoryDb(): Db {
 	const mem = new Database(':memory:');
 	mem.pragma('foreign_keys = ON');
 	const d = drizzleSqlite(mem, { schema });
-	migrateSqlite(d, { migrationsFolder: new URL('./migrations/sqlite', import.meta.url).pathname });
+	migrateSqlite(d, { migrationsFolder: migrationsFolder() });
 	return d;
 }
 

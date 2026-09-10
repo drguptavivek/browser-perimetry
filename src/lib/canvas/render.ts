@@ -98,9 +98,16 @@ export interface StimulusRect {
 }
 
 /** Pure geometry + colour for a stimulus: pixel centre, radius, and the rendered 8-bit grey. */
-export function stimulusRect(geom: ScreenGeometry, xDeg: number, yDeg: number, contrast: number, gamma: number): StimulusRect {
+export function stimulusRect(
+	geom: ScreenGeometry,
+	xDeg: number,
+	yDeg: number,
+	contrast: number,
+	gamma: number,
+	sizeDeg: number = DEFAULT_CONFIG.protocol.stimulus_diameter_deg
+): StimulusRect {
 	const { x, y } = degToPx(geom, xDeg, yDeg);
-	const radiusPx = angularDiameterPx(geom, DEFAULT_CONFIG.protocol.stimulus_diameter_deg) / 2;
+	const radiusPx = angularDiameterPx(geom, sizeDeg) / 2;
 	const v = encode8(stimulusLinear(contrast), gamma);
 	return { x, y, radiusPx, rgb8: [v, v, v] };
 }
@@ -112,9 +119,10 @@ export function drawStimulus(
 	xDeg: number,
 	yDeg: number,
 	contrast: number,
-	gamma: number
+	gamma: number,
+	sizeDeg?: number
 ): StimulusRect {
-	const rect = stimulusRect(geom, xDeg, yDeg, contrast, gamma);
+	const rect = stimulusRect(geom, xDeg, yDeg, contrast, gamma, sizeDeg);
 	ctx.fillStyle = rgbCss(rect.rgb8);
 	ctx.beginPath();
 	ctx.arc(rect.x, rect.y, rect.radiusPx, 0, Math.PI * 2);
@@ -133,10 +141,10 @@ export function drawFrame(
 	size: Pick<CanvasSize, 'cssWidth' | 'cssHeight'>,
 	gamma: number,
 	fixation: FixationSpec,
-	stimulus: { xDeg: number; yDeg: number; contrast: number } | null
+	stimulus: { xDeg: number; yDeg: number; contrast: number; sizeDeg?: number } | null
 ): StimulusRect | null {
 	drawBackground(ctx, size.cssWidth, size.cssHeight, gamma);
 	drawFixation(ctx, geom, fixation);
 	if (!stimulus) return null;
-	return drawStimulus(ctx, geom, stimulus.xDeg, stimulus.yDeg, stimulus.contrast, gamma);
+	return drawStimulus(ctx, geom, stimulus.xDeg, stimulus.yDeg, stimulus.contrast, gamma, stimulus.sizeDeg);
 }

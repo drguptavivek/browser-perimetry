@@ -11,6 +11,7 @@ import type {
 	BlindSpotStatus,
 	Cluster,
 	EyePoint,
+	GrossFieldStatus,
 	PointClassification,
 	PointResult,
 	PresentationRecord,
@@ -150,16 +151,66 @@ export function countablePoints(results: readonly PointResult[], cfg: ConfigBund
 	return results.filter((r) => !excluded.has(r.pointId));
 }
 
+/**
+ * Gross field check classification (after a failed demonstration). A point is missed only if missed on every
+ * presentation. Severe loss requires a dense missed region AND confirmed vision opposite it: one half of the
+ * field (vertical or horizontal split) with >= half_missed_min of its 6 points missed while the opposite
+ * half has >= opposite_half_seen_min seen, or a whole quadrant missed while >= quadrant_other_seen_min of the
+ * other 9 points are seen. Seeing >= understood_min_seen points means the spots were visible and the
+ * demonstration failure was about the task. Pressing on more than fp_max_fraction of the blanks means the
+ * presses carry no spatial information (at least fp_min_count presses, so one stray press does not void the
+ * check). Anything else is no_signal.
+ */
+export function classifyGrossField(presentations: readonly PresentationRecord[], cfg: ConfigBundle = DEFAULT_CONFIG): GrossFieldStatus | null {
+	const rows = presentations.filter((r) => r.kind === 'gross_check' && r.pointId);
+	if (rows.length === 0) return null;
+	const g = cfg.protocol.gross_field;
+	const firstSeq = rows[0].seq;
+	const lastSeq = rows[rows.length - 1].seq;
+	const blanks = presentations.filter((r) => r.kind === 'fp_catch' && r.seq >= firstSeq && r.seq <= lastSeq);
+	const fpCount = blanks.filter((r) => r.responseMs !== null).length;
+	const fpFraction = blanks.length ? fpCount / blanks.length : 0;
+	const byPoint = new Map<string, { x: number; y: number; seen: boolean }>();
+	for (const r of rows) {
+		const cur = byPoint.get(r.pointId!) ?? { x: r.xDeg, y: r.yDeg, seen: false };
+		if (r.responseMs !== null) cur.seen = true;
+		byPoint.set(r.pointId!, cur);
+	}
+	const pts = [...byPoint.values()];
+	const seen = pts.filter((p) => p.seen).length;
+	if (seen >= g.understood_min_seen) return 'task_not_understood';
+	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return 'no_signal';
+	type P = { x: number; y: number; seen: boolean };
+	const missedIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && !p.seen).length;
+	const seenIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && p.seen).length;
+	const halves: [(p: P) => boolean, (p: P) => boolean][] = [
+		[(p) => p.x < 0, (p) => p.x > 0],
+		[(p) => p.x > 0, (p) => p.x < 0],
+		[(p) => p.y > 0, (p) => p.y < 0],
+		[(p) => p.y < 0, (p) => p.y > 0]
+	];
+	for (const [half, opposite] of halves) {
+		if (missedIn(half) >= g.half_missed_min && seenIn(opposite) >= g.opposite_half_seen_min) return 'severe_loss';
+	}
+	const quadrants: ((p: P) => boolean)[] = [(p) => p.x < 0 && p.y > 0, (p) => p.x > 0 && p.y > 0, (p) => p.x < 0 && p.y < 0, (p) => p.x > 0 && p.y < 0];
+	for (const q of quadrants) {
+		const total = pts.filter(q).length;
+		if (total > 0 && missedIn(q) === total && seenIn((p) => !q(p)) >= g.quadrant_other_seen_min) return 'severe_loss';
+	}
+	return 'no_signal';
+}
+
 export interface TierInput {
 	results: readonly PointResult[];
 	clusters: readonly Cluster[];
 	reliable: boolean;
 	abortReason: AbortReason | null;
+	grossField?: GrossFieldStatus | null;
 }
 
 /** Pattern tier ignoring reliability, then the reliability overlay. */
 export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG): Tier {
-	if (input.abortReason === 'demo_failed') return 'RETEST';
+	if (input.abortReason === 'demo_failed') return input.grossField === 'severe_loss' ? 'RED' : 'RETEST';
 	const t = cfg.protocol.tier;
 	const counted = countablePoints(input.results, cfg);
 	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
@@ -178,10 +229,20 @@ export const TIER_ACTION: Record<Tier, string> = {
 	RETEST: 'Repeat test'
 };
 
+/** Action sentence, with the gross-field wording when the demonstration failed. */
+export function actionSentence(tier: Tier, abortReason: AbortReason | null, grossField: GrossFieldStatus | null): string {
+	if (abortReason === 'demo_failed') {
+		if (grossField === 'severe_loss') return 'Refer within 2 weeks (severe loss suspected; demonstration not completed)';
+		return 'Repeat demonstration once today; if it fails again, treat as possible severe loss and refer for formal perimetry';
+	}
+	return TIER_ACTION[tier];
+}
+
 export interface ComputedResult {
 	points: PointResult[];
 	clusters: Cluster[];
 	reliability: ReliabilityResult;
+	grossField: GrossFieldStatus | null;
 	tier: Tier;
 	nonNormalCount: number;
 	absoluteCount: number;
@@ -193,11 +254,13 @@ export function computeResult(presentations: readonly PresentationRecord[], ctx:
 	const points = classifyPoints(presentations, ctx);
 	const clusters = findClusters(points, ctx.points, cfg);
 	const reliability = assessReliability(reliabilityCounts(presentations), ctx.pauses, cfg);
-	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, abortReason: ctx.abortReason }, cfg);
+	const grossField = classifyGrossField(presentations, cfg);
+	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, abortReason: ctx.abortReason, grossField }, cfg);
 	return {
 		points,
 		clusters,
 		reliability,
+		grossField,
 		tier,
 		nonNormalCount: countablePoints(points, cfg).filter((p) => p.classification === 'relative' || p.classification === 'absolute').length,
 		absoluteCount: countablePoints(points, cfg).filter((p) => p.classification === 'absolute').length

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessReliability, assignTier, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
+import { actionSentence, assessReliability, assignTier, classifyGrossField, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
 import { DEFAULT_CONFIG } from './config';
 import { gridForEye } from './grid';
 import type { EyePoint, PointClassification, PointResult, PresentationRecord } from './types';
@@ -14,7 +14,7 @@ function results(defects: Record<string, PointClassification>): PointResult[] {
 let seq = 0;
 function rec(kind: PresentationRecord['kind'], pointId: string | null, seen: boolean, classificationPass: PresentationRecord['classificationPass'] = null): PresentationRecord {
 	return {
-		seq: seq++, kind, pointId, xDeg: 0, yDeg: 0, contrast: kind === 'fp_catch' ? null : 1, isiMs: 1000, passNumber: 1, classificationPass,
+		seq: seq++, kind, pointId, xDeg: 0, yDeg: 0, contrast: kind === 'fp_catch' ? null : 1, sizeDeg: 0.43, windowMs: 1500, isiMs: 1000, passNumber: 1, classificationPass,
 		onsetMs: 0, offsetMs: 200, framesShown: 12, frameIntervalMeanMs: 16.7, frameIntervalMaxMs: 17, responseMs: seen ? 400 : null,
 		responseSource: seen ? 'key' : null, xPx: null, yPx: null, rgbRendered: null
 	};
@@ -130,5 +130,61 @@ describe('computeResult', () => {
 		const reduced: EyePoint[] = pts.filter((p) => Math.abs(p.y) !== 21);
 		const rows = reduced.map((p) => rec('stimulus', p.id, true, 'screen1'));
 		expect(computeResult(rows, { points: reduced, angleOk: true, blindSpotStatus: 'mapped', pauses: 0, abortReason: null }).points).toHaveLength(46);
+	});
+});
+
+describe('gross field check classification', () => {
+	const GROSS = DEFAULT_CONFIG.protocol.gross_field.points_od_frame;
+	/** Build gross_check rows: each point presented twice; `seenAt(x,y)` decides whether the point is ever seen. */
+	const grossRows = (seenAt: (x: number, y: number) => boolean): PresentationRecord[] =>
+		GROSS.flatMap(([x, y], i) =>
+			[0, 1].map(() => ({ ...rec('gross_check', `G${String(i + 1).padStart(2, '0')}`, seenAt(x, y)), xDeg: x, yDeg: y, contrast: 9, sizeDeg: 1.72, windowMs: 2000 }))
+		);
+	it('returns null when no gross check ran', () => expect(classifyGrossField([rec('stimulus', 'P01', true, 'screen1')])).toBeNull());
+	it('hemianopia: one half missed, other half seen -> severe_loss', () => {
+		expect(classifyGrossField(grossRows((x) => x < 0))).toBe('severe_loss');
+		expect(classifyGrossField(grossRows((_x, y) => y > 0))).toBe('severe_loss');
+	});
+	it('a whole quadrant missed -> severe_loss', () => expect(classifyGrossField(grossRows((x, y) => !(x < 0 && y > 0)))).toBe('severe_loss'));
+	it('all seen or nearly all seen -> task_not_understood', () => {
+		expect(classifyGrossField(grossRows(() => true))).toBe('task_not_understood');
+		expect(classifyGrossField(grossRows((x, y) => !(x === -15 && y === 15)))).toBe('task_not_understood');
+		expect(classifyGrossField(grossRows((x, y) => !(Math.abs(x) === 15 && y === 15)))).toBe('task_not_understood'); // 10 of 12
+	});
+	it('nothing seen (non-responder) -> no_signal, never severe_loss', () => expect(classifyGrossField(grossRows(() => false))).toBe('no_signal'));
+	it('a dense missed half needs confirmed vision opposite it: 4 scattered hits are not severe loss', () => {
+		// seen only the two inner-left points and two inner-right points: left half has 4 missed (< 5), right half 4 seen
+		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) === 3 && Math.abs(y) === 3))).toBe('no_signal');
+		// left half fully missed but only 3 seen on the right -> not enough confirmed vision
+		expect(classifyGrossField(grossRows((x, y) => x > 0 && !(x === 15 && y === 15) && !(x === 15 && y === -15) && !(x === 9 && y === 9)))).toBe('no_signal');
+	});
+	it('random presses on blanks void the gross check -> no_signal', () => {
+		const rows = grossRows((x) => x < 0);
+		const blanks = [0, 1, 2, 3].map(() => ({ ...rec('fp_catch', null, true), seq: rows[5].seq }));
+		expect(classifyGrossField([...rows.slice(0, 6), ...blanks, ...rows.slice(6)])).toBe('no_signal');
+		const cleanBlanks = [0, 1, 2, 3].map(() => ({ ...rec('fp_catch', null, false), seq: rows[5].seq }));
+		expect(classifyGrossField([...rows.slice(0, 6), ...cleanBlanks, ...rows.slice(6)])).toBe('severe_loss');
+		const oneStray = [true, false, false, false].map((seen) => ({ ...rec('fp_catch', null, seen), seq: rows[5].seq }));
+		expect(classifyGrossField([...rows.slice(0, 6), ...oneStray, ...rows.slice(6)])).toBe('severe_loss'); // one press on four blanks does not void it
+	});
+	it('scattered misses without a coherent region -> no_signal', () => {
+		// miss one point in each quadrant (4 missed, 8 seen): no quadrant fully missed, no half with >= 4 missed
+		expect(classifyGrossField(grossRows((x, y) => Math.abs(x) !== 9 || Math.abs(y) !== 9))).toBe('no_signal');
+	});
+	it('a point seen on either presentation counts as seen', () => {
+		const rows = grossRows(() => false);
+		// mark the second presentation of every right-side point as seen -> left half missed -> severe_loss
+		for (let i = 0; i < rows.length; i += 2) if (rows[i].xDeg > 0) rows[i + 1] = { ...rows[i + 1], responseMs: 500 };
+		expect(classifyGrossField(rows)).toBe('severe_loss');
+	});
+	it('tier: demo_failed + severe_loss -> RED, otherwise RETEST; action sentences differ', () => {
+		const base = { results: results({}), clusters: [], reliable: true, abortReason: 'demo_failed' as const };
+		expect(assignTier({ ...base, grossField: 'severe_loss' })).toBe('RED');
+		expect(assignTier({ ...base, grossField: 'task_not_understood' })).toBe('RETEST');
+		expect(assignTier({ ...base, grossField: 'no_signal' })).toBe('RETEST');
+		expect(assignTier({ ...base, grossField: null })).toBe('RETEST');
+		expect(actionSentence('RED', 'demo_failed', 'severe_loss')).toMatch(/severe loss suspected/);
+		expect(actionSentence('RETEST', 'demo_failed', 'no_signal')).toMatch(/Repeat demonstration once today/);
+		expect(actionSentence('GREEN', null, null)).toBe('No field-based priority');
 	});
 });

@@ -31,10 +31,33 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		expect(s.meanDurationMs).toBeLessThan(300_000);
 	});
 
-	it('hemianopia: RED whenever the demonstration passes (the 4-of-5 demo gate fails most hemianopes -> RETEST)', () => {
+	it('hemianopia: RED, via the main test when the demo passes and via the gross field check when it fails', () => {
 		const s = simulateBatch({ field: FIELDS.hemianopia }, RUNS);
 		expect(s.tierCounts.GREEN + s.tierCounts.AMBER).toBe(0);
-		if (RUNS - s.tierCounts.RETEST > 0) expect(s.tierCounts.RED / (RUNS - s.tierCounts.RETEST)).toBeGreaterThan(0.99);
+		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.95);
+		let viaGross = 0;
+		for (let i = 0; i < 100; i++) {
+			const r = simulateTest({ field: FIELDS.hemianopia, seed: 7000 + i });
+			if (r.result.abortReason === 'demo_failed' && r.result.grossField === 'severe_loss') viaGross++;
+		}
+		expect(viaGross).toBeGreaterThan(50);
+	});
+
+	it('a non-responder who fails the demo is RETEST with no_signal, never RED', () => {
+		for (let i = 0; i < 50; i++) {
+			const r = simulateTest({ field: FIELDS.normal, seed: 8000 + i, observer: { lapseRate: 1, falsePositiveRate: 0 } });
+			expect(r.result.abortReason).toBe('demo_failed');
+			expect(r.result.grossField).toBe('no_signal');
+			expect(r.result.tier).toBe('RETEST');
+		}
+	});
+
+	it('a normal eye that fails the demo through slow responses is RETEST (task not understood), not RED', () => {
+		for (let i = 0; i < 50; i++) {
+			// latencies beyond the 1.5 s window fail the demo; the 2 s gross window then catches most responses
+			const r = simulateTest({ field: FIELDS.normal, seed: 8100 + i, observer: { latencyMeanMs: 1700, latencySdMs: 150 } });
+			expect(r.result.tier).not.toBe('RED');
+		}
 	});
 
 	it('generalised depression: exceeds device range peripherally -> RED/AMBER with range_limited', () => {

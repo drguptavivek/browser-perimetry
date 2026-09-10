@@ -205,3 +205,21 @@ clinical speaker before recording or shipping** — it has not been checked by o
   not work around it by clearing local data, which would permanently lose the unsynced tests.
 - A successful sync is idempotent — re-running `sync-now` (including automatically, on reconnect) never
   duplicates a test already accepted by the server.
+
+## If the demonstration fails
+
+The patient gets two attempts at the demonstration. If both fail, the main test does not run. Instead the
+app runs a short **gross field check** (about 70 seconds): twelve large, very bright spots, each shown twice.
+Nothing changes for you: keep the patient on the chin rest and looking at the diamond.
+
+The result screen then shows one of three messages:
+
+- **Severe loss suspected** (tier RED): a whole region of the field was not seen while the opposite region was.
+  Refer within 2 weeks and note "demonstration not completed" on the referral.
+- **Large spots were seen** (tier RETEST): the patient can see the spots but did not manage the demonstration.
+  Re-explain the task in the patient's language, then repeat the demonstration once the same day.
+- **No usable pattern** (tier RETEST): the patient pressed at random, or not at all. Repeat the demonstration
+  once the same day. If it fails again, treat as possible severe loss and refer for formal perimetry rather
+  than repeating further.
+
+Do not repeat a failed demonstration more than once on the same day.

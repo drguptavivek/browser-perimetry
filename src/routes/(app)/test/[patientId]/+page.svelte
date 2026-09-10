@@ -24,7 +24,7 @@
 	import { getDevice, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
 	import { syncNow } from '$lib/offline/sync';
 
-	import { TIER_ACTION } from '$lib/psychophysics/classification';
+	import { actionSentence } from '$lib/psychophysics/classification';
 	import { computeGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
 	import { expectedBlindSpot, fitGridToScreen, gridForEye, type GridFit } from '$lib/psychophysics/grid';
 	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
@@ -229,6 +229,8 @@
 		switch (phase) {
 			case 'demo':
 				return 'patient.demo_intro';
+			case 'gross':
+				return 'patient.gross_intro';
 			case 'anchor':
 				return 'patient.anchor_intro';
 			case 'blindspot':
@@ -703,9 +705,16 @@
 		<section class="wizard-step result-step">
 			<h1>{t('operator.result.title')}</h1>
 			<p class="tier-badge" data-testid="result-tier" data-tier={result.tier}>{result.tier}</p>
-			<p>{TIER_ACTION[result.tier]}</p>
+			<p data-testid="result-action">{actionSentence(result.tier, result.abortReason, result.grossField)}</p>
 
-			{#if result.abortReason}
+			{#if result.abortReason === 'demo_failed'}
+				<p class="warning" data-testid="result-gross-field">
+					{t('operator.result.demo_failed_warning')}
+					{#if result.grossField}
+						{t(`operator.result.gross_field_${result.grossField}`)}
+					{/if}
+				</p>
+			{:else if result.abortReason}
 				<p class="warning">{t('operator.result.aborted_warning')}</p>
 			{/if}
 			{#if result.rangeLimited}

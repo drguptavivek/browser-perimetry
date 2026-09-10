@@ -59,6 +59,10 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 			latencyMeanMs: 380,
 			latencySdMs: 90,
 			offGridLogThreshold: tm.fovealLog + 0.06 * 15,
+			logThresholdAt: (x, y) => {
+				const p = fit.points.find((q) => Math.abs(q.x - x) < 1e-6 && Math.abs(q.y - y) < 1e-6);
+				return p ? tm.byPoint.get(p.id) : undefined;
+			},
 			blindSpot: { x: bs.x + (o.blindSpotOffset?.x ?? 0), y: bs.y + (o.blindSpotOffset?.y ?? 0), radius: 2.6 },
 			...o.observer
 		},
@@ -66,7 +70,6 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 	);
 	const opts: RunnerOptions = { eye, ageYears: age, points: fit.points, gridVariant: fit.variant, omittedPoints: fit.omitted, angleOk: o.angleOk ?? true, seed: o.seed, cfg };
 	const runner = new TestRunner(opts);
-	const window = cfg.protocol.response_window_ms;
 	const dur = cfg.protocol.stimulus_duration_ms;
 	let clock = 0;
 	let trials = 0;
@@ -98,7 +101,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 		clock += t.isiMs;
 		const onset = clock;
 		const offset = onset + dur;
-		const latency = observer.respond(t, window);
+		const latency = observer.respond(t, t.windowMs);
 		const outcome: TrialOutcome = {
 			onsetMs: onset,
 			offsetMs: offset,
@@ -112,7 +115,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 			rgbRendered: null
 		};
 		runner.report(outcome);
-		clock = latency === null ? onset + window : onset + latency; // ISI restarts from the response
+		clock = latency === null ? onset + t.windowMs : onset + latency; // ISI restarts from the response
 		trials++;
 	}
 	return { result: runner.result(), durationMs: clock, mainDurationMs: mainStart ? clock - mainStart : 0, trials, runner };

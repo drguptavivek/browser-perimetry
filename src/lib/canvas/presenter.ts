@@ -244,7 +244,7 @@ export class CanvasPresenter {
 		if (
 			!this.capturedResponse &&
 			(this.mode === 'showing' || this.mode === 'window') &&
-			r.tMs - this.onsetMs < this.opts.runner.cfg.protocol.response_window_ms
+			r.tMs - this.onsetMs < this.trial!.windowMs
 		) {
 			this.capturedResponse = { tMs: r.tMs, source: r.source };
 			return;
@@ -304,7 +304,7 @@ export class CanvasPresenter {
 				}
 				break;
 			case 'window':
-				if (this.capturedResponse || now - this.onsetMs >= this.opts.runner.cfg.protocol.response_window_ms) {
+				if (this.capturedResponse || now - this.onsetMs >= this.trial!.windowMs) {
 					this.finalizeTrial();
 				}
 				break;
@@ -316,7 +316,7 @@ export class CanvasPresenter {
 
 	private beginShowing(now: number): void {
 		const t = this.trial!;
-		const stimulus = t.contrast === null ? null : { xDeg: t.xDeg, yDeg: t.yDeg, contrast: t.contrast };
+		const stimulus = t.contrast === null ? null : { xDeg: t.xDeg, yDeg: t.yDeg, contrast: t.contrast, sizeDeg: t.sizeDeg };
 		const rect = drawFrame(
 			this.ctx,
 			this.opts.geom,
@@ -364,7 +364,7 @@ export class CanvasPresenter {
 			rgbRendered: this.stimulusRgb
 		};
 		this.opts.runner.report(outcome);
-		this.isiAnchorMs = this.capturedResponse ? this.capturedResponse.tMs : this.onsetMs + this.opts.runner.cfg.protocol.response_window_ms;
+		this.isiAnchorMs = this.capturedResponse ? this.capturedResponse.tMs : this.onsetMs + this.trial!.windowMs;
 		this.trial = null;
 		this.capturedResponse = null;
 		this.mode = 'idle';

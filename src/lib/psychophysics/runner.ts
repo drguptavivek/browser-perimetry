@@ -9,6 +9,7 @@ import { computeResult } from './classification';
 import { AnchorPhase } from './phases/anchor';
 import { BlindSpotPhase } from './phases/blindspot';
 import { DemoPhase } from './phases/demo';
+import { GrossPhase } from './phases/gross';
 import { MainPhase } from './phases/main';
 import { createRng, type Rng } from './rng';
 import { jitteredIsi } from './scheduler';
@@ -28,7 +29,7 @@ import type {
 	TrialOutcome
 } from './types';
 
-export type PhaseName = 'demo' | 'anchor' | 'blindspot' | 'main' | 'done';
+export type PhaseName = 'demo' | 'gross' | 'anchor' | 'blindspot' | 'main' | 'done';
 
 export type RunnerStep =
 	| { type: 'trial'; trial: Trial }
@@ -67,6 +68,7 @@ export class TestRunner {
 	private anchor: AnchorPhase;
 	private blind: BlindSpotPhase;
 	private main: MainPhase | null = null;
+	private gross: GrossPhase | null = null;
 	private seq = 0;
 	private current: Trial | null = null;
 	private announced = new Set<PhaseName>();
@@ -88,8 +90,14 @@ export class TestRunner {
 		return jitteredIsi(this.rng, this.cfg.protocol.isi_min_ms, this.cfg.protocol.isi_max_ms);
 	}
 
-	private trial(partial: Omit<Trial, 'seq' | 'isiMs'>): RunnerStep {
-		this.current = { ...partial, seq: this.seq++, isiMs: this.isi() };
+	private trial(partial: Omit<Trial, 'seq' | 'isiMs' | 'sizeDeg' | 'windowMs'> & Partial<Pick<Trial, 'sizeDeg' | 'windowMs'>>): RunnerStep {
+		this.current = {
+			sizeDeg: this.cfg.protocol.stimulus_diameter_deg,
+			windowMs: this.cfg.protocol.response_window_ms,
+			...partial,
+			seq: this.seq++,
+			isiMs: this.isi()
+		};
 		return { type: 'trial', trial: this.current };
 	}
 
@@ -103,7 +111,7 @@ export class TestRunner {
 	/** Ask what to do next. Idempotent while a trial is outstanding (returns the same trial). */
 	next(): RunnerStep {
 		if (this.current) return { type: 'trial', trial: this.current };
-		if (this.abortReason) return { type: 'done' };
+		if (this.abortReason && this.phase !== 'gross') return { type: 'done' };
 		if (this.waiting === 'pause') return { type: 'pause', reason: this.pendingPause! };
 		if (this.waiting === 'rest') return { type: 'rest_offer' };
 
@@ -115,11 +123,24 @@ export class TestRunner {
 				return this.trial({ kind: 'demo', pointId: p.id, xDeg: p.x, yDeg: p.y, contrast: this.demo.contrast, passNumber: 0, classificationPass: null });
 			}
 			if (this.demo.failed) {
+				// Demonstration failed twice: the main test is not run (abortReason = demo_failed), but a short
+				// gross field check at C_max with a size V-equivalent spot looks for coherent severe loss.
 				this.abortReason = 'demo_failed';
-				this.phase = 'done';
-				return { type: 'done' };
+				this.gross = new GrossPhase(this.opts.eye, this.cfg, this.rng);
+				this.phase = 'gross';
+			} else {
+				this.phase = 'anchor';
 			}
-			this.phase = 'anchor';
+		}
+		if (this.phase === 'gross') {
+			const a = this.announce('gross');
+			if (a) return a;
+			const spec = this.gross!.nextTrial();
+			if (spec) {
+				return this.trial({ kind: spec.kind, pointId: spec.point?.id ?? null, xDeg: spec.x, yDeg: spec.y, contrast: spec.contrast, sizeDeg: spec.sizeDeg, windowMs: spec.windowMs, passNumber: 0, classificationPass: null });
+			}
+			this.phase = 'done';
+			return { type: 'done' };
 		}
 		if (this.phase === 'anchor') {
 			const a = this.announce('anchor');
@@ -182,7 +203,14 @@ export class TestRunner {
 			case 'blindspot':
 				this.blind.record(seen);
 				break;
+			case 'gross_check':
+				this.gross!.record();
+				break;
 			default: {
+				if (this.phase === 'gross') {
+					this.gross!.record(); // blank catch inside the gross check
+					break;
+				}
 				this.main!.record(seen);
 				this.trackIntervention(t, seen);
 			}
@@ -247,6 +275,8 @@ export class TestRunner {
 			xDeg: 0,
 			yDeg: 0,
 			contrast: null,
+			sizeDeg: 0,
+			windowMs: 0,
 			isiMs: 0,
 			passNumber: this.main ? this.main.pass : 0,
 			classificationPass: null,
@@ -303,6 +333,7 @@ export class TestRunner {
 			absoluteCount: computed.absoluteCount,
 			tier: computed.tier,
 			abortReason: this.abortReason,
+			grossField: computed.grossField,
 			configVersion: configVersion(this.cfg)
 		};
 	}

@@ -46,17 +46,53 @@ describe('TestRunner', () => {
 		expect(res.configVersion).toMatch(/^protocol@/);
 	});
 
-	it('aborts with demo_failed after two failed demonstration attempts', () => {
+	it('after two failed demonstration attempts runs the gross field check instead of the main test', () => {
 		const r = makeRunner();
 		let demoCount = 0;
+		const phases: string[] = [];
 		drive(r, (t) => {
 			if (t.kind === 'demo') demoCount++;
-			return false;
-		});
+			return false; // never responds at all
+		}, (s) => s.type === 'phase' && phases.push(s.phase));
 		expect(demoCount).toBe(10);
+		expect(phases).toEqual(['demo', 'gross']);
 		expect(r.abortReason).toBe('demo_failed');
-		expect(r.result().tier).toBe('RETEST');
 		expect(r.presentations.filter((p) => p.kind === 'anchor')).toHaveLength(0);
+		const gross = r.presentations.filter((p) => p.kind === 'gross_check');
+		expect(gross).toHaveLength(24); // 12 points x 2
+		expect(gross.every((p) => p.contrast === 9 && p.sizeDeg === 1.72 && p.windowMs === 2000)).toBe(true);
+		expect(new Set(gross.map((p) => p.pointId)).size).toBe(12);
+		expect(r.presentations.some((p) => p.kind === 'fp_catch')).toBe(true);
+		const res = r.result();
+		expect(res.grossField).toBe('no_signal');
+		expect(res.tier).toBe('RETEST');
+		expect(res.points.every((p) => p.classification === 'untested')).toBe(true);
+	});
+
+	it('gross field check: a hemianope (misses everything on one side) is routed to RED', () => {
+		const r = makeRunner();
+		drive(r, (t) => {
+			if (t.kind === 'fp_catch') return false;
+			return t.xDeg > 0; // only the right half is seen, including demo spots
+		});
+		expect(r.abortReason).toBe('demo_failed');
+		expect(r.result().grossField).toBe('severe_loss');
+		expect(r.result().tier).toBe('RED');
+	});
+
+	it('gross field check: a patient who sees the spots but failed the demo is RETEST (task not understood)', () => {
+		const r = makeRunner();
+		drive(r, (t) => t.kind === 'gross_check');
+		expect(r.result().grossField).toBe('task_not_understood');
+		expect(r.result().tier).toBe('RETEST');
+	});
+
+	it('standard stimuli carry size 0.43 deg and a 1500 ms window', () => {
+		const r = makeRunner();
+		drive(r, (t) => t.kind !== 'fp_catch' && t.kind !== 'fixation_check' && t.kind !== 'blindspot');
+		const stim = r.presentations.filter((p) => p.kind === 'stimulus');
+		expect(stim.every((p) => p.sizeDeg === 0.43 && p.windowMs === 1500)).toBe(true);
+		expect(r.result().grossField).toBeNull();
 	});
 
 	it('passes the demo on the second attempt', () => {

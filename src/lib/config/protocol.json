@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "viewing_distance_mm": 380,
-  "background_fraction": 0.10,
+  "background_fraction": 0.1,
   "c_max_device": 9,
   "c_min": 0.1,
   "stimulus_diameter_deg": 0.43,
@@ -9,15 +9,133 @@
   "response_window_ms": 1500,
   "isi_min_ms": 600,
   "isi_max_ms": 1400,
-  "fixation_target": { "small_deg": 1.0, "large_deg": 3.0, "dot_deg": 0.2, "linear_rgb": [0.28, 0.16, 0.03] },
-  "demo": { "count": 5, "contrast": 4, "min_correct": 4, "max_attempts": 2, "eccentricity_min_deg": 9, "eccentricity_max_deg": 16 },
-  "anchor": { "start_contrast": 2.0, "step_down_log": 0.3, "step_up_log": 0.15, "reversals": 2, "max_presentations": 14, "high_threshold_contrast": 1.5, "fallback_c_f": 0.25 },
-  "blind_spot": { "expected_x_deg": 15.5, "expected_y_deg": -1.5, "search_offset_deg": 2, "extended_offset_deg": 3 },
-  "screening": { "margin_log": 0.6, "range_limited_min_clamped_points": 11 },
-  "reliability_trials": { "fixation_check_gap_min": 5, "fixation_check_gap_max": 8, "fp_catch_rate": 0.15, "fn_check_rate": 0.06, "fn_check_increment_log": 0.6 },
-  "intervention": { "consecutive_fl_for_pause": 2, "fp_for_pause": 3, "max_pauses_before_unreliable": 3 },
-  "pass2": { "lucky_hit_neighbour_misses": 2 },
-  "reliability": { "fl_max_fraction": 0.20, "fp_max_fraction": 0.15, "fn_max_fraction": 0.33 },
-  "tier": { "red_non_normal_min": 6, "red_absolute_min": 2, "amber_non_normal_min": 3, "amber_unreliable_non_normal_min": 2, "cluster_min_size": 3, "exclude_blind_spot_adjacent_from_counts": true },
+  "fixation_target": {
+    "small_deg": 1.0,
+    "large_deg": 3.0,
+    "dot_deg": 0.2,
+    "linear_rgb": [
+      0.28,
+      0.16,
+      0.03
+    ]
+  },
+  "demo": {
+    "count": 5,
+    "contrast": 4,
+    "min_correct": 4,
+    "max_attempts": 2,
+    "eccentricity_min_deg": 9,
+    "eccentricity_max_deg": 16
+  },
+  "anchor": {
+    "start_contrast": 2.0,
+    "step_down_log": 0.3,
+    "step_up_log": 0.15,
+    "reversals": 2,
+    "max_presentations": 14,
+    "high_threshold_contrast": 1.5,
+    "fallback_c_f": 0.25
+  },
+  "blind_spot": {
+    "expected_x_deg": 15.5,
+    "expected_y_deg": -1.5,
+    "search_offset_deg": 2,
+    "extended_offset_deg": 3
+  },
+  "gross_field": {
+    "description": "Run only after the demonstration fails twice. Constant-size Goldmann V-equivalent spots at C_max on a coarse 12-point grid; detects coherent severe loss without relying on task timing.",
+    "points_od_frame": [
+      [
+        -3,
+        3
+      ],
+      [
+        3,
+        3
+      ],
+      [
+        -3,
+        -3
+      ],
+      [
+        3,
+        -3
+      ],
+      [
+        -9,
+        9
+      ],
+      [
+        9,
+        9
+      ],
+      [
+        -9,
+        -9
+      ],
+      [
+        9,
+        -9
+      ],
+      [
+        -15,
+        15
+      ],
+      [
+        15,
+        15
+      ],
+      [
+        -15,
+        -15
+      ],
+      [
+        15,
+        -15
+      ]
+    ],
+    "presentations_per_point": 2,
+    "stimulus_diameter_deg": 1.72,
+    "response_window_ms": 2000,
+    "fp_catch_rate": 0.15,
+    "understood_min_seen": 10,
+    "half_missed_min": 5,
+    "opposite_half_seen_min": 4,
+    "quadrant_other_seen_min": 7,
+    "fp_max_fraction": 0.15,
+    "fp_min_count": 2
+  },
+  "screening": {
+    "margin_log": 0.6,
+    "range_limited_min_clamped_points": 11
+  },
+  "reliability_trials": {
+    "fixation_check_gap_min": 5,
+    "fixation_check_gap_max": 8,
+    "fp_catch_rate": 0.15,
+    "fn_check_rate": 0.06,
+    "fn_check_increment_log": 0.6
+  },
+  "intervention": {
+    "consecutive_fl_for_pause": 2,
+    "fp_for_pause": 3,
+    "max_pauses_before_unreliable": 3
+  },
+  "pass2": {
+    "lucky_hit_neighbour_misses": 2
+  },
+  "reliability": {
+    "fl_max_fraction": 0.2,
+    "fp_max_fraction": 0.15,
+    "fn_max_fraction": 0.33
+  },
+  "tier": {
+    "red_non_normal_min": 6,
+    "red_absolute_min": 2,
+    "amber_non_normal_min": 3,
+    "amber_unreliable_non_normal_min": 2,
+    "cluster_min_size": 3,
+    "exclude_blind_spot_adjacent_from_counts": true
+  },
   "low_confidence_eccentricity_deg": 21
 }

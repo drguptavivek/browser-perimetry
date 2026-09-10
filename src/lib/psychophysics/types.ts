@@ -30,6 +30,7 @@ export type PresentationKind =
 	| 'fixation_check'
 	| 'fp_catch'
 	| 'fn_check'
+	| 'gross_check'
 	| 'pause'
 	| 'resume'
 	| 'instruction_replay';
@@ -46,6 +47,10 @@ export interface Trial {
 	xDeg: number;
 	yDeg: number;
 	contrast: number | null;
+	/** Stimulus diameter in degrees (0.43 = Goldmann III equivalent; 1.72 = size V equivalent, gross check only). */
+	sizeDeg: number;
+	/** Response window from onset, ms. */
+	windowMs: number;
 	isiMs: number;
 	passNumber: number;
 	classificationPass: ClassificationPass;
@@ -90,6 +95,8 @@ export type AnchorStatus = 'ok' | 'high' | 'unreliable' | 'floor';
 export type BlindSpotStatus = 'mapped' | 'not_found';
 export type GridVariant = '24-2' | '24-2-reduced';
 export type AbortReason = 'demo_failed' | 'operator' | 'fullscreen_lost' | 'error';
+/** Outcome of the gross field check that runs after a failed demonstration. */
+export type GrossFieldStatus = 'severe_loss' | 'task_not_understood' | 'no_signal';
 
 export interface ReliabilityCounts {
 	flCount: number;
@@ -129,5 +136,6 @@ export interface TestResult {
 	absoluteCount: number;
 	tier: Tier;
 	abortReason: AbortReason | null;
+	grossField: GrossFieldStatus | null;
 	configVersion: string;
 }
