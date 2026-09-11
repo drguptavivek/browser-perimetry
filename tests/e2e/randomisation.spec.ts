@@ -99,12 +99,13 @@ test('main-test schedule respects the quadrant, fixation-gap, and catch-trial-ra
 	expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5);
 	expect(Math.max(...gaps)).toBeLessThanOrEqual(8);
 
-	// 15% blank (FP) catches and 6% false-negative checks among non-fixation-check trials, +/-2 points,
+	// 15% blank (FP) catches and 12% false-negative checks among non-fixation-check trials, +/-2 points,
 	// aggregated across RUNS full tests for a stable estimate (rates from src/lib/config/protocol.json).
 	const fpFraction = fpCount / nonFixationCount;
 	const fnFraction = fnCount / nonFixationCount;
 	expect(fpFraction, `fp fraction ${fpFraction} (${fpCount}/${nonFixationCount})`).toBeGreaterThan(0.13);
 	expect(fpFraction, `fp fraction ${fpFraction} (${fpCount}/${nonFixationCount})`).toBeLessThan(0.17);
-	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeGreaterThan(0.04);
-	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeLessThan(0.08);
+	// 12 % false-negative checks (config 1.3.0), +/- 2 points.
+	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeGreaterThan(0.1);
+	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeLessThan(0.14);
 });
