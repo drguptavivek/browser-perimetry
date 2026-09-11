@@ -36,9 +36,9 @@ const UNTESTED_GREY = '#bbbbbb';
 const TIER_COLORS: Record<TestRecord['tier'], string> = { RED: '#c0392b', AMBER: '#d68910', GREEN: '#1e8449', RETEST: '#7f8c8d' };
 
 // Symbol sizes in degrees; a map's `scale` (pt per degree) converts them to page points.
-const R_NORMAL_DEG = 1.0;
-const R_RELATIVE_DEG = 1.7;
-const HALF_ABSOLUTE_DEG = 1.7;
+const R_NORMAL_DEG = 1.5;
+const R_RELATIVE_DEG = 1.5;
+const HALF_ABSOLUTE_DEG = 1.5;
 const R_UNTESTED_DEG = 0.5;
 const CROSS_ARM_DEG = 1.1;
 const SUPPLEMENT_SCALE = 0.6;

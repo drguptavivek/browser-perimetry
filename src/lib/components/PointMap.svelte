@@ -52,9 +52,10 @@
 	} = $props();
 
 	// Symbol sizes in degrees (the viewBox is degree-scaled, so these double as SVG user units).
-	const R_NORMAL = 1.0;
-	const R_RELATIVE = 1.7;
-	const HALF_ABSOLUTE = 1.7; // square side 3.4
+	// One size for every classification: fill and shape carry the meaning, size carries none.
+	const R_NORMAL = 1.5;
+	const R_RELATIVE = 1.5;
+	const HALF_ABSOLUTE = 1.5; // square side 3.0
 	const R_UNTESTED = 0.5;
 	const CROSS_ARM = 1.1;
 	const SUPPLEMENT_SCALE = 0.6;
