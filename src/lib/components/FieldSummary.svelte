@@ -78,7 +78,8 @@
 
 	const reasonsText = $derived(result.reliability.reasons.map((r) => t(REASON_KEY[r] ?? r)).join(', '));
 
-	const showBlindSpotWarning = $derived(result.blindSpotStatus === 'not_found');
+	// Only meaningful when the blind-spot phase actually ran (it does not after a failed demonstration).
+	const showBlindSpotWarning = $derived(result.blindSpotStatus === 'not_found' && result.abortReason !== 'demo_failed');
 	const showHighFlWarning = $derived(flFraction > 0.5);
 	const showUnreliableWarning = $derived(!result.reliability.reliable);
 

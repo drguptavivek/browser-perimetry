@@ -181,16 +181,21 @@ async function loginOffline(username: string, password: string): Promise<LoginRe
  */
 export async function currentUser(): Promise<CurrentUser | null> {
 	const session = await readSession();
-	if (!session) return null;
+	if (!session && !isOnline()) return null;
 	if (isOnline()) {
 		try {
 			const res = await fetch('/api/auth/me');
 			if (res.ok) {
 				const body = (await res.json()) as { user: { id?: string; userId?: string; username: string; role: Role; siteId: string } };
-				const userId = body.user.id ?? body.user.userId ?? session.user.userId;
+				const userId = body.user.id ?? body.user.userId ?? session?.user.userId;
+				if (!userId) return null;
 				const user: AuthUser = { userId, username: body.user.username, role: body.user.role, siteId: body.user.siteId };
+				// A valid server session with no stored one (storage cleared, or a login interrupted before it was
+				// written) is rebuilt locally so offline use keeps working.
+				if (!session) await setSession(user);
 				return { user, offline: false };
 			}
+			if (!session) return null;
 			if (res.status === 401) {
 				await clearSession();
 				return null;

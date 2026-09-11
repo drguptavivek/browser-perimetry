@@ -44,6 +44,7 @@ test('main-test schedule respects the quadrant, fixation-gap, and catch-trial-ra
 	await page.locator(tid(testid.loginUsername)).fill('tech');
 	await page.locator(tid(testid.loginPassword)).fill('tech123');
 	await page.locator(tid(testid.loginSubmit)).click();
+	await page.waitForURL('/'); // let the login finish (cookie + stored session) before the first run
 
 	const allRuns: PresentationRecord[][] = [];
 	for (let i = 0; i < RUNS; i++) {
