@@ -22,7 +22,11 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		// The first load installs the worker but is not controlled by it; a second online load goes through
 		// the worker and puts the HTML shell in its runtime cache. This mirrors real use: the app is opened
 		// more than once before a connection drops.
-		await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 30_000 });
+		// Registration is quick but activation + claim can lag under load; a reload after registration always
+		// yields a controlled page.
+		await page.waitForFunction(async () => (await navigator.serviceWorker?.getRegistrations())?.length > 0, null, { timeout: 60_000 });
+		await page.reload();
+		await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 60_000 });
 		await page.reload();
 		await expect(page).toHaveURL('/');
 		await page.goto('/login');

@@ -39,8 +39,16 @@
 			session.offline = result.offline;
 			startAutoSync();
 		} catch (err) {
+			// A transient failure (Dexie not ready, a request that threw) must not log the operator out: the
+			// stored session, if any, keeps the app usable and the server re-checks on the next API call.
 			console.error('Auth check failed:', err);
-			await goto('/login');
+			const stored = await currentUser().catch(() => null);
+			if (stored) {
+				session.user = stored.user;
+				session.offline = stored.offline;
+			} else {
+				await goto('/login');
+			}
 		} finally {
 			checking = false;
 		}

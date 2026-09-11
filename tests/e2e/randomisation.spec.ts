@@ -18,6 +18,7 @@ const quadrantOf = (x: number, y: number): string => (y > 0 ? 'U' : 'L') + (x < 
 
 async function runOneSimTest(page: import('@playwright/test').Page, uhidSuffix: string): Promise<PresentationRecord[]> {
 	await page.goto('/');
+	if (page.url().includes('/login')) throw new Error(`session lost before run ${uhidSuffix}: landed on ${page.url()}`);
 	await page.locator(tid(testid.homeRegister)).click();
 	await page.locator(tid(testid.patientUhid)).fill(`E2E-RAND-${uhidSuffix}`);
 	await page.locator(tid(testid.patientName)).fill('E2E Randomisation Patient');
