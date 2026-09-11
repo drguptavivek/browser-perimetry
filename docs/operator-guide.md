@@ -227,6 +227,11 @@ The result screen then shows one of three messages:
 
 Do not repeat a failed demonstration more than once on the same day.
 
+The result screen still shows a map after a failed demonstration: the twelve large spots of the gross field
+check are drawn in blue, open circle = seen, filled square = not seen, over the untested grid, and the
+sentence under the map says which region was missed (for example "the whole temporal half of the field was
+not seen"). Put that sentence on the referral.
+
 ## Full screen
 
 Pressing **Start** asks the browser for full screen and locks the pointer. This only works from a normal

@@ -538,6 +538,27 @@ range), reported negative like a mean deviation. It can only understate loss and
 comparing visits of the same eye, never for a diagnosis. The two blind-spot-adjacent points are excluded
 from all counts and from the index.
 
+### 5.13 Interpretation line (`interpretation.ts`)
+
+Under the map the report prints one or two sentences naming where the loss sits and which classical
+pattern it resembles, in visual-field terms for the tested eye (nasal / temporal, superior / inferior).
+The wording is always "a pattern consistent with"; it is a description for the referring technician and
+the receiving clinician, never a diagnosis. Rules, in order:
+
+| Pattern | Rule (countable, tested points; defects = relative or absolute) |
+|---|---|
+| gross-check patterns | demonstration failed: the region behind the gross verdict (one half, one quadrant, the outer ring, or a central island) is named; task-not-understood and no-signal outcomes give the same-day repeat instruction instead |
+| normal | no defective points |
+| hemianopic | ≥ 6 defects, at most 1 on the other side of the vertical meridian, present above and below the horizontal, covering ≥ 60 % of that hemifield's tested points |
+| quadrantanopic | ≥ 5 defects confined to one quadrant, covering ≥ 70 % of its tested points, at least half absolute |
+| altitudinal | ≥ 6 defects confined to one hemifield across nasal and temporal field, covering ≥ 60 % of it |
+| peripheral | ≥ 6 defects, ≥ 80 % of them at ≥ 21°, none within 10° (the range-limited flag is mentioned) |
+| central island | ≥ 20 defects with the central points spared |
+| paracentral | largest cluster entirely within 10° |
+| nasal step | largest cluster entirely nasal, ≥ 15°, within 9° of the horizontal meridian |
+| arcuate | any other cluster of ≥ 3 (the hemifield and nasal/temporal side are named) |
+| diffuse / scattered | ≥ 6 defects without a cluster / fewer, isolated points |
+
 ## 6. Config versioning (`config.ts:configVersion`)
 
 ```

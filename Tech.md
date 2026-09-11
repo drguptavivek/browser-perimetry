@@ -32,7 +32,8 @@ Everything clinical lives here and knows nothing about the DOM, Dexie or Drizzle
 | `phases/` | Demonstration, anchor, blind-spot mapping, gross field check, main screening test (pass 1, adaptive pass 2, interleaved reliability trials). |
 | `runner.ts` | `TestRunner`: the session state machine. A presenter asks `next()`, shows the trial, reports the measured outcome. |
 | `classification.ts` | Point brackets, clusters, reliability indices, tier, action sentence, gross-field scoring. `computeResult()` is the single scoring entry point, used live and for server reprocessing. |
-| `indices.ts` | dB brackets per point and the lower-bound deviation index for the report. |
+| `indices.ts` | dB brackets per point, the lower-bound deviation index, and the per-point gross-check summary for the report. |
+| `interpretation.ts` | The sentence under the map: pattern names in visual-field terms (hemianopic, quadrantanopic, altitudinal, arcuate, nasal step, paracentral, peripheral, central island) and the gross-check region after a failed demonstration. |
 | `concordance.ts` | Structure-function map (`sector_map.json`) for the fundus priority flag. |
 | `simulation/` | `SimulatedObserver`, personas, the virtual-clock harness, the persona x field matrix. |
 | `fixtures/fields.ts` | Synthetic visual fields (glaucoma, neuro, retinal, archetypes). |
