@@ -11,6 +11,7 @@ import { DEFAULT_CONFIG, type ConfigBundle } from '../config';
 import { SimulatedObserver, type ObserverParams } from './observer';
 import { PERSONAS, type PersonaName } from './personas';
 import { thresholdMap, type SyntheticField } from '../fixtures/fields';
+import { hillDelta } from '../screening';
 import { expectedBlindSpot } from '../grid';
 
 export interface SimulationOptions {
@@ -62,7 +63,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 			fixationLossRate: 0.05,
 			latencyMeanMs: 380,
 			latencySdMs: 90,
-			offGridLogThreshold: tm.fovealLog + 0.06 * 15,
+			offGridLogThreshold: tm.fovealLog + hillDelta(15, age, cfg),
 			// Nearest grid point within 4.5 deg gives the threshold at a displaced retinal location.
 			logThresholdAt: (x, y) => {
 				let best: { d: number; id: string } | null = null;

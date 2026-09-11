@@ -28,6 +28,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		patient,
 		site,
 		technicianUsername: technician.username,
+		presentations: bundle.presentations,
 		deviceLabel: device.label,
 		sessionCheck
 	});

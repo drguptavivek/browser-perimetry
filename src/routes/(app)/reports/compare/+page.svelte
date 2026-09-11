@@ -89,6 +89,7 @@
 					gridVariant={before.test.gridVariant}
 					omitted={before.test.omittedPoints}
 					blindSpotXy={before.test.blindSpotXy}
+					blindSpotStatus={before.test.blindSpotStatus}
 				/>
 			</section>
 			<section class="card">
@@ -100,6 +101,7 @@
 					gridVariant={after.test.gridVariant}
 					omitted={after.test.omittedPoints}
 					blindSpotXy={after.test.blindSpotXy}
+					blindSpotStatus={after.test.blindSpotStatus}
 				/>
 			</section>
 		</div>

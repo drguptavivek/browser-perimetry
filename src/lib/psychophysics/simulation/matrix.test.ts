@@ -8,7 +8,7 @@ import { simulateBatch, type BatchSummary } from './harness';
 import { PERSONAS, type PersonaName } from './personas';
 import { FIELDS, FIELD_FAMILIES, randomNoiseField, type FieldName, type SyntheticField } from '../fixtures/fields';
 import { createRng } from '../rng';
-import { configVersion } from '../config';
+import { configVersion, DEFAULT_CONFIG } from '../config';
 
 const RUNS = Number(process.env.SIM_RUNS ?? 150);
 const PERSONA_NAMES = Object.keys(PERSONAS) as PersonaName[];
@@ -131,7 +131,7 @@ describe('persona x field matrix', () => {
 		lines.push('', '## Detection (RED or AMBER, %) and reliability (reliable %, mean main-test s)', '', `| Field | ${PERSONA_NAMES.join(' | ')} |`, `|---|${PERSONA_NAMES.map(() => '---').join('|')}|`);
 		const fmt2 = (c: Cell) => `${Math.round(detected(c) * 100)} (${Math.round(c.reliableFraction * 100)}, ${Math.round(c.meanMainDurationMs / 1000)}s)`;
 		for (const f of FIELD_NAMES) lines.push(`| ${f} | ${PERSONA_NAMES.map((p) => fmt2(cell(f, p))).join(' | ')} |`);
-		lines.push('', '## Age (typical persona; hill slope 0.06 under 50, 0.065 at 60, 0.07 at 72)', '', '| Field | age 30 | age 60 | age 72 |', '|---|---|---|---|');
+		lines.push('', `## Age (typical persona; hill table ${DEFAULT_CONFIG.hillOfVision.version}: slope ${DEFAULT_CONFIG.hillOfVision.base_slope_log_per_deg} under 50, +${DEFAULT_CONFIG.hillOfVision.slope_increment_per_decade_above_breakpoint} per completed decade above 50)`, '', '| Field | age 30 | age 60 | age 72 |', '|---|---|---|---|');
 		for (const f of ['normal', 'arcuate', 'nasal_step'] as FieldName[]) lines.push(`| ${f} | ${[30, 60, 72].map((a) => fmt(cell(f, 'typical', a))).join(' | ')} |`);
 		lines.push('', '## Reading the matrix', '', '- Specificity: the `normal` and `random_noise` rows. RED there is a false alarm; RETEST is a repeat, not a referral.', '- Sensitivity: the defect rows. RETEST in a defect row is a missed opportunity unless the gross field check converted it to RED.', '- The `elderly_cataract` column and the age table show the effect of the placeholder hill-of-vision table: peripheral points sit at the device limit and healthy older eyes drift to AMBER/RED until normative data replace `hill_of_vision.json`.', '- `total_loss` cannot be separated from `non_responder`; both are RETEST with the same-day repeat / refer instruction.', '');
 		writeFileSync('docs/simulation-report.md', lines.join('\n'));

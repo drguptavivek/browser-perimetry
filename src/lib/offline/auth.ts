@@ -154,10 +154,12 @@ export async function login(username: string, password: string): Promise<LoginRe
 				return { user, offline: false };
 			}
 			if (res.status === 401) throw new Error('invalid credentials');
-			// any other server error: fall through to the offline cache below
+			if (res.status === 403) throw new Error('account disabled');
+			// A reachable server that answered anything else is not a reason to trust the offline cache.
+			throw new Error(`login failed (${res.status})`);
 		} catch (err) {
-			if (err instanceof Error && err.message === 'invalid credentials') throw err;
-			// network error / server unreachable despite navigator.onLine: fall through
+			if (err instanceof Error && !(err instanceof TypeError)) throw err; // fetch itself throws TypeError on network failure
+			// network error / server unreachable despite navigator.onLine: fall through to the cached credential
 		}
 	}
 	return loginOffline(username, password);

@@ -186,9 +186,12 @@ export class TestRunner {
 	}
 
 	/** Report the measured outcome of the outstanding trial. */
-	report(outcome: TrialOutcome): PresentationRecord {
+	report(outcome: TrialOutcome): PresentationRecord | null {
 		const t = this.current;
-		if (!t) throw new Error('report() without an outstanding trial');
+		if (!t) {
+			if (this.abortReason) return null; // a trial in flight when the test was aborted is discarded
+			throw new Error('report() without an outstanding trial');
+		}
 		this.current = null;
 		const seen = outcome.responseMs !== null;
 		const rec: PresentationRecord = { ...t, ...outcome };

@@ -19,9 +19,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const ownsPayload =
 		payload.patients.every((p) => p.siteId === user.siteId) &&
-		payload.sessionChecks.every((c) => c.technicianId === user.id) &&
-		payload.tests.every((b) => b.test.technicianId === user.id);
-	if (!ownsPayload) return errorJson(403, 'Sync payload references another user or site');
+		payload.sessionChecks.every((c) => c.technicianId === user.id && c.deviceId === payload.deviceId) &&
+		payload.tests.every((b) => b.test.technicianId === user.id && b.test.deviceId === payload.deviceId);
+	if (!ownsPayload) return errorJson(403, 'Sync payload references another user, site or device');
+	// A device belongs to one site: a known device must be the pusher's own site's device.
+	const device = await getRepos().devices.byId(payload.deviceId);
+	if (device && device.siteId !== user.siteId) return errorJson(403, 'Device belongs to another site');
 
 	const result = await handleSyncPush(getRepos(), payload, new Date());
 	return json(result);

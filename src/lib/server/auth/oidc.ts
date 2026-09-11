@@ -42,7 +42,10 @@ async function getConfig(): Promise<client.Configuration> {
 		const issuer = new URL(requiredEnv('OIDC_ISSUER'));
 		const clientId = requiredEnv('OIDC_CLIENT_ID');
 		const clientSecret = process.env.OIDC_CLIENT_SECRET;
-		configPromise = client.discovery(issuer, clientId, clientSecret ? { client_secret: clientSecret } : undefined);
+		configPromise = client.discovery(issuer, clientId, clientSecret ? { client_secret: clientSecret } : undefined).catch((err) => {
+			configPromise = null; // a transient IdP outage must not be cached until restart
+			throw err;
+		});
 	}
 	return configPromise;
 }

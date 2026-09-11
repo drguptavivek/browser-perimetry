@@ -183,8 +183,8 @@ export function classifyGrossField(presentations: readonly PresentationRecord[],
 	}
 	const pts = [...byPoint.values()].map((p) => ({ x: p.x, y: p.y, seen: p.hits === p.shown }));
 	const seen = pts.filter((p) => p.seen).length;
+	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return 'no_signal'; // presses carry no spatial information
 	if (seen >= g.understood_min_seen) return 'task_not_understood';
-	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return 'no_signal';
 	type P = { x: number; y: number; seen: boolean };
 	const missedIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && !p.seen).length;
 	const seenIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && p.seen).length;

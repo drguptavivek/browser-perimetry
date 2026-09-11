@@ -12,6 +12,8 @@ export interface FullscreenController {
 	request(): Promise<FullscreenStatus>;
 	onChange(listener: (status: FullscreenStatus) => void): () => void;
 	exit(): Promise<void>;
+	/** Removes the document listener; the controller is unusable afterwards. */
+	dispose(): void;
 }
 
 function isStandalonePwa(): boolean {
@@ -76,6 +78,10 @@ export function createFullscreenController(target: HTMLElement = document.docume
 			listeners.add(listener);
 			return () => listeners.delete(listener);
 		},
-		exit
+		exit,
+		dispose() {
+			document.removeEventListener('fullscreenchange', handleDomChange);
+			listeners.clear();
+		}
 	};
 }

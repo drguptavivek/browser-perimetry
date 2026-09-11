@@ -12,13 +12,15 @@ import PDFDocument from 'pdfkit';
 import { TIER_ACTION, assessReliability, findClusters } from '../../psychophysics/classification';
 import { blindSpotAdjacentIds, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
 import { computeIndices, contrastToDb, type PointLevel } from '../../psychophysics/indices';
-import { planScreeningLevels } from '../../psychophysics/screening';
+import { screeningLevelsFromPresentations } from '../../psychophysics/indices';
 import type { BlindSpotStatus, Confidence, PointClassification } from '../../psychophysics/types';
-import type { PatientRecord, PointResultRow, SessionCheckRecord, SiteRecord, TestRecord } from '../../domain';
+import type { PatientRecord, PointResultRow, PresentationRow, SessionCheckRecord, SiteRecord, TestRecord } from '../../domain';
 
 export interface ReportData {
 	test: TestRecord;
 	pointResults: PointResultRow[];
+	/** Raw presentation rows: the screening levels on the numbers map come from what was actually shown. */
+	presentations: PresentationRow[];
 	patient: PatientRecord;
 	site: SiteRecord;
 	technicianUsername: string;
@@ -475,15 +477,9 @@ function drawFooter(doc: PDFKit.PDFDocument): void {
  * runner planned it — the server report has no raw presentation rows to recover it from (see `indices.ts`
  * `screeningLevelsFromPresentations`, which the client-side report view uses instead). */
 function buildLevels(data: ReportData): Map<string, PointLevel> {
-	const { test, patient } = data;
-	const eyePoints = gridForVariant(test.eye, test.gridVariant);
-	const plan = planScreeningLevels(eyePoints, test.cF, patient.age);
-	const out = new Map<string, PointLevel>();
-	for (const [id, level] of plan.levels) {
-		const db = contrastToDb(level.contrast);
-		out.set(id, { pointId: id, screeningContrast: level.contrast, screeningDb: db, rangeDb: db });
-	}
-	return out;
+	// Recovered from the recorded presentations, never recomputed under today's config or the patient's
+	// current age, so the PDF matches the client report and stays true to the test as run.
+	return screeningLevelsFromPresentations(data.presentations, data.test.cMaxDevice);
 }
 
 export async function renderReportPdf(data: ReportData): Promise<Buffer> {

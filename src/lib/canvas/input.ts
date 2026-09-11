@@ -37,7 +37,7 @@ export class ResponseCapture {
 	private listening = false;
 
 	private readonly onKeyDown = (e: KeyboardEvent): void => {
-		if (e.repeat || !isResponseKey(e)) return;
+		if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !isResponseKey(e)) return;
 		this.emit('key');
 	};
 
@@ -47,13 +47,18 @@ export class ResponseCapture {
 		return !!el?.closest?.('button, input, select, a, [data-operator]');
 	}
 
+	/** A finger produces both a touchstart and a pointerdown; only the first within a few ms counts. */
+	private lastTouchMs = -Infinity;
+
 	private readonly onPointerDown = (e: PointerEvent): void => {
 		if (ResponseCapture.isOperatorControl(e)) return;
+		if (e.pointerType === 'touch' || performance.now() - this.lastTouchMs < 50) return; // already counted by touchstart
 		this.emit('pointer');
 	};
 
 	private readonly onTouchStart = (e: TouchEvent): void => {
 		if (ResponseCapture.isOperatorControl(e)) return;
+		this.lastTouchMs = performance.now();
 		this.emit('touch');
 	};
 

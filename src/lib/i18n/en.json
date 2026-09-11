@@ -70,7 +70,8 @@
       "done": "Start test",
       "gamma_hint": "Use the − and + buttons or the arrow keys for fine steps. The square should be neither lighter nor darker than the stripes.",
       "gamma_reuse": "Use the previous calibration for this screen",
-      "gamma_reuse_detail": "Gamma {gamma} measured on {date}. Use only if the screen and its settings have not changed."
+      "gamma_reuse_detail": "Gamma {gamma} measured on {date}. Use only if the screen and its settings have not changed.",
+      "grid_too_small": "Too little of the test grid fits on this screen at 38 cm. Check the screen diagonal you entered, or use a larger landscape display."
     },
     "run": {
       "start": "Start",

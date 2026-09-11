@@ -124,6 +124,7 @@ export class CanvasPresenter {
 	private trialsDoneCount = 0;
 	private pausedForFullscreen = false;
 	private pausedForVisibility = false;
+	private pauseStartedAt: number | null = null;
 
 	private readonly boundLoop = (now: number): void => this.loop(now);
 	private readonly boundVisibility = (): void => this.onVisibilityChange();
@@ -177,6 +178,14 @@ export class CanvasPresenter {
 		}
 	}
 
+	/** A trial interrupted by a pause is discarded (not reported) and will be presented again after resume. */
+	private abandonTrial(): void {
+		this.drawBaseFrame();
+		this.capturedResponse = null;
+		this.mode = 'awaiting-isi';
+		this.isiAnchorMs = performance.now();
+	}
+
 	/** Background + fixation target, no stimulus. */
 	private drawBaseFrame(): void {
 		drawFrame(this.ctx, this.opts.geom, this.size, this.opts.gamma, { target: this.opts.fixationTarget, gamma: this.opts.gamma }, null);
@@ -188,6 +197,7 @@ export class CanvasPresenter {
 		this.input.stop();
 		this.unsubscribeFullscreen?.();
 		this.unsubscribeFullscreen = null;
+		if (!this.opts.fullscreen) this.fullscreen.dispose(); // we created it, we release it
 		document.removeEventListener('visibilitychange', this.boundVisibility);
 		window.removeEventListener('resize', this.boundResize);
 		document.removeEventListener('fullscreenchange', this.boundResize);
@@ -333,9 +343,16 @@ export class CanvasPresenter {
 			this.onResize();
 		}
 		if (this.pausedForFullscreen || this.pausedForVisibility) {
-			if (this.mode === 'showing') this.endShowing(now); // never leave a stimulus up across a pause
+			// Never leave a stimulus up across a pause, and do not let the pause consume the response window or
+			// the ISI: the trial is restarted from scratch when the loop resumes.
+			if (this.mode === 'showing' || this.mode === 'window') this.abandonTrial();
+			this.pauseStartedAt ??= now;
 			this.scheduleFrame();
 			return;
+		}
+		if (this.pauseStartedAt !== null) {
+			this.isiAnchorMs += now - this.pauseStartedAt; // the ISI waits out the pause
+			this.pauseStartedAt = null;
 		}
 		switch (this.mode) {
 			case 'awaiting-isi':

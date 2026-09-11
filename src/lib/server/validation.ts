@@ -310,7 +310,7 @@ export function explainSyncPushRequest(v: unknown): string {
 	if (!isObject(v)) return 'body is not an object';
 	const failing = (spec: Record<string, Guard<unknown>>, obj: unknown, path: string): string | null => {
 		if (!isObject(obj)) return `${path} is not an object`;
-		for (const key of Object.keys(spec)) if (!spec[key](obj[key])) return `${path}.${key} = ${JSON.stringify(obj[key])?.slice(0, 80)}`;
+		for (const key of Object.keys(spec)) if (!spec[key](obj[key])) return `${path}.${key} (${obj[key] === undefined ? 'missing' : typeof obj[key]})`;
 		return null;
 	};
 	if (!isNonEmptyString(v.deviceId)) return 'deviceId';

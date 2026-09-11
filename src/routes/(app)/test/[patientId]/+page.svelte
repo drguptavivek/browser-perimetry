@@ -21,7 +21,7 @@
 	import { t } from '$lib/i18n';
 	import { speak } from '$lib/i18n/audio';
 	import { currentUser } from '$lib/offline/auth';
-	import { getDevice, latestSessionCheckForDevice, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
+	import { getDevice, latestSessionCheckForDevice, setKv, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
 	import { syncNow } from '$lib/offline/sync';
 
 	import { actionSentence } from '$lib/psychophysics/classification';
@@ -103,6 +103,8 @@
 		const today = new Date().toISOString().slice(0, 10);
 		const odDoneToday = priorTests.some((rec) => rec.eye === 'OD' && rec.testDate === today && rec.completedAt);
 		if (odDoneToday) eye = 'OS';
+		const eyeParam = page.url.searchParams.get('eye');
+		if (eyeParam === 'OD' || eyeParam === 'OS') eye = eyeParam; // the patient page's deep link chooses the eye
 		if (simMode && (step === 'eye' || step === 'check')) await simAutoSetup();
 		// A reload on the run or result step loses the in-memory session check: start the wizard again.
 		if (!simMode && (step === 'run' || step === 'result') && !sessionCheck) goStep('eye');
@@ -225,6 +227,9 @@
 
 	let geom = $state<ScreenGeometry | null>(null);
 	let gridFit = $state<GridFit | null>(null);
+	/** Fewer fitted points than this and the panel cannot host a screening test at 38 cm. */
+	const MIN_GRID_POINTS = 24;
+	let gridTooSmall = $state(false);
 	let sessionCheck = $state<SessionCheckRecord | null>(null);
 	let device = $state<DeviceRecord | null>(null);
 
@@ -238,6 +243,13 @@
 		const dpr = window.devicePixelRatio || 1;
 		geom = computeGeometry({ diagonalIn, cssWidth, cssHeight, dpr });
 		gridFit = fitGridToScreen(eye, geom);
+		if (gridFit.points.length < MIN_GRID_POINTS) {
+			// A mis-entered diagonal or a small portrait screen leaves too little of the grid on the panel.
+			gridTooSmall = true;
+			gridFit = null;
+			return;
+		}
+		gridTooSmall = false;
 
 		const savedDevice = await saveDevice({
 			id: existingDevice?.id,
@@ -270,6 +282,7 @@
 			timestamp: new Date().toISOString()
 		};
 		await saveSessionCheck(check);
+		await setKv('lastSessionCheck', { id: check.id, timestamp: check.timestamp, gammaUsed: check.gammaUsed, gammaSource: check.gammaSource, deviceId: check.deviceId });
 		sessionCheck = check;
 		goStep('run');
 	}
@@ -509,8 +522,11 @@
 		}, 1000);
 	}
 
+	let finishing = false;
 	async function finishTest(): Promise<void> {
 		if (!runner || !patient || !sessionCheck || !device || !geom || !sessionStartedAt) return;
+		if (finishing) return; // 'done' and an operator abort can both arrive; the bundle is written once
+		finishing = true;
 		const r = runner.result();
 		result = r;
 		resultEye = eye;
@@ -788,6 +804,12 @@
 				<p>{t('operator.check.ambient_instructions')}</p>
 				<button type="button" data-testid="ambient-ok" onclick={() => (ambientOk = true)}>{t('operator.check.ambient_ok')}</button>
 			</div>
+		{/if}
+
+		{#if gridTooSmall}
+
+			<p class="error" data-testid="grid-too-small">{t('operator.check.grid_too_small')}</p>
+
 		{/if}
 
 		<button type="button" class="primary" data-testid="check-done" disabled={!checkComplete} onclick={finishCheck}>

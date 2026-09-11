@@ -67,9 +67,15 @@ export async function handleSyncPush(repos: AppRepos, payload: SyncPushRequest, 
 	}
 
 	for (const check of payload.sessionChecks) {
-		await repos.sessionChecks.upsert(check);
-		accepted.push({ entity: 'session_check', entityId: check.id, conflict: false });
-		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'session_check', entityId: check.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict: false });
+		let conflict = false;
+		try {
+			await repos.sessionChecks.upsert(check);
+		} catch (err) {
+			console.error(`sync: session check ${check.id} rejected:`, err instanceof Error ? err.message : err);
+			conflict = true;
+		}
+		accepted.push({ entity: 'session_check', entityId: check.id, conflict });
+		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'session_check', entityId: check.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict });
 	}
 
 	for (const raw of payload.tests) {
