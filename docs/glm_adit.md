@@ -162,3 +162,30 @@ point_result OK / presentation OK / session_check OK
 - Uncommitted `pdf.ts` rework is functionally complete but carries M1, M2, M22, L20 and a dead `levels` parameter in `drawPointMap` (`void levels`).
 - Uncommitted `sync.ts` (patient re-pointing + per-bundle error isolation) works as designed and its tests are meaningful, but interacts badly with the client: conflicts are terminal (M5), session checks kept the old fail-whole-push behavior (M3), and the catch-all conflates transient DB errors with permanent rejection (M5/M9).
 - Uncommitted `samples.test.ts` UHID change (`sc.name`-derived) is safe — scenario names are unique (28 checked).
+
+---
+
+## Disposition (2026-09-11, after the audit)
+
+| Finding | Status | Where |
+|---|---|---|
+| H1 parquet `grossField` | fixed | `exports/parquet.ts` nullable set |
+| H2 touch counted twice | fixed | `canvas/input.ts`: touch-origin pointerdown ignored |
+| H3 pause consumed the window | fixed | `presenter.ts`: an interrupted trial is abandoned and re-presented; ISI waits out the pause |
+| H4 `finishTest` twice | fixed | idempotence guard in the test page |
+| H5 offline login for revoked users | fixed in part | offline fallback only when the network call itself fails (`TypeError`); 403 = account disabled. Revocation still propagates only through a successful sync; a server-side 401/403 on sync does not yet clear the cached credential |
+| H6 device-check card | fixed | `lastSessionCheck` written after every check |
+| H7 device ownership on sync | fixed | route checks check/test `deviceId` against the payload and the device's site against the user's |
+| H8 gross-check rule order | fixed | blank-press rule first |
+| M1 PDF levels recomputed | fixed | levels from the recorded presentations |
+| M3 session-check rejection | fixed | isolated like tests |
+| M6 OIDC discovery cached on failure | fixed | promise reset on rejection |
+| M11 change map grid | fixed | `gridVariant` prop |
+| M12 compare blind spot | fixed | status passed |
+| M13 `?eye=` deep link | fixed | honoured for real runs |
+| M14 modifier combos | fixed | ignored |
+| M18 fullscreen listener leak | fixed | `dispose()` on stop |
+| M21 empty fitted grid | fixed | minimum of 24 points, operator message |
+| L3, L4, L6, L7, L13 | fixed | report header, harness off-grid slope, report-after-abort discarded, hourly session purge, explainer names paths only |
+| 404 rendering 500 (found during triage) | fixed | unmatched routes answered directly in `hooks.server.ts` |
+| M2, M5, M8, M9, M15, M16, M17, M19, M20, M22, remaining LOW | open | tracked; M5/M15 (conflict retry, per-entity queue) and M19 (operator localisation) are the next candidates |
