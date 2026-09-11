@@ -47,6 +47,42 @@ describe('handleSyncPush', () => {
 		expect(stored).toHaveLength(1);
 	});
 
+	it('re-points tests at the server patient when the device registered the same UHID under another id', async () => {
+		const repos = getRepos(createMemoryDb());
+		const site = makeSite();
+		await repos.sites.create(site);
+		const tech = makeUser(site.id, 'technician');
+		await repos.users.create(tech);
+		const deviceId = ulid();
+		const check = makeSessionCheck(deviceId, tech.id);
+		const serverPatient = makePatient(site.id);
+		await repos.patients.upsert(serverPatient);
+		// Another device registered the same person (same UHID) with a fresh id and ran a test.
+		const devicePatient = { ...makePatient(site.id), uhid: serverPatient.uhid };
+		const bundle = makeTestBundle(devicePatient.id, tech.id, deviceId, check.id);
+		const res = await handleSyncPush(repos, { deviceId, clientTimeUtc: new Date().toISOString(), patients: [devicePatient], sessionChecks: [check], tests: [bundle] }, new Date());
+		expect(res.accepted).toEqual(expect.arrayContaining([{ entity: 'patient', entityId: devicePatient.id, conflict: true }, { entity: 'test', entityId: bundle.test.id, conflict: false }]));
+		const stored = await repos.tests.byId(bundle.test.id);
+		expect(stored?.patientId).toBe(serverPatient.id);
+	});
+
+	it('a bundle the database refuses is reported as a conflict without failing the push', async () => {
+		const repos = getRepos(createMemoryDb());
+		const site = makeSite();
+		await repos.sites.create(site);
+		const tech = makeUser(site.id, 'technician');
+		await repos.users.create(tech);
+		const deviceId = ulid();
+		const check = makeSessionCheck(deviceId, tech.id);
+		const patient = makePatient(site.id);
+		const orphan = makeTestBundle(ulid(), tech.id, deviceId, check.id); // patient never pushed
+		const good = makeTestBundle(patient.id, tech.id, deviceId, check.id);
+		const res = await handleSyncPush(repos, { deviceId, clientTimeUtc: new Date().toISOString(), patients: [patient], sessionChecks: [check], tests: [orphan, good] }, new Date());
+		expect(res.accepted.find((a) => a.entityId === orphan.test.id)?.conflict).toBe(true);
+		expect(res.accepted.find((a) => a.entityId === good.test.id)?.conflict).toBe(false);
+		expect(await repos.tests.byId(good.test.id)).not.toBeNull();
+	});
+
 	it('reports deactivated users at the device site as revoked', async () => {
 		const repos = getRepos(createMemoryDb());
 		const site = makeSite();

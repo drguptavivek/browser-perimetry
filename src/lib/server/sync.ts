@@ -56,8 +56,12 @@ export async function handleSyncPush(repos: AppRepos, payload: SyncPushRequest, 
 	const siteId = await touchDevice(repos, payload, nowIso);
 	logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'device', entityId: payload.deviceId, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict: false });
 
+	// A patient whose (site, UHID) already exists under another id is the same person: the server row wins
+	// and every test in this push that referenced the device's id is re-pointed at it.
+	const patientIdMap = new Map<string, string>();
 	for (const patient of payload.patients) {
-		const { conflict } = await repos.patients.upsert(patient);
+		const { conflict, serverId } = await repos.patients.upsert(patient);
+		if (conflict && serverId && serverId !== patient.id) patientIdMap.set(patient.id, serverId);
 		accepted.push({ entity: 'patient', entityId: patient.id, conflict });
 		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'patient', entityId: patient.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict });
 	}
@@ -68,10 +72,20 @@ export async function handleSyncPush(repos: AppRepos, payload: SyncPushRequest, 
 		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'session_check', entityId: check.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict: false });
 	}
 
-	for (const bundle of payload.tests) {
-		await repos.tests.insertBundle(bundle);
-		accepted.push({ entity: 'test', entityId: bundle.test.id, conflict: false });
-		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'test', entityId: bundle.test.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict: false });
+	for (const raw of payload.tests) {
+		const mapped = patientIdMap.get(raw.test.patientId);
+		const bundle = mapped ? { ...raw, test: { ...raw.test, patientId: mapped } } : raw;
+		let conflict = false;
+		try {
+			await repos.tests.insertBundle(bundle);
+		} catch (err) {
+			// A bundle the database refuses (for example a foreign key to a record this server never received)
+			// must not fail the whole push: it is reported as a conflict and the rest of the push proceeds.
+			console.error(`sync: test ${bundle.test.id} rejected:`, err instanceof Error ? err.message : err);
+			conflict = true;
+		}
+		accepted.push({ entity: 'test', entityId: bundle.test.id, conflict });
+		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'test', entityId: bundle.test.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict });
 	}
 
 	await repos.syncLog.append(logRows);

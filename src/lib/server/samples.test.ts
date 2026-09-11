@@ -74,7 +74,7 @@ describe('sample reports', () => {
 		const index: { name: string; field: string; persona: string; patientId: string; tests: { eye: string; id: string; tier: string }[] }[] = [];
 		let seed = 1;
 		for (const sc of SAMPLE_SCENARIOS) {
-			const patient: PatientRecord = { id: ulid(), siteId: user.siteId, uhid: `SAMPLE-${sc.field}-${sc.persona}`.toUpperCase(), name: `${sc.name} (${sc.persona})`, age: sc.age, sex: sc.sex, createdAt: now, updatedAt: now };
+			const patient: PatientRecord = { id: ulid(), siteId: user.siteId, uhid: `SAMPLE-${sc.name.replace(/[^A-Za-z0-9]+/g, '-')}`.toUpperCase(), name: `${sc.name} (${sc.persona})`, age: sc.age, sex: sc.sex, createdAt: now, updatedAt: now };
 			const field: SyntheticField = sc.field === 'random_noise' ? randomNoiseField(createRng(seed)) : FIELDS[sc.field];
 			const tests = [];
 			for (const eye of ['OD', 'OS'] as const) {
