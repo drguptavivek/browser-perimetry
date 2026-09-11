@@ -167,7 +167,11 @@
 
 		<dt>{t('operator.result.anchor_cf_label')}</dt>
 		<dd>
-			{result.cF.toFixed(3)} ({anchorDb.toFixed(1)} dB) &middot; {t(`operator.result.anchor_status_${result.anchorStatus}`)}
+			{#if result.abortReason === 'demo_failed'}
+				{t('operator.result.anchor_not_measured')}
+			{:else}
+				{result.cF.toFixed(3)} ({anchorDb.toFixed(1)} dB) &middot; {t(`operator.result.anchor_status_${result.anchorStatus}`)}
+			{/if}
 		</dd>
 
 		<dt>{t('operator.result.grid_variant_label')}</dt>

@@ -161,7 +161,8 @@
       "legend_gross_missed": "Gross check: not seen",
       "gross_check_label": "Gross field check",
       "gross_check_main_not_run": "The demonstration failed, so the main test did not run; the map shows the gross field check (12 large spots at maximum contrast, each shown twice).",
-      "gross_check_counts": "{seen} of {total} points seen."
+      "gross_check_counts": "{seen} of {total} points seen.",
+      "anchor_not_measured": "Not measured (the demonstration failed before the anchor phase)"
     }
   }
 }

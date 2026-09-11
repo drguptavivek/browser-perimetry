@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	/**
 	 * Full-screen report for one test: reads the bundle from the offline store first (works for
 	 * locally-run tests with no connection) and falls back to the server for tests run elsewhere.
@@ -158,7 +159,7 @@
 		<TierBadge tier={test.tier} testid="report-tier" />
 
 		{#if test.abortReason === 'demo_failed'}
-			<p class="warning" data-testid="report-gross-field">Demonstration not completed. Gross field check: {test.grossField ?? 'not run'}.</p>
+			<p class="warning" data-testid="report-gross-field">{t('operator.result.demo_failed_warning')} {test.grossField ? t(`operator.result.gross_field_${test.grossField}`) : ''}</p>
 		{/if}
 
 		<section class="card">
