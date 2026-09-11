@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { GrossCheckPoint } from '$lib/psychophysics/indices';
 	/**
 	 * Everything-in-one-place summary for a suprathreshold screening result: counts, clusters, the
 	 * (lower-bound, never invented) deviation index, blind-spot status, reliability, anchor, grid and
@@ -29,6 +30,8 @@
 		tier: Tier;
 		abortReason: AbortReason | null;
 		grossField: GrossFieldStatus | null;
+		/** Per-point gross check outcomes, when the check ran. */
+		gross?: readonly GrossCheckPoint[];
 		cF: number;
 		anchorStatus: AnchorStatus;
 		blindSpotXY: { x: number; y: number };
@@ -101,6 +104,18 @@
 	{/if}
 
 	<dl>
+		{#if result.abortReason === 'demo_failed'}
+			<dt>{t('operator.result.gross_check_label')}</dt>
+			<dd class="warning" data-testid="summary-gross">
+				{t('operator.result.gross_check_main_not_run')}
+				{#if result.gross && result.gross.length}
+					{t('operator.result.gross_check_counts', { seen: result.gross.filter((g) => g.status === 'seen').length, total: result.gross.length })}
+				{/if}
+				{#if result.grossField}
+					{t(`operator.result.gross_field_${result.grossField}`)}
+				{/if}
+			</dd>
+		{/if}
 		<dt>{t('operator.result.counts_normal')}</dt>
 		<dd>{idx.normal}</dd>
 

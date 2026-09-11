@@ -25,9 +25,10 @@
 	import { syncNow } from '$lib/offline/sync';
 
 	import { actionSentence } from '$lib/psychophysics/classification';
+	import { interpretField } from '$lib/psychophysics/interpretation';
 	import { computeGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
 	import { expectedBlindSpot, fitGridToScreen, gridForVariant, type GridFit } from '$lib/psychophysics/grid';
-	import { screeningLevelsFromPresentations, type PointLevel } from '$lib/psychophysics/indices';
+	import { grossCheckPoints, screeningLevelsFromPresentations, type GrossCheckPoint, type PointLevel } from '$lib/psychophysics/indices';
 	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
 	import { createRng, randomSeed } from '$lib/psychophysics/rng';
 	import { TestRunner } from '$lib/psychophysics/runner';
@@ -309,6 +310,8 @@
 	/** Per-point screening level recovered from the completed run's presentations, for the result
 	 * step's dB-equivalent numbers mode and `FieldSummary`'s deviation index (see `indices.ts`). */
 	let resultLevels = $state<Map<string, PointLevel>>(new Map());
+	let resultGross = $state<GrossCheckPoint[]>([]);
+	let resultInterpretation = $state('');
 	let resultDurationS = $state<number | undefined>(undefined);
 	let mapMode = $state<'symbols' | 'numbers'>('symbols');
 
@@ -531,6 +534,8 @@
 		result = r;
 		resultEye = eye;
 		resultLevels = screeningLevelsFromPresentations(runner.presentations);
+		resultGross = grossCheckPoints(runner.presentations);
+		resultInterpretation = interpretField({ eye, points: runner.opts.points, results: r.points, clusters: r.clusters, presentations: runner.presentations, abortReason: r.abortReason }).summary;
 		const completedAt = new Date().toISOString();
 		const durationS = (new Date(completedAt).getTime() - new Date(sessionStartedAt).getTime()) / 1000;
 		resultDurationS = durationS;
@@ -667,7 +672,8 @@
 			gridVariant: result.gridVariant,
 			omittedPoints: result.omittedPoints
 		}
-	);
+	);	const resultSummaryWithGross = $derived(resultSummary ? { ...resultSummary, gross: resultGross } : null);
+
 </script>
 
 {#if loadingPatient}
@@ -912,12 +918,14 @@
 				blindSpotXy={result.blindSpotXY}
 				blindSpotStatus={result.blindSpotStatus}
 				levels={resultLevels}
+				gross={resultGross}
 				mode={mapMode}
 				testid="result-point-map"
 			/>
-			<MapLegend />
+			<MapLegend gross={resultGross.length > 0} />
+			<p class="interpretation" data-testid="result-interpretation">{resultInterpretation}</p>
 
-			<FieldSummary result={resultSummary} levels={resultLevels} durationS={resultDurationS} configVersion={result.configVersion} />
+			{#if resultSummaryWithGross}<FieldSummary result={resultSummaryWithGross} levels={resultLevels} durationS={resultDurationS} configVersion={result.configVersion} />{/if}
 
 			<div class="actions">
 				<button type="button" data-testid="result-next-eye" onclick={continueOtherEye}>{t('operator.result.next_eye')}</button>

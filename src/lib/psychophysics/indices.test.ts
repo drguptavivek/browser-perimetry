@@ -43,3 +43,21 @@ describe('field indices', () => {
 		expect(idx.clampedPoints).toBe(run.runner.plan!.clampedHighCount);
 	});
 });
+
+describe('gross check points', () => {
+	it('summarises the gross field check per point and is empty when it did not run', async () => {
+		const { grossCheckPoints } = await import('./indices');
+		const { simulateTest } = await import('./simulation/harness');
+		const { FIELDS } = await import('./fixtures/fields');
+		const normal = simulateTest({ field: FIELDS.normal, seed: 2 });
+		expect(grossCheckPoints(normal.runner.presentations)).toHaveLength(0);
+		const hemi = simulateTest({ field: FIELDS.hemianopia, seed: 7000 }); // fails the demo (see harness.test)
+		const g = grossCheckPoints(hemi.runner.presentations);
+		if (hemi.result.abortReason === 'demo_failed') {
+			expect(g).toHaveLength(12);
+			expect(g.every((p) => p.shown === 2)).toBe(true);
+			expect(g.filter((p) => p.xDeg > 0).every((p) => p.status === 'missed')).toBe(true);
+			expect(g.filter((p) => p.xDeg < 0 && p.status === 'seen').length).toBeGreaterThanOrEqual(4);
+		}
+	});
+});

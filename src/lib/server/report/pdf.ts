@@ -12,7 +12,8 @@ import PDFDocument from 'pdfkit';
 import { TIER_ACTION, assessReliability, findClusters } from '../../psychophysics/classification';
 import { blindSpotAdjacentIds, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
 import { computeIndices, contrastToDb, type PointLevel } from '../../psychophysics/indices';
-import { screeningLevelsFromPresentations } from '../../psychophysics/indices';
+import { grossCheckPoints, screeningLevelsFromPresentations } from '../../psychophysics/indices';
+import { interpretField } from '../../psychophysics/interpretation';
 import type { BlindSpotStatus, Confidence, PointClassification } from '../../psychophysics/types';
 import type { PatientRecord, PointResultRow, PresentationRow, SessionCheckRecord, SiteRecord, TestRecord } from '../../domain';
 
@@ -273,7 +274,27 @@ function drawPointMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, leve
 	const bsy = centerY - test.blindSpotXy.y * scale;
 	drawBlindSpot(doc, bsx, bsy, scale, test.blindSpotStatus);
 
+	// Gross field check (after a failed demonstration): large size-V marks over the untested grid.
+	const gross = grossCheckPoints(data.presentations);
+	const GROSS_BLUE = '#1f4e9c';
+	for (const g of gross) {
+		const gx = centerX + g.xDeg * scale;
+		const gy = centerY - g.yDeg * scale;
+		const r = 2.4 * scale;
+		doc.save();
+		if (g.status === 'missed') doc.rect(gx - r, gy - r, 2 * r, 2 * r).fillColor(GROSS_BLUE).fill();
+		else if (g.status === 'partial') {
+			doc.path(`M ${gx} ${gy - r} A ${r} ${r} 0 0 0 ${gx} ${gy + r} Z`).fillColor(GROSS_BLUE).fill();
+			doc.circle(gx, gy, r).lineWidth(1.2).strokeColor(GROSS_BLUE).stroke();
+		} else doc.circle(gx, gy, r).lineWidth(1.2).strokeColor(GROSS_BLUE).stroke();
+		doc.restore();
+	}
+
 	drawLegend(doc, PAGE.margin + boxSize + 20, y);
+	if (gross.length) {
+		const seen = gross.filter((g) => g.status === 'seen').length;
+		doc.fontSize(8).fillColor(GROSS_BLUE).text(`Gross field check (demonstration failed, main test not run): ${seen} of ${gross.length} large spots seen. Circle = seen, square = not seen.`, PAGE.margin + boxSize + 20, y + 110, { width: PAGE.width - PAGE.margin * 2 - boxSize - 20 });
+	}
 
 	return y + boxSize + 24;
 }
@@ -506,6 +527,12 @@ export async function renderReportPdf(data: ReportData): Promise<Buffer> {
 	let y = drawHeader(doc, data);
 	y = drawTierBadge(doc, data.test, y);
 	y = drawPointMap(doc, data, y, levels);
+	{
+		const pts = gridForVariant(data.test.eye, data.test.gridVariant).filter((p) => !data.test.omittedPoints.includes(p.id));
+		const text = interpretField({ eye: data.test.eye, points: pts, results: data.pointResults, clusters: findClusters(data.pointResults, pts), presentations: data.presentations, abortReason: data.test.abortReason }).summary;
+		doc.fontSize(9.5).fillColor(INK).text(text, PAGE.margin, y, { width: PAGE.width - PAGE.margin * 2 });
+		y = doc.y + 10;
+	}
 	y = ensureSpace(doc, y, 300);
 	y = drawNumbersMap(doc, data, y, levels);
 	y = drawFieldSummaryTable(doc, data, y, levels);

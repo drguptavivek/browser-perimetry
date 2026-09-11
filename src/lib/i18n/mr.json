@@ -156,7 +156,12 @@
       "omitted_points_label": "Omitted points",
       "omitted_points_none": "None",
       "duration_label": "Duration",
-      "config_version_label": "Config version"
+      "config_version_label": "Config version",
+      "legend_gross_seen": "ढोबळ तपासणी (मोठा तेजस्वी ठिपका): दिसला",
+      "legend_gross_missed": "ढोबळ तपासणी: दिसला नाही",
+      "gross_check_label": "ढोबळ दृष्टिक्षेत्र तपासणी",
+      "gross_check_main_not_run": "प्रात्यक्षिक अयशस्वी झाले, त्यामुळे मुख्य चाचणी झाली नाही; नकाशा ढोबळ तपासणी दाखवतो (कमाल कॉन्ट्रास्टवर 12 मोठे ठिपके, प्रत्येक दोनदा).",
+      "gross_check_counts": "{total} पैकी {seen} ठिपके दिसले."
     }
   }
 }

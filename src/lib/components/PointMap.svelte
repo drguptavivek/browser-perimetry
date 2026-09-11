@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { GrossCheckPoint } from '$lib/psychophysics/indices';
 	/**
 	 * Visual-field-layout SVG of one eye's 24-2 grid. For OD, temporal is screen-right; `gridForEye`
 	 * already mirrors OS so the same viewBox works for both eyes without special-casing here.
@@ -33,6 +34,7 @@
 		blindSpotXy,
 		blindSpotStatus = 'mapped',
 		levels,
+		gross = [],
 		mode = 'symbols',
 		showLegend = false,
 		size,
@@ -45,6 +47,8 @@
 		blindSpotXy?: { x: number; y: number };
 		blindSpotStatus?: BlindSpotStatus;
 		levels?: Map<string, PointLevel>;
+		/** Gross field check outcomes (after a failed demonstration): drawn as large size-V marks over the untested grid. */
+		gross?: readonly GrossCheckPoint[];
 		mode?: 'symbols' | 'numbers';
 		showLegend?: boolean;
 		size?: number;
@@ -56,6 +60,8 @@
 	const R_NORMAL = 1.5;
 	const R_RELATIVE = 1.5;
 	const HALF_ABSOLUTE = 1.5; // square side 3.0
+	/** Gross-check marks: the size V-equivalent spot is 1.72 deg across; drawn larger so the coarse 12-point map reads at a glance. */
+	const R_GROSS = 2.4;
 	const R_UNTESTED = 0.5;
 	const CROSS_ARM = 1.1;
 	const SUPPLEMENT_SCALE = 0.6;
@@ -199,6 +205,19 @@
 			{/if}
 		{/each}
 
+		{#each gross as g (g.pointId)}
+			{#if g.status === 'seen'}
+				<circle class="pm-gross pm-gross-seen" cx={g.xDeg} cy={-g.yDeg} r={R_GROSS} />
+			{:else if g.status === 'missed'}
+				<rect class="pm-gross pm-gross-missed" x={g.xDeg - R_GROSS} y={-g.yDeg - R_GROSS} width={2 * R_GROSS} height={2 * R_GROSS} />
+			{:else}
+				<g>
+					<path class="pm-gross pm-gross-missed" d={`M ${g.xDeg} ${-g.yDeg - R_GROSS} A ${R_GROSS} ${R_GROSS} 0 0 0 ${g.xDeg} ${-g.yDeg + R_GROSS} Z`} />
+					<circle class="pm-gross pm-gross-seen" cx={g.xDeg} cy={-g.yDeg} r={R_GROSS} />
+				</g>
+			{/if}
+		{/each}
+
 		<text class="pm-axis-label" x={temporalSide * 30} y="1">T</text>
 		<text class="pm-axis-label" x={-temporalSide * 30} y="1">N</text>
 		<text class="pm-axis-label" x="0" y="-27">S</text>
@@ -265,6 +284,17 @@
 
 	.pm-absolute-fill {
 		stroke: none;
+	}
+
+	.pm-gross-seen {
+		fill: none;
+		stroke: #1f4e9c;
+		stroke-width: 0.6;
+	}
+	.pm-gross-missed {
+		fill: #1f4e9c;
+		stroke: #1f4e9c;
+		stroke-width: 0.5;
 	}
 
 	.pm-untested {

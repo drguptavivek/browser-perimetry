@@ -156,7 +156,12 @@
       "omitted_points_label": "Omitted points",
       "omitted_points_none": "None",
       "duration_label": "Duration",
-      "config_version_label": "Config version"
+      "config_version_label": "Config version",
+      "legend_gross_seen": "मोटी जाँच (बड़ा चमकीला बिंदु): दिखा",
+      "legend_gross_missed": "मोटी जाँच: नहीं दिखा",
+      "gross_check_label": "मोटी दृष्टि-क्षेत्र जाँच",
+      "gross_check_main_not_run": "प्रदर्शन विफल रहा, इसलिए मुख्य परीक्षण नहीं चला; मानचित्र मोटी जाँच दिखाता है (अधिकतम कंट्रास्ट पर 12 बड़े बिंदु, प्रत्येक दो बार)।",
+      "gross_check_counts": "{total} में से {seen} बिंदु दिखे।"
     }
   }
 }

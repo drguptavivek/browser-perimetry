@@ -87,3 +87,26 @@ export function computeIndices(
 	idx.deviationLowerBoundDb = tested && lossSum > 0 ? -Math.round((lossSum / tested) * 10) / 10 : 0;
 	return idx;
 }
+
+export interface GrossCheckPoint {
+	pointId: string;
+	xDeg: number;
+	yDeg: number;
+	shown: number;
+	hits: number;
+	/** seen on every presentation / on none / on some. */
+	status: 'seen' | 'missed' | 'partial';
+}
+
+/** Per-point outcome of the gross field check (runs only after a failed demonstration); empty when it did not run. */
+export function grossCheckPoints(presentations: readonly Pick<PresentationRecord, 'kind' | 'pointId' | 'xDeg' | 'yDeg' | 'responseMs'>[]): GrossCheckPoint[] {
+	const byId = new Map<string, GrossCheckPoint>();
+	for (const p of presentations) {
+		if (p.kind !== 'gross_check' || !p.pointId) continue;
+		const cur = byId.get(p.pointId) ?? { pointId: p.pointId, xDeg: p.xDeg, yDeg: p.yDeg, shown: 0, hits: 0, status: 'missed' as const };
+		cur.shown++;
+		if (p.responseMs !== null) cur.hits++;
+		byId.set(p.pointId, cur);
+	}
+	return [...byId.values()].map((g) => ({ ...g, status: g.hits === g.shown ? 'seen' : g.hits === 0 ? 'missed' : 'partial' }));
+}

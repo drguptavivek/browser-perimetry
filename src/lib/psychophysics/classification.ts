@@ -163,7 +163,35 @@ export function countablePoints(results: readonly PointResult[], cfg: ConfigBund
  * presses carry no spatial information (at least fp_min_count presses, so one stray press does not void the
  * check). Anything else is no_signal.
  */
-export function classifyGrossField(presentations: readonly PresentationRecord[], cfg: ConfigBundle = DEFAULT_CONFIG): GrossFieldStatus | null {
+export type GrossRegion =
+	| 'left_half'
+	| 'right_half'
+	| 'upper_half'
+	| 'lower_half'
+	| 'quadrant_UL'
+	| 'quadrant_UR'
+	| 'quadrant_LL'
+	| 'quadrant_LR'
+	| 'outer_ring'
+	| 'central_island_only';
+
+export interface GrossAnalysis {
+	status: GrossFieldStatus;
+	/** The coherent missed region behind a severe_loss verdict (screen frame: left/right as seen by the patient). */
+	region: GrossRegion | null;
+	seen: number;
+	total: number;
+}
+
+/** The subset of a presentation row the gross analysis needs (client records and server rows both satisfy it). */
+export type GrossRowLike = Pick<PresentationRecord, 'kind' | 'pointId' | 'seq' | 'xDeg' | 'yDeg' | 'responseMs'>;
+
+export function classifyGrossField(presentations: readonly GrossRowLike[], cfg: ConfigBundle = DEFAULT_CONFIG): GrossFieldStatus | null {
+	return analyseGrossField(presentations, cfg)?.status ?? null;
+}
+
+/** Full gross-check analysis: verdict plus the missed region that produced it. */
+export function analyseGrossField(presentations: readonly GrossRowLike[], cfg: ConfigBundle = DEFAULT_CONFIG): GrossAnalysis | null {
 	const rows = presentations.filter((r) => r.kind === 'gross_check' && r.pointId);
 	if (rows.length === 0) return null;
 	const g = cfg.protocol.gross_field;
@@ -183,24 +211,31 @@ export function classifyGrossField(presentations: readonly PresentationRecord[],
 	}
 	const pts = [...byPoint.values()].map((p) => ({ x: p.x, y: p.y, seen: p.hits === p.shown }));
 	const seen = pts.filter((p) => p.seen).length;
-	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return 'no_signal'; // presses carry no spatial information
-	if (seen >= g.understood_min_seen) return 'task_not_understood';
+	const total = pts.length;
+	const verdict = (status: GrossFieldStatus, region: GrossRegion | null = null): GrossAnalysis => ({ status, region, seen, total });
+	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return verdict('no_signal'); // presses carry no spatial information
+	if (seen >= g.understood_min_seen) return verdict('task_not_understood');
 	type P = { x: number; y: number; seen: boolean };
 	const missedIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && !p.seen).length;
 	const seenIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && p.seen).length;
-	const halves: [(p: P) => boolean, (p: P) => boolean][] = [
-		[(p) => p.x < 0, (p) => p.x > 0],
-		[(p) => p.x > 0, (p) => p.x < 0],
-		[(p) => p.y > 0, (p) => p.y < 0],
-		[(p) => p.y < 0, (p) => p.y > 0]
+	const halves: [GrossRegion, (p: P) => boolean, (p: P) => boolean][] = [
+		['left_half', (p) => p.x < 0, (p) => p.x > 0],
+		['right_half', (p) => p.x > 0, (p) => p.x < 0],
+		['upper_half', (p) => p.y > 0, (p) => p.y < 0],
+		['lower_half', (p) => p.y < 0, (p) => p.y > 0]
 	];
-	for (const [half, opposite] of halves) {
-		if (missedIn(half) >= g.half_missed_min && seenIn(opposite) >= g.opposite_half_seen_min) return 'severe_loss';
+	for (const [region, half, opposite] of halves) {
+		if (missedIn(half) >= g.half_missed_min && seenIn(opposite) >= g.opposite_half_seen_min) return verdict('severe_loss', region);
 	}
-	const quadrants: ((p: P) => boolean)[] = [(p) => p.x < 0 && p.y > 0, (p) => p.x > 0 && p.y > 0, (p) => p.x < 0 && p.y < 0, (p) => p.x > 0 && p.y < 0];
-	for (const q of quadrants) {
-		const total = pts.filter(q).length;
-		if (total > 0 && missedIn(q) === total && seenIn((p) => !q(p)) >= g.quadrant_other_seen_min) return 'severe_loss';
+	const quadrants: [GrossRegion, (p: P) => boolean][] = [
+		['quadrant_UL', (p) => p.x < 0 && p.y > 0],
+		['quadrant_UR', (p) => p.x > 0 && p.y > 0],
+		['quadrant_LL', (p) => p.x < 0 && p.y < 0],
+		['quadrant_LR', (p) => p.x > 0 && p.y < 0]
+	];
+	for (const [region, q] of quadrants) {
+		const qTotal = pts.filter(q).length;
+		if (qTotal > 0 && missedIn(q) === qTotal && seenIn((p) => !q(p)) >= g.quadrant_other_seen_min) return verdict('severe_loss', region);
 	}
 	// Concentric loss: everything beyond a ring boundary missed while everything inside it is seen.
 	const eccs = [...new Set(pts.map((p) => Math.round(Math.hypot(p.x, p.y) * 100) / 100))].sort((a, b) => a - b);
@@ -212,13 +247,13 @@ export function classifyGrossField(presentations: readonly PresentationRecord[],
 		const innerTotal = pts.filter(inner).length;
 		if (k === eccs.length - 1) {
 			// Outermost ring only: all missed, most of the inside seen.
-			if (missedIn(outer) === outerTotal && seenIn(inner) >= g.ring_missed_all_inner_seen_min) return 'severe_loss';
+			if (missedIn(outer) === outerTotal && seenIn(inner) >= g.ring_missed_all_inner_seen_min) return verdict('severe_loss', 'outer_ring');
 		} else {
 			// Central island: the inside seen (one lapse tolerated), at most one stray hit outside.
-			if (seenIn(inner) >= innerTotal - 1 && missedIn(outer) >= outerTotal - 1) return 'severe_loss';
+			if (seenIn(inner) >= innerTotal - 1 && missedIn(outer) >= outerTotal - 1) return verdict('severe_loss', 'central_island_only');
 		}
 	}
-	return 'no_signal';
+	return verdict('no_signal');
 }
 
 /**

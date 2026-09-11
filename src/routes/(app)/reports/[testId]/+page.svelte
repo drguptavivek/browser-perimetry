@@ -14,7 +14,8 @@
 	import TierBadge from '$lib/components/TierBadge.svelte';
 	import { assessReliability, findClusters } from '$lib/psychophysics/classification';
 	import { gridForVariant } from '$lib/psychophysics/grid';
-	import { screeningLevelsFromPresentations } from '$lib/psychophysics/indices';
+	import { grossCheckPoints, screeningLevelsFromPresentations } from '$lib/psychophysics/indices';
+	import { interpretField } from '$lib/psychophysics/interpretation';
 	import type { PatientRecord, TestBundle } from '$lib/domain';
 
 	let bundle = $state<TestBundle | null>(null);
@@ -106,6 +107,14 @@
 	});
 
 	const levels = $derived(bundle ? screeningLevelsFromPresentations(bundle.presentations) : new Map());
+	const grossPoints = $derived(bundle ? grossCheckPoints(bundle.presentations) : []);
+	const interpretation = $derived.by(() => {
+		const b = bundle;
+		if (!b) return '';
+		const points = gridForVariant(b.test.eye, b.test.gridVariant).filter((p) => !b.test.omittedPoints.includes(p.id));
+		const results = b.pointResults;
+		return interpretField({ eye: b.test.eye, points, results, clusters: findClusters(results, points), presentations: b.presentations, abortReason: b.test.abortReason }).summary;
+	});
 </script>
 
 <svelte:head>
@@ -171,9 +180,11 @@
 				blindSpotXy={test.blindSpotXy}
 				blindSpotStatus={test.blindSpotStatus}
 				{levels}
+				gross={grossPoints}
 				mode={mapMode}
 			/>
-			<MapLegend />
+			<MapLegend gross={grossPoints.length > 0} />
+			<p class="interpretation" data-testid="report-interpretation">{interpretation}</p>
 		</section>
 
 		<section class="card">
@@ -194,7 +205,7 @@
 
 		{#if resultLike}
 			<section class="card">
-				<FieldSummary result={resultLike} {levels} durationS={test.durationS} configVersion={test.configVersion} />
+				<FieldSummary result={{ ...resultLike, gross: grossPoints }} {levels} durationS={test.durationS} configVersion={test.configVersion} />
 			</section>
 		{/if}
 

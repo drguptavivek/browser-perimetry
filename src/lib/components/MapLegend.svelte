@@ -8,7 +8,7 @@
 	 */
 	import { t } from '$lib/i18n';
 
-	let { testid }: { testid?: string } = $props();
+	let { testid, gross = false }: { testid?: string; /** Show the gross-field-check rows. */ gross?: boolean } = $props();
 </script>
 
 <ul class="map-legend" data-testid={testid}>
@@ -39,6 +39,16 @@
 		<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" class="legend-excluded" /></svg>
 		<span>{t('operator.result.legend_not_counted')}</span>
 	</li>
+	{#if gross}
+		<li>
+			<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" class="legend-gross-seen" /></svg>
+			<span>{t('operator.result.legend_gross_seen')}</span>
+		</li>
+		<li>
+			<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" class="legend-gross-missed" /></svg>
+			<span>{t('operator.result.legend_gross_missed')}</span>
+		</li>
+	{/if}
 </ul>
 
 <style>
@@ -55,6 +65,15 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-1, 4px);
+	}
+
+	.legend-gross-seen {
+		fill: none;
+		stroke: #1f4e9c;
+		stroke-width: 2;
+	}
+	.legend-gross-missed {
+		fill: #1f4e9c;
 	}
 
 	.legend-swatch {

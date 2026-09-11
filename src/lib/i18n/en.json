@@ -156,7 +156,12 @@
       "omitted_points_label": "Omitted points",
       "omitted_points_none": "None",
       "duration_label": "Duration",
-      "config_version_label": "Config version"
+      "config_version_label": "Config version",
+      "legend_gross_seen": "Gross check (large bright spot): seen",
+      "legend_gross_missed": "Gross check: not seen",
+      "gross_check_label": "Gross field check",
+      "gross_check_main_not_run": "The demonstration failed, so the main test did not run; the map shows the gross field check (12 large spots at maximum contrast, each shown twice).",
+      "gross_check_counts": "{seen} of {total} points seen."
     }
   }
 }

@@ -32,9 +32,13 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		await page.goto('/login');
 	});
 
-	await test.step('go offline and log in again from the cached credential', async () => {
+	await test.step('go offline; the stored session keeps the operator signed in, and a fresh offline login also works', async () => {
 		await context.setOffline(true);
 		await page.reload();
+		await expect(page.locator(tid(testid.homeRegister))).toBeVisible({ timeout: 30_000 });
+		// Sign out and back in while offline: the cached argon2id hash must accept the password with no server.
+		await page.getByRole('button', { name: /log out/i }).click();
+		await expect(page).toHaveURL(/\/login/);
 		await page.locator(tid(testid.loginUsername)).fill('tech');
 		await page.locator(tid(testid.loginPassword)).fill('tech123');
 		await page.locator(tid(testid.loginSubmit)).click();
