@@ -28,9 +28,10 @@ async function runOneSimTest(page: import('@playwright/test').Page, uhidSuffix: 
 	await page.locator(tid(testid.patientSave)).click();
 
 	await page.locator(tid(testid.startTestOD)).click();
+	await page.waitForURL(/\/test\//);
 	const url = new URL(page.url());
 	url.searchParams.set('sim', '1');
-		url.searchParams.set('fast', '1');
+	url.searchParams.set('fast', '1');
 	await page.goto(url.pathname + url.search);
 	await expect(page.locator(tid(testid.testCanvas))).toBeVisible({ timeout: 30_000 });
 	await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 240_000 });

@@ -204,6 +204,7 @@ export async function currentUser(): Promise<CurrentUser | null> {
 			/* server unreachable despite navigator.onLine; fall back to the cached session */
 		}
 	}
+	if (!session) return null;
 	return { user: session.user, offline: true };
 }
 
