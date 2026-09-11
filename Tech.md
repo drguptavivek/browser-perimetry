@@ -98,7 +98,14 @@ the contract. Playwright is pinned to a release whose browser builds are already
 - `.env.example` could not be written from the automated session because of a permission rule on `.env*`
   paths; the variables are documented above and in `docker-compose.yml`.
 
-## 7. Known limitations (see the decision log for numbers)
+## 7. External audit
+
+`docs/glm_adit.md` is an independent code audit (GLM 5.3, 2026-09-11) with a disposition table at the end:
+all HIGH findings and the clinically relevant MEDIUM ones are fixed; the open items (conflict retry and
+per-entity sync queue, operator-UI localisation, Postgres runtime driver, large-bundle chunked inserts,
+byte-deterministic PDF) are listed there as the next work.
+
+## 8. Known limitations (see the decision log for numbers)
 
 - The hill-of-vision table is a placeholder until the normative study; peripheral points still sit near the
   device limit for healthy eyes over 70.
