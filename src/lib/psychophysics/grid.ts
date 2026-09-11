@@ -48,7 +48,8 @@ export function gridForEye(eye: Eye, grid: GridConfig = DEFAULT_CONFIG.grid, opt
 
 /** Grid for a recorded test, from its stored grid variant. */
 export function gridForVariant(eye: Eye, variant: GridVariant, grid: GridConfig = DEFAULT_CONFIG.grid): EyePoint[] {
-	return gridForEye(eye, grid, { central: variant.startsWith('24-2C') });
+	const central = variant.startsWith('24-2C') || variant.startsWith('24-2-custom-central');
+	return gridForEye(eye, grid, { central });
 }
 
 export interface GridFit {
@@ -71,8 +72,10 @@ export function fitGridToScreen(
 	const margin = stimulusDiameterDeg / 2;
 	const points = all.filter((p) => fitsOnScreen(geom, p.x, p.y, margin));
 	const omitted = all.filter((p) => !points.includes(p)).map((p) => p.id);
-	const base = central ? '24-2C' : '24-2';
-	return { variant: omitted.length ? `${base}-reduced` : base, points, omitted };
+	// The ten-point extension is deliberately named as a custom protocol. Keep accepting the historical
+	// 24-2C labels when reading old records, but do not imply manufacturer equivalence for new tests.
+	const base = central ? ('24-2-custom-central' as GridVariant) : ('24-2' as GridVariant);
+	return { variant: omitted.length ? (`${base}-reduced` as GridVariant) : base, points, omitted };
 }
 
 /**

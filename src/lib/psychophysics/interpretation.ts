@@ -43,12 +43,12 @@ function describeGrossRegion(region: GrossRegion, eye: Eye): Interpretation {
 		case 'left_half':
 		case 'right_half': {
 			const s = side(eye, region === 'left_half' ? 'left' : 'right');
-			return { pattern: 'gross_hemianopic', summary: `The whole ${s} half of the field was not seen while the ${s === 'nasal' ? 'temporal' : 'nasal'} half was: a pattern consistent with a hemianopia respecting the vertical meridian.` };
+			return { pattern: 'gross_hemianopic', summary: `Repeated misses in the ${s} half, with consistent responses in the ${s === 'nasal' ? 'temporal' : 'nasal'} half: a pattern suggestive of hemianopic loss.` };
 		}
 		case 'upper_half':
 		case 'lower_half': {
 			const v = region === 'upper_half' ? 'superior' : 'inferior';
-			return { pattern: 'gross_altitudinal', summary: `The whole ${v} half of the field was not seen while the ${v === 'superior' ? 'inferior' : 'superior'} half was: an altitudinal pattern respecting the horizontal meridian.` };
+			return { pattern: 'gross_altitudinal', summary: `Repeated misses in the ${v} half, with consistent responses in the ${v === 'superior' ? 'inferior' : 'superior'} half: a pattern suggestive of altitudinal loss.` };
 		}
 		case 'quadrant_UL':
 		case 'quadrant_UR':
@@ -56,7 +56,7 @@ function describeGrossRegion(region: GrossRegion, eye: Eye): Interpretation {
 		case 'quadrant_LR': {
 			const v = region.endsWith('UL') || region.endsWith('UR') ? 'superior' : 'inferior';
 			const h = side(eye, region.endsWith('L') ? 'left' : 'right');
-			return { pattern: 'gross_quadrantanopic', summary: `The ${v} ${h} quadrant was not seen while the rest of the field was: a quadrantanopic pattern.` };
+			return { pattern: 'gross_quadrantanopic', summary: `The ${v} ${h} quadrant was repeatedly missed with consistent responses elsewhere: a quadrantanopic pattern.` };
 		}
 		case 'outer_ring':
 			return { pattern: 'gross_peripheral', summary: 'The outer points were not seen while the central field was: a pattern consistent with peripheral constriction.' };
@@ -83,15 +83,16 @@ export function interpretField(
 	cfg: ConfigBundle = DEFAULT_CONFIG
 ): Interpretation {
 	const { eye, points, results, clusters, presentations, abortReason } = args;
-	if (abortReason === 'demo_failed') {
+	if (abortReason === 'demo_failed' || abortReason === 'gross_recheck') {
+		const intro = abortReason === 'gross_recheck' ? 'The linked gross recovery check found: ' : GROSS_INTRO;
 		const g = analyseGrossField(presentations, cfg);
-		if (!g) return { pattern: 'not_interpretable', summary: 'The demonstration failed and no gross field check was recorded.' };
+		if (!g) return { pattern: 'not_interpretable', summary: 'No complete gross field evidence was recorded; the assessment remains unresolved.' };
 		if (g.status === 'severe_loss' && g.region) {
 			const d = describeGrossRegion(g.region, eye);
-			return { pattern: d.pattern, summary: GROSS_INTRO + d.summary.charAt(0).toLowerCase() + d.summary.slice(1) + ` (${g.seen} of ${g.total} spots seen.)` };
+			return { pattern: d.pattern, summary: intro + d.summary.charAt(0).toLowerCase() + d.summary.slice(1) + ` (${g.seen} of ${g.total} spots consistently seen.)` };
 		}
-		if (g.status === 'task_not_understood') return { pattern: 'not_interpretable', summary: GROSS_INTRO + `${g.seen} of ${g.total} large spots were seen, so the spots were visible and the demonstration failure was about the task. Repeat the demonstration once today.` };
-		return { pattern: 'not_interpretable', summary: GROSS_INTRO + `no usable pattern (${g.seen} of ${g.total} spots seen). Repeat the demonstration once today; if it fails again, treat as possible severe loss and refer for formal perimetry.` };
+		if (g.status === 'task_not_understood') return { pattern: 'not_interpretable', summary: intro + `${g.seen} of ${g.total} large spots consistently seen. This demonstrates responses to coarse stimuli, not a normal standard field; the original assessment remains unresolved.` };
+		return { pattern: 'not_interpretable', summary: intro + `no usable pattern (${g.seen} of ${g.total} spots consistently seen). Profound loss cannot be excluded. Arrange formal assessment if unresolved after recovery.` };
 	}
 	if (abortReason) return { pattern: 'not_interpretable', summary: 'The test was not completed, so the field cannot be interpreted.' };
 

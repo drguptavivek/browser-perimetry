@@ -70,6 +70,7 @@ export const patient = sqliteTable(
 export const sessionCheck = sqliteTable('session_check', {
 	id: text('id').primaryKey(),
 	deviceId: text('device_id').notNull().references(() => device.id),
+	displayId: text('display_id'),
 	technicianId: text('technician_id').notNull().references(() => user.id),
 	gamma1: real('gamma_1').notNull(),
 	gamma2: real('gamma_2').notNull(),
@@ -95,6 +96,8 @@ export const test = sqliteTable(
 		fixationTarget: text('fixation_target').notNull(),
 		gridVariant: text('grid_variant').notNull(),
 		omittedPoints: text('omitted_points').notNull(), // JSON string[]
+		displayGeometry: text('display_geometry'), // JSON immutable delivered geometry
+		repeatOfTestId: text('repeat_of_test_id').unique(),
 		viewingDistanceMm: integer('viewing_distance_mm').notNull(),
 		backgroundFraction: real('background_fraction').notNull(),
 		cMaxDevice: real('c_max_device').notNull(),

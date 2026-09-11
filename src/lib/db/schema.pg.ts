@@ -69,6 +69,7 @@ export const patient = pgTable(
 export const sessionCheck = pgTable('session_check', {
 	id: text('id').primaryKey(),
 	deviceId: text('device_id').notNull().references(() => device.id),
+	displayId: text('display_id'),
 	technicianId: text('technician_id').notNull().references(() => user.id),
 	gamma1: doublePrecision('gamma_1').notNull(),
 	gamma2: doublePrecision('gamma_2').notNull(),
@@ -94,6 +95,8 @@ export const test = pgTable(
 		fixationTarget: text('fixation_target').notNull(),
 		gridVariant: text('grid_variant').notNull(),
 		omittedPoints: text('omitted_points').notNull(), // JSON string[]
+		displayGeometry: text('display_geometry'), // JSON immutable delivered geometry
+		repeatOfTestId: text('repeat_of_test_id').unique(),
 		viewingDistanceMm: integer('viewing_distance_mm').notNull(),
 		backgroundFraction: doublePrecision('background_fraction').notNull(),
 		cMaxDevice: doublePrecision('c_max_device').notNull(),

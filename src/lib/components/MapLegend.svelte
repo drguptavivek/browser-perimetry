@@ -48,6 +48,10 @@
 			<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" class="legend-gross-missed" /></svg>
 			<span>{t('operator.result.legend_gross_missed')}</span>
 		</li>
+		<li>
+			<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><path d="M10,3 A7,7 0 0,0 10,17 Z" class="legend-gross-missed" /><circle cx="10" cy="10" r="7" class="legend-gross-seen" /></svg>
+			<span>{t('operator.result.legend_gross_partial')}</span>
+		</li>
 	{/if}
 </ul>
 

@@ -30,7 +30,7 @@ interface PointState {
  * Pass 2: missed points again at the screening level; missed twice -> C_max. Points seen in pass 1 whose
  * 8-neighbours include >= 2 misses are also re-presented (a single lucky hit is re-checked); such a point
  * also needs two screening misses before escalation to C_max.
- * Reliability trials interleave: fixation check every 5th-8th trial, 8 % blank catches, 6 % false-negative checks.
+ * Reliability trials interleave at the configured fixation, blank-catch and false-negative rates.
  */
 export class MainPhase {
 	private states = new Map<string, PointState>();
@@ -124,6 +124,24 @@ export class MainPhase {
 		else this.pass2Queue.push(s.point);
 	}
 
+	/**
+	 * False-negative checks are only useful when the patient has shown a stable response at the
+	 * screening level and there is a genuinely brighter level to present.  In particular, do not
+	 * reuse a point after a later screening miss: that would turn a contradictory response into a
+	 * false-negative failure and make a real defect look like inattention.
+	 */
+	private fnEligible(): PointState[] {
+		const increment = this.cfg.protocol.reliability_trials.fn_check_increment_log;
+		return [...this.states.values()].filter((s) => {
+			if (!s.screenSeen || s.screenMisses > 0 || s.cmaxResult !== null || s.screenPresentations === 0) return false;
+			const level = this.levels.get(s.point.id);
+			if (!level || !Number.isFinite(level.contrast) || !Number.isFinite(increment) || increment <= 0) return false;
+			// raiseContrast() clamps at C_max.  A clamped result is not a deliverable FN stimulus.
+			const raised = level.contrast * Math.pow(10, increment);
+			return raised > level.contrast + 1e-9 && raised <= this.cfg.protocol.c_max_device + 1e-9;
+		});
+	}
+
 	nextTrial(): MainTrialSpec | null {
 		if (this.done || this.pending) return this.pending;
 		const r = this.cfg.protocol.reliability_trials;
@@ -134,10 +152,13 @@ export class MainPhase {
 			const draw = this.rng.next();
 			if (draw < r.fp_catch_rate) {
 				spec = { kind: 'fp_catch', point: null, x: 0, y: 0, contrast: null, passNumber: this.pass, classificationPass: null };
-			} else if (draw < r.fp_catch_rate + r.fn_check_rate && this.seenIds.size > 0) {
-				const id = this.rng.pick([...this.seenIds]);
-				const pt = this.states.get(id)!.point;
-				spec = { kind: 'fn_check', point: pt, x: pt.x, y: pt.y, contrast: raiseContrast(this.levels.get(id)!.contrast, r.fn_check_increment_log, this.cfg), passNumber: this.pass, classificationPass: null };
+			} else if (draw < r.fp_catch_rate + r.fn_check_rate) {
+				const eligible = this.fnEligible();
+				if (eligible.length > 0) {
+					const st = this.rng.pick(eligible);
+					const pt = st.point;
+					spec = { kind: 'fn_check', point: pt, x: pt.x, y: pt.y, contrast: raiseContrast(this.levels.get(pt.id)!.contrast, r.fn_check_increment_log, this.cfg), passNumber: this.pass, classificationPass: null };
+				}
 			}
 		}
 		if (!spec) {
@@ -176,6 +197,8 @@ export class MainPhase {
 			this.seenIds.add(spec.point.id);
 		} else {
 			st.screenMisses++;
+			// A later miss invalidates the point as a stable FN catch candidate.
+			this.seenIds.delete(spec.point.id);
 			if (this.pass === 2) this.enqueue(st);
 		}
 	}

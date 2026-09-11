@@ -1,7 +1,9 @@
 # Technical overview
 
 How the perimetry screening tool is built, how data flows through it, and where to change what. The
-clinical protocol itself is in `docs/protocol.md`; this document is about the software.
+clinical protocol itself is in `docs/protocol.md`; this document is about the software. `HANDOFF.md` is
+the state of play and the open-work list; `CLAUDE.md` (symlinked as `AGENTS.md`) holds the rules an
+automated agent must follow here.
 
 ## 1. Stack
 
@@ -24,7 +26,7 @@ Everything clinical lives here and knows nothing about the DOM, Dexie or Drizzle
 
 | Module | Responsibility |
 |---|---|
-| `geometry.ts` | Physical diagonal + screen CSS size -> px/mm; visual angle -> pixel offset via `d * tan(theta)` per axis; screen-fit test. |
+| `geometry.ts` | Calibrated CSS px/mm and visible bounds; fixed off-centre gaze with ray-plane projection; whole-stimulus screen fitting. |
 | `grid.ts` | The 24-2 grid (54 points, OD frame, mirrored for OS), the central supplement (10 points), neighbour rules, blind-spot geometry. |
 | `luminance.ts` | 10 % linear background, Weber contrast, gamma estimation from the brightness match, gamma-encoded drive values. |
 | `screening.ts` | Hill-of-vision model and per-point screening level, clamped to the device range. |
@@ -32,7 +34,7 @@ Everything clinical lives here and knows nothing about the DOM, Dexie or Drizzle
 | `phases/` | Demonstration, anchor, blind-spot mapping, gross field check, main screening test (pass 1, adaptive pass 2, interleaved reliability trials). |
 | `runner.ts` | `TestRunner`: the session state machine. A presenter asks `next()`, shows the trial, reports the measured outcome. |
 | `classification.ts` | Point brackets, clusters, reliability indices, tier, action sentence, gross-field scoring. `computeResult()` is the single scoring entry point, used live and for server reprocessing. |
-| `indices.ts` | dB brackets per point, the lower-bound deviation index, and the per-point gross-check summary for the report. |
+| `indices.ts` | Observed response categories, provisional unitless weighted defect score, and repeated gross-check responses. |
 | `interpretation.ts` | The sentence under the map: pattern names in visual-field terms (hemianopic, quadrantanopic, altitudinal, arcuate, nasal step, paracentral, peripheral, central island) and the gross-check region after a failed demonstration. |
 | `concordance.ts` | Structure-function map (`sector_map.json`) for the fundus priority flag. |
 | `simulation/` | `SimulatedObserver`, personas, the virtual-clock harness, the persona x field matrix. |
@@ -44,14 +46,19 @@ change is therefore measured by the same tests at every layer.
 
 ## 3. Data flow of one test
 
-1. Device check writes a `SessionCheckRecord` (gamma, dark steps, angle, ambient, `gamma_source`) and a
+1. Display setup stores a named 150 mm ruler/corner calibration in browser-wide Dexie KV. It is reused
+   across reloads and application logins, with no routine per-test confirmation. Optional display API
+   hints assist matching; the explicit Change display path handles unsupported or ambiguous switching.
+   Device check writes a `SessionCheckRecord` (gamma, dark steps, angle, ambient, `gamma_source`) and a
    `DeviceRecord` (diagonal, screen CSS size, DPR, measured refresh) to Dexie and the sync queue.
-2. `fitGridToScreen()` drops points that do not fit the panel (`grid_variant`), never rescales.
+2. `planDisplayGeometry()` preserves the centred drawable grid while selecting a stationary eye-specific
+   fixation offset using ray-plane projection. Whole circles must fit calibrated bounds; reduced grids
+   are labelled, never rescaled. The full gross grid must fit separately. Each test stores its geometry snapshot.
 3. `CanvasPresenter` (`src/lib/canvas/presenter.ts`) runs a `requestAnimationFrame` loop: waits the ISI,
    paints the stimulus on the next frame, records measured onset, offset and frames, closes the response
    window, reports the outcome. Every press is timestamped by `input.ts`; presses outside a window are
-   spurious responses. It re-sizes and repaints on any window or fullscreen change and never leaves the
-   screen black.
+   spurious responses. A detected geometry change stops the run without recording an interrupted trial
+   as a miss. It never silently recentres fixation during the eye.
 4. On completion the page builds a `TestBundle` (test record, every presentation row, point results,
    spurious presses), stores it in Dexie, shows the result, and the sync queue pushes it.
 5. `POST /api/sync` validates the payload shape (`validation.ts`, with a diagnostic path in the 400
@@ -83,6 +90,7 @@ in `hill_of_vision.json` that keeps the original model for comparisons.
 | Server, DB, offline, components | `src/lib/**/*.test.ts` | `npm test` |
 | End to end | `tests/e2e/` | `npm run test:e2e`; `RUN_TIMING=1 npx playwright test --project=timing-headed` for the headed stimulus-timing check |
 | Patient scenarios through the real front end | `tests/e2e/scenarios.spec.ts` | `npx playwright test --project=chromium tests/e2e/scenarios.spec.ts` |
+| Sample report gallery | `src/lib/server/samples.test.ts`, `tests/e2e/samples.spec.ts` | `npm run samples` with the server on :3000; output in `samples/` (gitignored) |
 
 Sim mode (`?sim=1&persona=&field=&behaviour=&fast=1`) replaces the patient with the simulated observer and
 a key-event driver inside the real page; `tests/README.md` and `docs/simulation-model.md` section 6 define
@@ -97,7 +105,8 @@ the contract. Playwright is pinned to a release whose browser builds are already
 - Audio clips are optional (`static/audio/<locale>/<key>.mp3`); the app falls back to speech synthesis
   with a capped wait, and on-screen text is always shown.
 - `.env.example` could not be written from the automated session because of a permission rule on `.env*`
-  paths; the variables are documented above and in `docker-compose.yml`.
+  paths; its intended content is in `HANDOFF.md` (section 7), and the variables are also in
+  `docker-compose.yml`.
 
 ## 7. External audit
 

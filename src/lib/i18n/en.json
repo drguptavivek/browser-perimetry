@@ -71,7 +71,7 @@
       "gamma_hint": "Use the − and + buttons or the arrow keys for fine steps. The square should be neither lighter nor darker than the stripes.",
       "gamma_reuse": "Use the previous calibration for this screen",
       "gamma_reuse_detail": "Gamma {gamma} measured on {date}. Use only if the screen and its settings have not changed.",
-      "grid_too_small": "Too little of the test grid fits on this screen at 38 cm. Check the screen diagonal you entered, or use a larger landscape display."
+      "grid_too_small": "Too little of the test grid fits at 38 cm. Check the ruler calibration or use a larger display."
     },
     "run": {
       "start": "Start",
@@ -114,18 +114,18 @@
       "synced": "Synced",
       "sync_failed": "Not synced yet — will retry automatically",
       "demo_failed_warning": "The demonstration was not completed, so the main test did not run. A gross field check with large maximum-contrast spots was run instead.",
-      "gross_field_severe_loss": "Gross field check: a whole region of the field was not seen while the opposite region was. Severe loss is suspected.",
+      "gross_field_severe_loss": "Repeated gross misses with consistent responses elsewhere; severe loss is suspected.",
       "gross_field_task_not_understood": "Gross field check: the large spots were seen, so the demonstration failure was about the task. Repeat the demonstration once today.",
       "gross_field_no_signal": "Gross field check: no usable pattern of responses. Repeat the demonstration once today; if it fails again, treat as possible severe loss and refer for formal perimetry.",
       "map_mode_toggle_numbers": "Show dB values",
       "map_mode_toggle_symbols": "Show symbols",
       "summary_title": "Field summary",
       "legend_normal": "Normal",
-      "legend_normal_detail": "Loss under 6 dB",
+      "legend_normal_detail": "Seen at screening level",
       "legend_relative": "Relative defect",
-      "legend_relative_detail": "Loss 6 dB to device limit",
+      "legend_relative_detail": "Missed screening repeats; seen at maximum contrast",
       "legend_absolute": "Absolute defect",
-      "legend_absolute_detail": "Beyond device limit",
+      "legend_absolute_detail": "Not seen at maximum contrast",
       "legend_low_confidence": "Dashed, unfilled = low confidence (a lucky guess is more likely here)",
       "legend_blind_spot": "Blind spot",
       "legend_not_counted": "Grey = not counted (next to the blind spot)",
@@ -138,8 +138,8 @@
       "clusters_item": "{count} point(s), {hemifield} field",
       "hemifield_upper": "upper",
       "hemifield_lower": "lower",
-      "deviation_label": "Deviation index (lower bound)",
-      "deviation_explanation": "Conservative estimate — a suprathreshold screen cannot measure thresholds.",
+      "deviation_label": "Weighted defect score (provisional)",
+      "deviation_explanation": "Unitless research score; not a measured threshold, SAP mean deviation, or a proven lower bound on loss.",
       "clamped_points_label": "Points at device ceiling",
       "blind_spot_label": "Blind spot",
       "blind_spot_mapped": "Mapped at ({x}°, {y}°)",
@@ -162,7 +162,17 @@
       "gross_check_label": "Gross field check",
       "gross_check_main_not_run": "The demonstration failed, so the main test did not run; the map shows the gross field check (12 large spots at maximum contrast, each shown twice).",
       "gross_check_counts": "{seen} of {total} points seen.",
-      "anchor_not_measured": "Not measured (the demonstration failed before the anchor phase)"
+      "anchor_not_measured": "Not measured (anchor phase not completed)",
+      "incomplete_test": "Incomplete field",
+      "anchor_unreliable": "Anchor unresolved",
+      "insufficient_catch_trials": "Catch evidence unavailable",
+      "not_assessed": "Not assessed",
+      "reduced_warning": "Reduced field: no conclusion can be made about the omitted locations.",
+      "anchor_caution": "The anchor is outside the ordinary measurable range. Diffuse depression or limited device range remains possible even when the sampled points were seen.",
+      "gross_recheck": "Gross recovery check: this does not establish a normal standard field.",
+      "priors_warning": "Research screening protocol. Stimulus levels and decision cutoffs are provisional pending paired SAP validation.",
+      "numeric_observation_key": "S=N seen at screening; R=N missed on screening repeats but maximum seen; M0=maximum missed. N is device-relative contrast dB, not a measured threshold or SAP dB.",
+      "legend_gross_partial": "Gross check: mixed or incomplete; unresolved"
     }
   }
 }

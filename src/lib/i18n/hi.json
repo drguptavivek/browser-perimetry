@@ -71,7 +71,7 @@
       "gamma_hint": "बारीक समायोजन के लिए − और + बटन या तीर कुंजियाँ इस्तेमाल करें। वर्ग धारियों से न हल्का दिखे, न गहरा।",
       "gamma_reuse": "इस स्क्रीन का पिछला कैलिब्रेशन उपयोग करें",
       "gamma_reuse_detail": "गामा {gamma}, {date} को मापा गया। केवल तभी उपयोग करें जब स्क्रीन और उसकी सेटिंग्स बदली न हों।",
-      "grid_too_small": "38 सेमी पर इस स्क्रीन पर परीक्षण ग्रिड का बहुत कम हिस्सा आता है। दर्ज किया गया स्क्रीन विकर्ण जाँचें, या बड़ा लैंडस्केप डिस्प्ले उपयोग करें।"
+      "grid_too_small": "38 सेमी पर पर्याप्त परीक्षण बिंदु नहीं समाते। रूलर कैलिब्रेशन जाँचें या बड़ा डिस्प्ले उपयोग करें।"
     },
     "run": {
       "start": "शुरू करें",
@@ -114,18 +114,18 @@
       "synced": "सिंक हो गया",
       "sync_failed": "अभी सिंक नहीं हुआ — अपने आप फिर कोशिश होगी",
       "demo_failed_warning": "प्रदर्शन पूरा नहीं हुआ, इसलिए मुख्य परीक्षण नहीं चला। इसके बजाय बड़े, अधिकतम-कंट्रास्ट बिंदुओं से एक मोटा दृष्टि-क्षेत्र जाँच की गई।",
-      "gross_field_severe_loss": "मोटी जाँच: क्षेत्र का एक पूरा हिस्सा नहीं दिखा जबकि विपरीत हिस्सा दिखा। गंभीर क्षति की आशंका है।",
+      "gross_field_severe_loss": "ग्रॉस जाँच में कुछ स्थान बार-बार नहीं दिखे, जबकि अन्य स्थान लगातार दिखे; गंभीर हानि का संदेह।",
       "gross_field_task_not_understood": "मोटी जाँच: बड़े बिंदु दिखे, इसलिए प्रदर्शन में विफलता कार्य समझने से जुड़ी थी। आज एक बार प्रदर्शन दोहराएँ।",
       "gross_field_no_signal": "मोटी जाँच: प्रतिक्रियाओं का कोई उपयोगी पैटर्न नहीं। आज एक बार प्रदर्शन दोहराएँ; फिर भी विफल हो तो संभावित गंभीर क्षति मानें और औपचारिक पेरिमेट्री के लिए रेफर करें।",
       "map_mode_toggle_numbers": "Show dB values",
       "map_mode_toggle_symbols": "Show symbols",
       "summary_title": "Field summary",
       "legend_normal": "Normal",
-      "legend_normal_detail": "Loss under 6 dB",
+      "legend_normal_detail": "स्क्रीनिंग स्तर पर देखा",
       "legend_relative": "Relative defect",
-      "legend_relative_detail": "Loss 6 dB to device limit",
+      "legend_relative_detail": "स्क्रीनिंग दोहराव में नहीं देखा; अधिकतम कॉन्ट्रास्ट पर देखा",
       "legend_absolute": "Absolute defect",
-      "legend_absolute_detail": "Beyond device limit",
+      "legend_absolute_detail": "अधिकतम कॉन्ट्रास्ट पर नहीं देखा",
       "legend_low_confidence": "Dashed, unfilled = low confidence (a lucky guess is more likely here)",
       "legend_blind_spot": "Blind spot",
       "legend_not_counted": "Grey = not counted (next to the blind spot)",
@@ -138,8 +138,8 @@
       "clusters_item": "{count} point(s), {hemifield} field",
       "hemifield_upper": "upper",
       "hemifield_lower": "lower",
-      "deviation_label": "Deviation index (lower bound)",
-      "deviation_explanation": "Conservative estimate — a suprathreshold screen cannot measure thresholds.",
+      "deviation_label": "भारित दोष स्कोर (अस्थायी)",
+      "deviation_explanation": "इकाई रहित शोध स्कोर; यह मापी गई सीमा, SAP मीन डेविएशन या दृष्टि हानि की प्रमाणित न्यूनतम सीमा नहीं है।",
       "clamped_points_label": "Points at device ceiling",
       "blind_spot_label": "Blind spot",
       "blind_spot_mapped": "Mapped at ({x}°, {y}°)",
@@ -162,7 +162,17 @@
       "gross_check_label": "मोटी दृष्टि-क्षेत्र जाँच",
       "gross_check_main_not_run": "प्रदर्शन विफल रहा, इसलिए मुख्य परीक्षण नहीं चला; मानचित्र मोटी जाँच दिखाता है (अधिकतम कंट्रास्ट पर 12 बड़े बिंदु, प्रत्येक दो बार)।",
       "gross_check_counts": "{total} में से {seen} बिंदु दिखे।",
-      "anchor_not_measured": "मापा नहीं गया (एंकर चरण से पहले प्रदर्शन विफल रहा)"
+      "anchor_not_measured": "मापा नहीं गया (एंकर चरण पूरा नहीं हुआ)",
+      "incomplete_test": "अधूरा दृष्टिक्षेत्र",
+      "anchor_unreliable": "एंकर अनिर्णीत",
+      "insufficient_catch_trials": "कैच परीक्षण का प्रमाण उपलब्ध नहीं",
+      "not_assessed": "आकलन नहीं हुआ",
+      "reduced_warning": "सीमित दृष्टिक्षेत्र: छोड़े गए स्थानों के बारे में निष्कर्ष नहीं निकाला जा सकता।",
+      "anchor_caution": "एंकर सामान्य मापन सीमा के बाहर है। बिंदु दिखने पर भी व्यापक संवेदनशीलता कमी या डिवाइस की सीमा संभव है।",
+      "gross_recheck": "मोटे दृष्टिक्षेत्र की पुनः जाँच: इससे मानक दृष्टिक्षेत्र सामान्य सिद्ध नहीं होता।",
+      "priors_warning": "शोध स्क्रीनिंग प्रोटोकॉल। SAP तुलना तक प्रकाश स्तर और निर्णय सीमाएँ अस्थायी हैं।",
+      "numeric_observation_key": "S=N स्क्रीनिंग पर देखा; R=N स्क्रीनिंग दोहराव में नहीं देखा लेकिन अधिकतम पर देखा; M0=अधिकतम पर नहीं देखा। N डिवाइस-सापेक्ष कॉन्ट्रास्ट dB है, मापा थ्रेशोल्ड या SAP dB नहीं।",
+      "legend_gross_partial": "ग्रॉस जाँच: मिश्रित या अधूरा; अनिर्णीत"
     }
   }
 }

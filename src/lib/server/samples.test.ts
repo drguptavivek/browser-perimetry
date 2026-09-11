@@ -11,10 +11,12 @@ import { simulateTest } from '../psychophysics/simulation/harness';
 import { FIELDS, randomNoiseField, type FieldName, type SyntheticField } from '../psychophysics/fixtures/fields';
 import type { PersonaName } from '../psychophysics/simulation/personas';
 import { createRng } from '../psychophysics/rng';
+import { DEFAULT_CONFIG } from '../psychophysics/config';
 import { bundleFromRun } from './bundle';
 import type { PatientRecord, SessionCheckRecord, SyncPushRequest } from '../domain';
 
 interface SampleScenario {
+	central?: boolean;
 	name: string;
 	field: FieldName;
 	persona: PersonaName;
@@ -23,6 +25,7 @@ interface SampleScenario {
 }
 
 export const SAMPLE_SCENARIOS: SampleScenario[] = [
+	{ name: 'Plain 24-2 normal', field: 'normal', persona: 'typical', age: 45, sex: 'female', central: false },
 	{ name: 'Normal 45', field: 'normal', persona: 'typical', age: 45, sex: 'female' },
 	{ name: 'Normal 72', field: 'normal', persona: 'typical', age: 72, sex: 'male' },
 	{ name: 'Normal noisy', field: 'random_noise', persona: 'typical', age: 58, sex: 'female' },
@@ -78,7 +81,10 @@ describe('sample reports', () => {
 			const field: SyntheticField = sc.field === 'random_noise' ? randomNoiseField(createRng(seed)) : FIELDS[sc.field];
 			const tests = [];
 			for (const eye of ['OD', 'OS'] as const) {
-				const run = simulateTest({ field, eye, seed: seed++, persona: sc.persona, ageYears: sc.age });
+				const cfg = structuredClone(DEFAULT_CONFIG);
+				if (sc.central === false) cfg.protocol.central_supplement.enabled = false;
+				const run = simulateTest({ field, eye, seed: seed++, persona: sc.persona, ageYears: sc.age, cfg });
+				if (sc.central === false) expect(run.result.gridVariant).toBe('24-2');
 				const bundle = bundleFromRun(run.runner, {
 					patientId: patient.id,
 					technicianId: user.id,
@@ -89,6 +95,7 @@ describe('sample reports', () => {
 					fixationTarget: 'standard',
 					fullscreenStatus: 'fullscreen',
 					appVersion: 'samples',
+					displayGeometry: { projection: 'stationary-eye-ray-plane-v1', calibrationId: 'synthetic-fixture', displayLabel: 'Synthetic fixture geometry (not a calibrated display)', calibratedAt: now, referenceLengthMm: 150, pxPerMm: 3, cssWidth: 1920, cssHeight: 1080, dpr: 1, boundsPx: { left: 0, top: 0, right: 1920, bottom: 1080 }, eyeProjectionPx: { x: 960, y: 540 }, fixationPx: { x: 960, y: 540 }, gazeYawDeg: 0, grossDrawable: true },
 					startedAt: now,
 					completedAt: now,
 					durationS: Math.round(run.durationMs / 1000)

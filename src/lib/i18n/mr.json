@@ -71,7 +71,7 @@
       "gamma_hint": "सूक्ष्म बदलासाठी − आणि + बटणे किंवा बाण कळा वापरा. चौरस पट्ट्यांपेक्षा फिकट किंवा गडद दिसू नये.",
       "gamma_reuse": "या स्क्रीनचे मागील कॅलिब्रेशन वापरा",
       "gamma_reuse_detail": "गॅमा {gamma}, {date} रोजी मोजलेला. स्क्रीन आणि तिची सेटिंग्ज बदलली नसतील तरच वापरा.",
-      "grid_too_small": "38 सेमीवर या स्क्रीनवर चाचणी ग्रिडचा फारच थोडा भाग बसतो. नोंदवलेला स्क्रीन कर्ण तपासा, किंवा मोठा लँडस्केप डिस्प्ले वापरा."
+      "grid_too_small": "38 सेमीवर पुरेसे चाचणी बिंदू बसत नाहीत. रूलर कॅलिब्रेशन तपासा किंवा मोठा डिस्प्ले वापरा."
     },
     "run": {
       "start": "सुरू करा",
@@ -114,18 +114,18 @@
       "synced": "सिंक झाले",
       "sync_failed": "अजून सिंक झाले नाही — आपोआप पुन्हा प्रयत्न होईल",
       "demo_failed_warning": "प्रात्यक्षिक पूर्ण झाले नाही, त्यामुळे मुख्य चाचणी झाली नाही. त्याऐवजी मोठ्या, कमाल-कॉन्ट्रास्ट ठिपक्यांनी ढोबळ दृष्टिक्षेत्र तपासणी केली.",
-      "gross_field_severe_loss": "ढोबळ तपासणी: क्षेत्राचा एक संपूर्ण भाग दिसला नाही तर विरुद्ध भाग दिसला. गंभीर नुकसानाची शक्यता आहे.",
+      "gross_field_severe_loss": "ग्रॉस तपासणीत काही ठिकाणे वारंवार दिसली नाहीत, तर इतर ठिकाणी सातत्यपूर्ण प्रतिसाद होते; गंभीर हानीचा संशय.",
       "gross_field_task_not_understood": "ढोबळ तपासणी: मोठे ठिपके दिसले, म्हणजे प्रात्यक्षिकातील अपयश कार्य समजण्याशी संबंधित होते. आज एकदा प्रात्यक्षिक पुन्हा करा.",
       "gross_field_no_signal": "ढोबळ तपासणी: प्रतिसादांचा उपयुक्त नमुना नाही. आज एकदा प्रात्यक्षिक पुन्हा करा; पुन्हा अपयश आल्यास संभाव्य गंभीर नुकसान मानून औपचारिक पेरिमेट्रीसाठी संदर्भित करा.",
       "map_mode_toggle_numbers": "Show dB values",
       "map_mode_toggle_symbols": "Show symbols",
       "summary_title": "Field summary",
       "legend_normal": "Normal",
-      "legend_normal_detail": "Loss under 6 dB",
+      "legend_normal_detail": "स्क्रीनिंग पातळीवर दिसले",
       "legend_relative": "Relative defect",
-      "legend_relative_detail": "Loss 6 dB to device limit",
+      "legend_relative_detail": "स्क्रीनिंग पुनरावृत्तीत दिसले नाही; कमाल कॉन्ट्रास्टवर दिसले",
       "legend_absolute": "Absolute defect",
-      "legend_absolute_detail": "Beyond device limit",
+      "legend_absolute_detail": "कमाल कॉन्ट्रास्टवर दिसले नाही",
       "legend_low_confidence": "Dashed, unfilled = low confidence (a lucky guess is more likely here)",
       "legend_blind_spot": "Blind spot",
       "legend_not_counted": "Grey = not counted (next to the blind spot)",
@@ -138,8 +138,8 @@
       "clusters_item": "{count} point(s), {hemifield} field",
       "hemifield_upper": "upper",
       "hemifield_lower": "lower",
-      "deviation_label": "Deviation index (lower bound)",
-      "deviation_explanation": "Conservative estimate — a suprathreshold screen cannot measure thresholds.",
+      "deviation_label": "भारित दोष गुण (तात्पुरते)",
+      "deviation_explanation": "एककरहित संशोधन गुण; मोजलेली संवेदनशीलता मर्यादा, SAP मीन डेव्हिएशन किंवा दृष्टीहानीची सिद्ध किमान मर्यादा नाही.",
       "clamped_points_label": "Points at device ceiling",
       "blind_spot_label": "Blind spot",
       "blind_spot_mapped": "Mapped at ({x}°, {y}°)",
@@ -162,7 +162,17 @@
       "gross_check_label": "ढोबळ दृष्टिक्षेत्र तपासणी",
       "gross_check_main_not_run": "प्रात्यक्षिक अयशस्वी झाले, त्यामुळे मुख्य चाचणी झाली नाही; नकाशा ढोबळ तपासणी दाखवतो (कमाल कॉन्ट्रास्टवर 12 मोठे ठिपके, प्रत्येक दोनदा).",
       "gross_check_counts": "{total} पैकी {seen} ठिपके दिसले.",
-      "anchor_not_measured": "मोजले नाही (अँकर टप्प्यापूर्वी प्रात्यक्षिक अयशस्वी झाले)"
+      "anchor_not_measured": "मोजले नाही (अँकर टप्पा पूर्ण झाला नाही)",
+      "incomplete_test": "अपूर्ण दृष्टिक्षेत्र",
+      "anchor_unreliable": "अँकर अनिर्णीत",
+      "insufficient_catch_trials": "कॅच चाचणीचा पुरावा उपलब्ध नाही",
+      "not_assessed": "मूल्यमापन झाले नाही",
+      "reduced_warning": "मर्यादित दृष्टिक्षेत्र: वगळलेल्या ठिकाणांबाबत निष्कर्ष काढता येत नाही.",
+      "anchor_caution": "अँकर सामान्य मापन मर्यादेबाहेर आहे. ठिपके दिसले तरी व्यापक संवेदनशीलता घट किंवा उपकरणाची मर्यादा शक्य आहे.",
+      "gross_recheck": "ढोबळ दृष्टिक्षेत्राची पुनर्तपासणी: यामुळे प्रमाणित दृष्टिक्षेत्र सामान्य ठरत नाही.",
+      "priors_warning": "संशोधन स्क्रीनिंग प्रोटोकॉल. SAP तुलनेपर्यंत प्रकाश पातळी व निर्णय मर्यादा तात्पुरत्या आहेत.",
+      "numeric_observation_key": "S=N स्क्रीनिंगवर दिसले; R=N स्क्रीनिंग पुनरावृत्तीत दिसले नाही पण कमाल पातळीवर दिसले; M0=कमाल पातळीवर दिसले नाही. N हे उपकरण-सापेक्ष कॉन्ट्रास्ट dB आहे, मोजलेला थ्रेशोल्ड किंवा SAP dB नाही.",
+      "legend_gross_partial": "ग्रॉस तपासणी: मिश्र किंवा अपूर्ण; अनिर्णीत"
     }
   }
 }

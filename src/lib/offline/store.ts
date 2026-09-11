@@ -73,10 +73,10 @@ export async function findPatientByUhid(uhid: string): Promise<PatientRecord | u
 // -- session checks --
 
 /** Most recent session check on this device whose gamma match passed (measured, not reused), or undefined. */
-export async function latestSessionCheckForDevice(deviceId: string): Promise<SessionCheckRecord | undefined> {
+export async function latestSessionCheckForDevice(deviceId: string, displayId?: string): Promise<SessionCheckRecord | undefined> {
 	const rows = await offlineDb().sessionChecks.where('deviceId').equals(deviceId).toArray();
 	return rows
-		.filter((r) => r.gammaSource !== 'reused' && Number.isFinite(r.gammaUsed) && r.gammaUsed >= 1.6 && r.gammaUsed <= 2.8)
+		.filter((r) => (!displayId || r.displayId === displayId) && r.gammaSource !== 'reused' && Number.isFinite(r.gammaUsed) && r.gammaUsed >= 1.6 && r.gammaUsed <= 2.8)
 		.sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
 }
 
@@ -89,13 +89,20 @@ export async function saveSessionCheck(c: SessionCheckRecord): Promise<void> {
 
 export async function saveTestBundle(b: TestBundle): Promise<void> {
 	const db = offlineDb();
-	await db.transaction('rw', db.tests, db.presentations, db.pointResults, db.spurious, async () => {
+	await db.transaction('rw', [db.tests, db.presentations, db.pointResults, db.spurious, db.syncQueue], async () => {
+		if (b.test.repeatOfTestId) {
+			const original = await db.tests.get(b.test.repeatOfTestId);
+			const existingRepeat = await db.tests.filter((t) => t.repeatOfTestId === b.test.repeatOfTestId && t.id !== b.test.id).first();
+			if (!original || original.repeatOfTestId || existingRepeat || original.patientId !== b.test.patientId || original.eye !== b.test.eye || original.testDate !== b.test.testDate) {
+				throw new Error('Only one linked gross recovery is allowed for an original same-eye test');
+			}
+		}
 		await db.tests.put(b.test);
 		if (b.presentations.length) await db.presentations.bulkAdd(b.presentations);
 		if (b.pointResults.length) await db.pointResults.bulkAdd(b.pointResults);
 		if (b.spurious.length) await db.spurious.bulkAdd(b.spurious);
+		await enqueue('test', b.test.id);
 	});
-	await enqueue('test', b.test.id);
 }
 
 async function readLocalBundle(id: string, test: TestRecord): Promise<TestBundle> {

@@ -80,7 +80,7 @@
 					<td>{row.label}</td>
 					<td>{row.count}</td>
 					<td>{row.total}</td>
-					<td>{(fraction(row.count, row.total) * 100).toFixed(0)}%</td>
+					<td>{row.total > 0 ? `${(fraction(row.count, row.total) * 100).toFixed(0)}%` : 'Not assessed'}</td>
 					<td>&le;{(row.threshold * 100).toFixed(0)}%</td>
 					<td>{row.flagged ? '⚠' : ''}</td>
 				</tr>

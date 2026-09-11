@@ -188,4 +188,7 @@ point_result OK / presentation OK / session_check OK
 | M21 empty fitted grid | fixed | minimum of 24 points, operator message |
 | L3, L4, L6, L7, L13 | fixed | report header, harness off-grid slope, report-after-abort discarded, hourly session purge, explainer names paths only |
 | 404 rendering 500 (found during triage) | fixed | unmatched routes answered directly in `hooks.server.ts` |
-| M2, M5, M8, M9, M15, M16, M17, M19, M20, M22, remaining LOW | open | tracked; M5/M15 (conflict retry, per-entity queue) and M19 (operator localisation) are the next candidates |
+| M22 PDF map-title wrapping | fixed in Astra follow-up | title uses actual rendered height; summary/legend/detail rows use measured heights; footer pagination repaired and PDF renders checked |
+| M16 test bundle enqueue | fixed in part | test, presentations, point results, spurious responses and queue entry now save in one Dexie transaction; other entity writes remain open |
+| L20 reliability explanation | fixed in part | computed reasons shown instead of attributing every failure to pauses; full PDF localisation remains open |
+| M2, M5, M8, M9, M15, M16, M17, M19, M20, remaining LOW | open | tracked; M5/M15 (conflict retry, per-entity queue) and M19 (operator localisation) are the next candidates |

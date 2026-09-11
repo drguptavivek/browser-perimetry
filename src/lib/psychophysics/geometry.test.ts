@@ -1,11 +1,61 @@
 import { describe, expect, it } from 'vitest';
-import { angularDiameterPx, computeGeometry, degToPx, type ScreenSpec } from './geometry';
+import { angularDiameterPx, computeCalibratedGeometry, computeGeometry, degToMm, degToPx, fitsOnScreen, withOptimalFixation, type ScreenSpec } from './geometry';
 import { fitGridToScreen, gridForEye, gridForVariant, neighbourIds, expectedBlindSpot } from './grid';
 import { DEFAULT_CONFIG } from './config';
 
 const fhd = (diagonalIn: number): ScreenSpec => ({ diagonalIn, cssWidth: 1920, cssHeight: 1080, dpr: 1 });
 
 describe('geometry', () => {
+	it('uses the calibrated drawable rectangle and 15 cm reference-line scale', () => {
+		const g = computeCalibratedGeometry({
+			cssWidth: 1400,
+			cssHeight: 900,
+			dpr: 2,
+			pxPerMm: 5,
+			boundsPx: { left: 100, top: 50, right: 1300, bottom: 850 }
+		});
+		expect(g.widthMm).toBe(240);
+		expect(g.heightMm).toBe(160);
+		expect(g.eyeProjectionPx).toEqual({ x: 700, y: 450 });
+		expect(g.centerPx).toEqual(g.eyeProjectionPx);
+		expect(degToPx(g, 0, 0)).toEqual(g.centerPx);
+		expect(g.diagonalIn).toBeCloseTo(Math.hypot(240, 160) / 25.4, 8);
+	});
+
+	it('projects off-centre gaze by rotating rays around the eye normal', () => {
+		const g = computeGeometry(fhd(24));
+		const shifted = { ...g, gazeYawDeg: -5, centerPx: degToPx({ ...g, gazeYawDeg: -5 }, 0, 0) };
+		const fixation = degToPx(shifted, 0, 0);
+		const point = degToPx(shifted, 20, 0);
+		expect(fixation.x).toBeLessThan(shifted.eyeProjectionPx.x);
+		expect(point.x).toBeGreaterThan(fixation.x);
+		// The denominator from the ray-plane intersection makes this differ from a translated canvas.
+		expect(point.x - shifted.eyeProjectionPx.x).not.toBeCloseTo(degToMm(20, g.viewingDistanceMm) * g.pxPerMm, 4);
+	});
+
+	it('finds the largest feasible nasal-side yaw independently for each eye', () => {
+		const g = computeGeometry(fhd(24));
+		const requiredOd = [
+			...gridForEye('OD').map((p) => ({ x: p.x, y: p.y, sizeDeg: 0.43 })),
+			{ x: 0, y: 0, sizeDeg: 3 }
+		];
+		const requiredOs = [
+			...gridForEye('OS').map((p) => ({ x: p.x, y: p.y, sizeDeg: 0.43 })),
+			{ x: 0, y: 0, sizeDeg: 3 }
+		];
+		const od = withOptimalFixation(g, 'OD', requiredOd, 0.43);
+		const os = withOptimalFixation(g, 'OS', requiredOs, 0.43);
+		expect(od.gazeYawDeg).toBeLessThan(0);
+		expect(os.gazeYawDeg).toBeGreaterThan(0);
+		expect(Math.abs(od.gazeYawDeg)).toBeCloseTo(Math.abs(os.gazeYawDeg), 5);
+		for (const p of requiredOd) {
+			expect(fitsOnScreen(od, p.x, p.y, (p.sizeDeg ?? 0.43) / 2)).toBe(true);
+		}
+		for (const p of requiredOs) {
+			expect(fitsOnScreen(os, p.x, p.y, (p.sizeDeg ?? 0.43) / 2)).toBe(true);
+		}
+	});
+
 	it('derives px/mm from the physical diagonal, not from reported pixels', () => {
 		const g = computeGeometry(fhd(23.8));
 		expect(g.widthMm).toBeCloseTo(526.85, 1);
@@ -124,12 +174,14 @@ describe('central supplement (24-2C-style)', () => {
 		expect(os.x).toBe(7);
 		expect(gridForVariant('OD', '24-2')).toHaveLength(54);
 		expect(gridForVariant('OD', '24-2C-reduced')).toHaveLength(64);
+		expect(gridForVariant('OD', '24-2-custom-central')).toHaveLength(64);
+		expect(gridForVariant('OD', '24-2-custom-central-reduced')).toHaveLength(64);
 	});
 	it('fits every panel (central points are never omitted) and names the variant', () => {
 		const fit = fitGridToScreen('OD', computeGeometry(fhd(22)), 0.43, DEFAULT_CONFIG.grid, true);
-		expect(fit.variant).toBe('24-2C-reduced');
+		expect(fit.variant).toBe('24-2-custom-central-reduced');
 		expect(fit.omitted.every((id) => !id.startsWith('C'))).toBe(true);
-		expect(fitGridToScreen('OD', computeGeometry(fhd(24)), 0.43, DEFAULT_CONFIG.grid, true).variant).toBe('24-2C');
+		expect(fitGridToScreen('OD', computeGeometry(fhd(24)), 0.43, DEFAULT_CONFIG.grid, true).variant).toBe('24-2-custom-central');
 		expect(fitGridToScreen('OD', computeGeometry(fhd(24)), 0.43, DEFAULT_CONFIG.grid, false).variant).toBe('24-2');
 	});
 	it('supplement points connect to neighbours within 6.1 degrees; main-grid adjacency is unchanged', () => {

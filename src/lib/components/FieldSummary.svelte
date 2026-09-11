@@ -2,7 +2,7 @@
 	import type { GrossCheckPoint } from '$lib/psychophysics/indices';
 	/**
 	 * Everything-in-one-place summary for a suprathreshold screening result: counts, clusters, the
-	 * (lower-bound, never invented) deviation index, blind-spot status, reliability, anchor, grid and
+	 * provisional weighted defect score, blind-spot status, reliability, anchor, grid and
 	 * run metadata. `PointMap` shows *where* the loss is; this shows *how much* and *how sure*.
 	 *
 	 * `result` is intentionally a plain data shape rather than `TestResult`/`TestRecord` directly, so
@@ -34,6 +34,7 @@
 		gross?: readonly GrossCheckPoint[];
 		cF: number;
 		anchorStatus: AnchorStatus;
+		anchorPresentations: number;
 		blindSpotXY: { x: number; y: number };
 		blindSpotStatus: BlindSpotStatus;
 		rangeLimited: boolean;
@@ -45,7 +46,10 @@
 		fixation_losses: 'operator.result.fixation_losses',
 		false_positives: 'operator.result.false_positives',
 		false_negatives: 'operator.result.false_negatives',
-		too_many_pauses: 'operator.result.too_many_pauses'
+		too_many_pauses: 'operator.result.too_many_pauses',
+		incomplete_test: 'operator.result.incomplete_test',
+		anchor_unreliable: 'operator.result.anchor_unreliable',
+		insufficient_catch_trials: 'operator.result.insufficient_catch_trials'
 	};
 
 	let {
@@ -79,7 +83,7 @@
 	const reasonsText = $derived(result.reliability.reasons.map((r) => t(REASON_KEY[r] ?? r)).join(', '));
 
 	// Only meaningful when the blind-spot phase actually ran (it does not after a failed demonstration).
-	const showBlindSpotWarning = $derived(result.blindSpotStatus === 'not_found' && result.abortReason !== 'demo_failed');
+	const showBlindSpotWarning = $derived(result.blindSpotStatus === 'not_found' && result.abortReason !== 'demo_failed' && result.abortReason !== 'gross_recheck');
 	const showHighFlWarning = $derived(flFraction > 0.5);
 	const showUnreliableWarning = $derived(!result.reliability.reliable);
 
@@ -90,6 +94,10 @@
 
 <div class="field-summary" data-testid={testid}>
 	<h2>{t('operator.result.summary_title')}</h2>
+	<p>{t('operator.result.priors_warning')}</p>
+	{#if result.omittedPoints.length}<p class="message-banner warn">{t('operator.result.reduced_warning')}</p>{/if}
+	{#if result.anchorStatus === 'high' || result.anchorStatus === 'floor'}<p class="message-banner warn">{t('operator.result.anchor_caution')}</p>{/if}
+	{#if result.abortReason === 'gross_recheck'}<p class="message-banner warn">{t('operator.result.gross_recheck')}</p>{/if}
 
 	{#if showBlindSpotWarning}
 		<p class="message-banner warn">{t('operator.result.blind_spot_not_found_warning')}</p>
@@ -105,7 +113,7 @@
 	{/if}
 
 	<dl>
-		{#if result.abortReason === 'demo_failed'}
+		{#if (result.abortReason === 'demo_failed' || result.abortReason === 'gross_recheck')}
 			<dt>{t('operator.result.gross_check_label')}</dt>
 			<dd class="warning" data-testid="summary-gross">
 				{t('operator.result.gross_check_main_not_run')}
@@ -134,7 +142,7 @@
 
 		<dt>{t('operator.result.deviation_label')}</dt>
 		<dd>
-			{idx.deviationLowerBoundDb.toFixed(1)} dB
+			{Math.abs(idx.deviationLowerBoundDb).toFixed(1)}
 			<span class="explanation">{t('operator.result.deviation_explanation')}</span>
 		</dd>
 
@@ -151,13 +159,13 @@
 		</dd>
 
 		<dt>{t('operator.result.fixation_losses')}</dt>
-		<dd>{result.reliability.flCount}/{result.reliability.flTotal} ({pct(flFraction)})</dd>
+		<dd>{result.reliability.flTotal ? `${result.reliability.flCount}/${result.reliability.flTotal} (${pct(flFraction)})` : t('operator.result.not_assessed')}</dd>
 
 		<dt>{t('operator.result.false_positives')}</dt>
-		<dd>{result.reliability.fpCount}/{result.reliability.fpTotal} ({pct(fpFraction)})</dd>
+		<dd>{result.reliability.fpTotal ? `${result.reliability.fpCount}/${result.reliability.fpTotal} (${pct(fpFraction)})` : t('operator.result.not_assessed')}</dd>
 
 		<dt>{t('operator.result.false_negatives')}</dt>
-		<dd>{result.reliability.fnCount}/{result.reliability.fnTotal} ({pct(fnFraction)})</dd>
+		<dd>{result.reliability.fnTotal ? `${result.reliability.fnCount}/${result.reliability.fnTotal} (${pct(fnFraction)})` : t('operator.result.not_assessed')}</dd>
 
 		<dt>{t('operator.result.reliable_label')}</dt>
 		<dd>
@@ -167,7 +175,7 @@
 
 		<dt>{t('operator.result.anchor_cf_label')}</dt>
 		<dd>
-			{#if result.abortReason === 'demo_failed'}
+			{#if result.anchorPresentations === 0}
 				{t('operator.result.anchor_not_measured')}
 			{:else}
 				{result.cF.toFixed(3)} ({anchorDb.toFixed(1)} dB) &middot; {t(`operator.result.anchor_status_${result.anchorStatus}`)}

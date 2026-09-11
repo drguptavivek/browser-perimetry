@@ -39,9 +39,8 @@ jobs:
       - name: Build
         run: npm run build
       - name: Seed e2e database
-        # scripts/seed.mjs (owned by the db/repo work, not this workflow) is expected to create and
-        # migrate a fresh SQLite DB at DATABASE_URL with the tech/tech123 technician account and a
-        # minimal site/device fixture — see tests/README.md for exactly what the e2e suite assumes.
+        # scripts/seed.mjs creates and migrates a fresh SQLite DB at DATABASE_URL with the tech/tech123,
+        # supervisor/super123 and admin/admin123 accounts and a site/device fixture — see tests/README.md.
         run: node scripts/seed.mjs
         env:
           DATABASE_URL: ./data/e2e.db

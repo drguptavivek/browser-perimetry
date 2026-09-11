@@ -69,6 +69,8 @@ export interface PatientRecord {
 export interface SessionCheckRecord {
 	id: string;
 	deviceId: string;
+	/** Physical display calibration; absent on historical checks. */
+	displayId?: string | null;
 	technicianId: string;
 	gamma1: number;
 	gamma2: number;
@@ -79,6 +81,24 @@ export interface SessionCheckRecord {
 	angleOk: boolean;
 	ambientOk: boolean;
 	timestamp: string;
+}
+
+/** Immutable delivered geometry, independent of future display calibration changes. */
+export interface TestGeometryRecord {
+	projection: 'stationary-eye-ray-plane-v1';
+	calibrationId: string;
+	displayLabel: string;
+	calibratedAt: string;
+	referenceLengthMm: number;
+	pxPerMm: number;
+	cssWidth: number;
+	cssHeight: number;
+	dpr: number;
+	boundsPx: { left: number; top: number; right: number; bottom: number };
+	eyeProjectionPx: { x: number; y: number };
+	fixationPx: { x: number; y: number };
+	gazeYawDeg: number;
+	grossDrawable: boolean;
 }
 
 export interface TestRecord {
@@ -93,6 +113,9 @@ export interface TestRecord {
 	fixationTarget: FixationTarget;
 	gridVariant: GridVariant;
 	omittedPoints: string[];
+	displayGeometry?: TestGeometryRecord | null;
+	/** One explicit gross recovery attempt linked to the original same-eye test. */
+	repeatOfTestId?: string | null;
 	viewingDistanceMm: number;
 	backgroundFraction: number;
 	cMaxDevice: number;

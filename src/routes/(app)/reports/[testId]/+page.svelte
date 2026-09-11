@@ -13,7 +13,7 @@
 	import FieldSummary, { type FieldSummaryResult } from '$lib/components/FieldSummary.svelte';
 	import ReliabilityTable from '$lib/components/ReliabilityTable.svelte';
 	import TierBadge from '$lib/components/TierBadge.svelte';
-	import { assessReliability, findClusters } from '$lib/psychophysics/classification';
+	import { assessTestReliability, findClusters } from '$lib/psychophysics/classification';
 	import { gridForVariant } from '$lib/psychophysics/grid';
 	import { grossCheckPoints, screeningLevelsFromPresentations } from '$lib/psychophysics/indices';
 	import { interpretField } from '$lib/psychophysics/interpretation';
@@ -79,7 +79,7 @@
 		const test = bundle.test;
 		const eyePoints = gridForVariant(test.eye, test.gridVariant);
 		const clusters = findClusters(bundle.pointResults, eyePoints);
-		const reliability = assessReliability(
+		const reliability = assessTestReliability(
 			{
 				flCount: test.flCount,
 				flTotal: test.flTotal,
@@ -88,7 +88,8 @@
 				fnCount: test.fnCount,
 				fnTotal: test.fnTotal
 			},
-			test.pauses
+			test.pauses,
+			{ points: bundle.pointResults, anchorStatus: test.anchorStatus, abortReason: test.abortReason }
 		);
 		return {
 			points: bundle.pointResults,
@@ -99,6 +100,7 @@
 			grossField: test.grossField,
 			cF: test.cF,
 			anchorStatus: test.anchorStatus,
+			anchorPresentations: test.anchorPresentations,
 			blindSpotXY: test.blindSpotXy,
 			blindSpotStatus: test.blindSpotStatus,
 			rangeLimited: test.rangeLimited,
@@ -158,7 +160,9 @@
 
 		<TierBadge tier={test.tier} testid="report-tier" />
 
-		{#if test.abortReason === 'demo_failed'}
+		{#if test.abortReason === 'gross_recheck'}
+			<p class="warning">{t('operator.result.gross_recheck')}</p>
+		{:else if test.abortReason === 'demo_failed'}
 			<p class="warning" data-testid="report-gross-field">{t('operator.result.demo_failed_warning')} {test.grossField ? t(`operator.result.gross_field_${test.grossField}`) : ''}</p>
 		{/if}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionSentence, assessReliability, assignTier, classifyGrossField, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
+import { actionSentence, assessReliability, assessTestReliability, assignTier, classifyGrossField, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
 import { DEFAULT_CONFIG } from './config';
 import { gridForEye } from './grid';
 import type { EyePoint, PointClassification, PointResult, PresentationRecord } from './types';
@@ -63,6 +63,13 @@ describe('cluster detection', () => {
 		expect(findClusters(results({ [idAt(-3, 9)]: 'relative', [idAt(3, 15)]: 'relative' }), pts)).toHaveLength(0);
 		expect(findClusters(results({ [idAt(-3, 9)]: 'relative', [idAt(3, 15)]: 'relative', [idAt(9, 21)]: 'absolute' }), pts)).toHaveLength(1);
 	});
+	it('uses the configured central supplement radius when finding clusters', () => {
+		const central = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
+		const r = central.map((p) => ({ pointId: p.id, classification: (p.id === 'C01' || p.id === 'C02' || p.id === 'C03') ? 'relative' as const : 'normal' as const, confidence: 'normal' as const, presentationsCount: 1 }));
+		const cfg = structuredClone(DEFAULT_CONFIG);
+		cfg.grid.central_supplement.connect_within_deg = 0;
+		expect(findClusters(r, central, cfg)).toHaveLength(0);
+	});
 });
 
 describe('tier assignment', () => {
@@ -97,20 +104,24 @@ describe('tier assignment', () => {
 	it('false-negative failure: RED only with a cluster containing an absolute point, otherwise RETEST', () => {
 		const withReasons = (defects: Record<string, PointClassification>, reasons: ('false_negatives' | 'false_positives' | 'fixation_losses')[]) => {
 			const r = results(defects);
-			return assignTier({ results: r, clusters: findClusters(r, pts), reliable: false, reasons, abortReason: null });
+			const cfg = structuredClone(DEFAULT_CONFIG);
+			cfg.protocol.tier.fn_failure_requires_absolute_cluster_for_red = true;
+			cfg.protocol.tier.fp_failure_requires_retest = true;
+			return assignTier({ results: r, clusters: findClusters(r, pts), reliable: false, reasons, abortReason: null }, cfg);
 		};
-		// six scattered relative points would be RED, but with FN failure the misses are untrustworthy
+		// Six scattered relative points remain unresolved when the provisional FN gate is enabled.
 		const scattered = { [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative' } as const;
 		expect(withReasons(scattered, ['false_negatives'])).toBe('RETEST');
 		expect(withReasons(scattered, ['fixation_losses'])).toBe('RED');
-		// a relative-only cluster is not strong enough under FN failure; one with an absolute point is
+		// A relative-only cluster is not strong enough; an absolute point inside it preserves a coherent severe finding.
 		expect(withReasons({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' }, ['false_negatives'])).toBe('RETEST');
 		expect(withReasons({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'relative' }, ['false_negatives'])).toBe('RED');
-		// AMBER pattern under FN failure -> RETEST
+		// AMBER pattern under FN failure remains unresolved.
 		expect(withReasons({ [idAt(-27, 3)]: 'absolute' }, ['false_negatives'])).toBe('RETEST');
 		// FP and FN both failed -> RETEST even with a strong cluster
 		expect(withReasons({ [idAt(-27, -3)]: 'absolute', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'absolute' }, ['false_positives', 'false_negatives'])).toBe('RETEST');
-		expect(withReasons({ [idAt(-27, -3)]: 'absolute', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'absolute' }, ['false_positives'])).toBe('RED');
+		// A failed FP index requires a repeat even with a strong spatial pattern.
+		expect(withReasons({ [idAt(-27, -3)]: 'absolute', [idAt(-21, -3)]: 'absolute', [idAt(-21, -9)]: 'absolute' }, ['false_positives'])).toBe('RETEST');
 	});
 	it('blind-spot-adjacent points are excluded from counts by default', () => {
 		expect(tier({ [idAt(15, -3)]: 'absolute' })).toBe('GREEN');
@@ -129,7 +140,8 @@ describe('reliability', () => {
 		expect(assessReliability({ flCount: 3, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reasons).toEqual(['fixation_losses']);
 		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 2, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reasons).toEqual(['false_positives']);
 		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 2, fnTotal: 9 }, 0).reasons).toEqual(['false_negatives']);
-		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reliable).toBe(true);
+		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reliable).toBe(false);
+		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reasons).toContain('insufficient_catch_trials');
 	});
 	it('three pauses mark the test unreliable', () => {
 		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 3).reasons).toEqual(['too_many_pauses']);
@@ -147,9 +159,22 @@ describe('computeResult', () => {
 		const low = r.points.filter((p) => p.confidence === 'low').map((p) => p.pointId);
 		const outer = pts.filter((p) => p.eccentricity >= 21).map((p) => p.id);
 		expect(low.sort()).toEqual(outer.sort());
-		expect(r.tier).toBe('GREEN');
+		expect(r.tier).toBe('RETEST'); // no blank catch evidence means the field is unresolved
 		const ok = computeResult(rows, { points: pts, angleOk: true, blindSpotStatus: 'mapped', pauses: 0, abortReason: null });
 		expect(ok.points.every((p) => p.confidence === 'normal')).toBe(true);
+	});
+	it('marks incomplete points and an unreliable anchor unresolved', () => {
+		const rows = pts.map((p) => rec('stimulus', p.id, true, 'screen1'));
+		rows.pop();
+		const r = computeResult(rows, { points: pts, angleOk: true, blindSpotStatus: 'mapped', pauses: 0, abortReason: null, anchorStatus: 'unreliable' });
+		expect(r.reliability.reasons).toEqual(expect.arrayContaining(['incomplete_test', 'anchor_unreliable', 'insufficient_catch_trials']));
+		expect(r.reliability.reliable).toBe(false);
+		expect(r.tier).toBe('RETEST');
+	});
+	it('shared reliability helper matches compute-time completeness checks', () => {
+		const points = pts.map((p) => ({ pointId: p.id, classification: 'normal' as const, confidence: 'normal' as const, presentationsCount: 1 }));
+		const result = assessTestReliability({ flCount: 0, flTotal: 1, fpCount: 0, fpTotal: 1, fnCount: 0, fnTotal: 0 }, 0, { points, anchorStatus: 'ok', abortReason: null });
+		expect(result.reliable).toBe(true);
 	});
 	it('works on a reduced grid (omitted points are simply absent)', () => {
 		const reduced: EyePoint[] = pts.filter((p) => Math.abs(p.y) !== 21);
@@ -243,7 +268,7 @@ describe('gross field check classification', () => {
 	});
 	it('a point must be seen on both presentations to count as seen; one stray press on a blind point does not break the region', () => {
 		const rows = grossRows((x) => x < 0);
-		// a stray press on the first presentation of one blind right-side point
+		// A stray press makes that point partial; it is neutral and does not count as a confirmed miss.
 		const idx = rows.findIndex((r) => r.xDeg === 9 && r.yDeg === 9);
 		rows[idx] = { ...rows[idx], responseMs: 500 };
 		expect(classifyGrossField(rows)).toBe('severe_loss');
@@ -252,13 +277,28 @@ describe('gross field check classification', () => {
 		for (let i = 0; i < rows2.length; i += 2) if (rows2[i].xDeg < 0) rows2[i + 1] = { ...rows2[i + 1], responseMs: null };
 		expect(classifyGrossField(rows2)).toBe('no_signal');
 	});
+	it('incomplete or malformed gross sets remain unresolved', () => {
+		const rows = grossRows((x) => x < 0);
+		expect(classifyGrossField(rows.slice(0, -1))).toBe('no_signal');
+		const malformed = rows.map((r, i) => i === 0 ? { ...r, xDeg: r.xDeg + 1 } : r);
+		expect(classifyGrossField(malformed)).toBe('no_signal');
+		const malformedRepeat = rows.map((r, i) => i === 1 ? { ...r, yDeg: r.yDeg + 1 } : r);
+		expect(classifyGrossField(malformedRepeat)).toBe('no_signal');
+	});
 	it('tier: demo_failed + severe_loss -> RED, otherwise RETEST; action sentences differ', () => {
 		const base = { results: results({}), clusters: [], reliable: true, abortReason: 'demo_failed' as const };
-		expect(assignTier({ ...base, grossField: 'severe_loss' })).toBe('RED');
+		 expect(assignTier({ ...base, grossField: 'severe_loss' })).toBe('RED');
+		const cfg = structuredClone(DEFAULT_CONFIG);
+		cfg.protocol.tier.fp_failure_requires_retest = true;
+		expect(assignTier({ ...base, grossField: 'severe_loss', reasons: ['false_positives'] }, cfg)).toBe('RETEST');
 		expect(assignTier({ ...base, grossField: 'task_not_understood' })).toBe('RETEST');
 		expect(assignTier({ ...base, grossField: 'no_signal' })).toBe('RETEST');
 		expect(assignTier({ ...base, grossField: null })).toBe('RETEST');
 		expect(actionSentence('RED', 'demo_failed', 'severe_loss')).toMatch(/severe loss suspected/);
+		expect(actionSentence('RED', 'gross_recheck', 'severe_loss')).toMatch(/gross recheck/);
+		expect(actionSentence('RETEST', 'demo_failed', 'severe_loss')).toMatch(/unreliable/);
+		expect(actionSentence('RETEST', 'gross_recheck', 'severe_loss')).not.toMatch(/Refer within/);
+		expect(actionSentence('RETEST', 'gross_recheck', 'task_not_understood')).toMatch(/did not establish a normal standard field/);
 		expect(actionSentence('RETEST', 'demo_failed', 'no_signal')).toMatch(/Repeat demonstration once today/);
 		expect(actionSentence('GREEN', null, null)).toBe('No field-based priority');
 	});

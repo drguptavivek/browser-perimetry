@@ -1,7 +1,7 @@
 /**
  * Field indices for a suprathreshold screen. Nothing here pretends to be a threshold: every point is known
  * only as a bracket (seen at its screening level; seen only at C_max; not seen at C_max), and the summary
- * index is an explicit lower bound on the mean loss, never an HFA mean deviation.
+ * index is a provisional unitless heuristic, not a proven bound on loss or an HFA mean deviation.
  */
 import { DEFAULT_CONFIG, type ConfigBundle } from './config';
 import { blindSpotAdjacentIds } from './grid';
@@ -11,9 +11,9 @@ export interface PointLevel {
 	pointId: string;
 	/** Weber contrast used for this point's screening presentations. */
 	screeningContrast: number;
-	/** 10*log10(C_max / C_screen): the sensitivity, in dB-equivalent, that a point seen at screening level is at least. */
+	/** 10*log10(C_max / C_screen), retained as a dB-equivalent display quantity for compatibility. */
 	screeningDb: number;
-	/** How much further the device could go beyond the screening level, in dB-equivalent (= screeningDb). */
+	/** Legacy dB-equivalent range quantity; it is not a measured threshold range. */
 	rangeDb: number;
 }
 
@@ -42,11 +42,12 @@ export interface FieldIndices {
 	absolute: number;
 	untested: number;
 	/**
-	 * Lower bound on the mean loss over tested countable points, in dB-equivalent, signed like an HFA MD
-	 * (negative = loss). Normal contributes 0, relative the margin (6 dB), absolute the margin plus the
-	 * device range at that point. It can only understate the true loss.
+	 * Deprecated legacy weighted defect score. It is a unitless screening heuristic, not SAP MD, a measured
+	 * threshold, or a validated lower bound. Kept for compatibility while ROC analysis is developed.
 	 */
 	deviationLowerBoundDb: number;
+	/** Alias for the legacy heuristic, explicitly named for provisional ROC/report display. */
+	weightedDefectScore: number;
 	/** Points whose screening level was already the device maximum. */
 	clampedPoints: number;
 }
@@ -58,7 +59,7 @@ export function computeIndices(
 	cfg: ConfigBundle = DEFAULT_CONFIG
 ): FieldIndices {
 	const excluded = new Set(blindSpotAdjacentIds(cfg.grid));
-	const idx: FieldIndices = { normal: 0, relative: 0, absolute: 0, untested: 0, deviationLowerBoundDb: 0, clampedPoints: 0 };
+	const idx: FieldIndices = { normal: 0, relative: 0, absolute: 0, untested: 0, deviationLowerBoundDb: 0, weightedDefectScore: 0, clampedPoints: 0 };
 	let lossSum = 0;
 	let tested = 0;
 	for (const p of points) {
@@ -85,6 +86,7 @@ export function computeIndices(
 		}
 	}
 	idx.deviationLowerBoundDb = tested && lossSum > 0 ? -Math.round((lossSum / tested) * 10) / 10 : 0;
+	idx.weightedDefectScore = idx.deviationLowerBoundDb;
 	return idx;
 }
 
@@ -94,12 +96,12 @@ export interface GrossCheckPoint {
 	yDeg: number;
 	shown: number;
 	hits: number;
-	/** seen on every presentation / on none / on some. */
+	/** Complete consistent hits / complete consistent misses / mixed or incomplete evidence. */
 	status: 'seen' | 'missed' | 'partial';
 }
 
 /** Per-point outcome of the gross field check (runs only after a failed demonstration); empty when it did not run. */
-export function grossCheckPoints(presentations: readonly Pick<PresentationRecord, 'kind' | 'pointId' | 'xDeg' | 'yDeg' | 'responseMs'>[]): GrossCheckPoint[] {
+export function grossCheckPoints(presentations: readonly Pick<PresentationRecord, 'kind' | 'pointId' | 'xDeg' | 'yDeg' | 'responseMs'>[], cfg: ConfigBundle = DEFAULT_CONFIG): GrossCheckPoint[] {
 	const byId = new Map<string, GrossCheckPoint>();
 	for (const p of presentations) {
 		if (p.kind !== 'gross_check' || !p.pointId) continue;
@@ -108,5 +110,5 @@ export function grossCheckPoints(presentations: readonly Pick<PresentationRecord
 		if (p.responseMs !== null) cur.hits++;
 		byId.set(p.pointId, cur);
 	}
-	return [...byId.values()].map((g) => ({ ...g, status: g.hits === g.shown ? 'seen' : g.hits === 0 ? 'missed' : 'partial' }));
+	return [...byId.values()].map((g) => ({ ...g, status: g.shown !== cfg.protocol.gross_field.presentations_per_point ? 'partial' : g.hits === g.shown ? 'seen' : g.hits === 0 ? 'missed' : 'partial' }));
 }

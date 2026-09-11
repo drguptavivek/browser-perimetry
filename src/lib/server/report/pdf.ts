@@ -9,7 +9,7 @@
  * the blind spot) and a second map below spells the same brackets out as dB-equivalent numbers.
  */
 import PDFDocument from 'pdfkit';
-import { TIER_ACTION, assessReliability, findClusters } from '../../psychophysics/classification';
+import { TIER_ACTION, assessTestReliability, findClusters } from '../../psychophysics/classification';
 import { blindSpotAdjacentIds, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
 import { computeIndices, contrastToDb, type PointLevel } from '../../psychophysics/indices';
 import { grossCheckPoints, screeningLevelsFromPresentations } from '../../psychophysics/indices';
@@ -30,6 +30,8 @@ export interface ReportData {
 }
 
 const PAGE = { width: 595.28, height: 841.89, margin: 40 };
+const FOOTER_Y = PAGE.height - PAGE.margin - 12;
+const BODY_BOTTOM = FOOTER_Y - 14;
 const INK = '#111111';
 const MUTED = '#555555';
 const EXCLUDED_GREY = '#8a93a0';
@@ -50,7 +52,7 @@ function pct(n: number, d: number): string {
 
 /** Advances past a page break when `needed` more points would run past the footer margin. */
 function ensureSpace(doc: PDFKit.PDFDocument, y: number, needed: number): number {
-	if (y + needed > PAGE.height - PAGE.margin) {
+	if (y + needed > BODY_BOTTOM) {
 		doc.addPage();
 		return PAGE.margin;
 	}
@@ -60,12 +62,25 @@ function ensureSpace(doc: PDFKit.PDFDocument, y: number, needed: number): number
 function drawHeader(doc: PDFKit.PDFDocument, data: ReportData): number {
 	const { test, patient, site } = data;
 	let y = PAGE.margin;
-	doc.fontSize(16).fillColor(INK).text('24-2 Perimetry Screening Report', PAGE.margin, y);
+	const custom = test.gridVariant.includes('central') || test.gridVariant.startsWith('24-2C');
+	doc.fontSize(16).fillColor(INK).text(custom ? '24-2 + Custom Central Research Report' : '24-2 Perimetry Screening Report', PAGE.margin, y);
 	y += 22;
+	if (custom) {
+		doc.fontSize(9).fillColor(MUTED).text('Custom central research supplement; not the manufacturer 24-2C pattern', PAGE.margin, y);
+		y += 16;
+	}
 	doc.fontSize(9).fillColor(MUTED).text(`${site.name} (${site.code})`, PAGE.margin, y);
 	y += 18;
 
-	const col2 = PAGE.margin + 280;
+	const columnGap = 18;
+	const columnWidth = (PAGE.width - 2 * PAGE.margin - columnGap) / 2;
+	const col2 = PAGE.margin + columnWidth + columnGap;
+	const leftLabelWidth = 58;
+	const rightLabelWidth = 68;
+	const leftValueX = PAGE.margin + leftLabelWidth + 6;
+	const rightValueX = col2 + rightLabelWidth + 6;
+	const leftValueWidth = columnWidth - leftLabelWidth - 6;
+	const rightValueWidth = columnWidth - rightLabelWidth - 6;
 	const rows: [string, string][] = [
 		['Patient', `${patient.name} (UHID ${patient.uhid})`],
 		['Age / sex', `${patient.age} / ${patient.sex}`],
@@ -75,13 +90,21 @@ function drawHeader(doc: PDFKit.PDFDocument, data: ReportData): number {
 		['Device', data.deviceLabel]
 	];
 	doc.fontSize(10).fillColor(INK);
-	for (let i = 0; i < rows.length; i++) {
-		const [label, value] = rows[i];
-		const x = i % 2 === 0 ? PAGE.margin : col2;
-		const rowY = y + Math.floor(i / 2) * 16;
-		doc.fillColor(MUTED).text(`${label}:`, x, rowY, { continued: true }).fillColor(INK).text(` ${value}`);
+	for (let i = 0; i < rows.length; i += 2) {
+		const left = rows[i];
+		const right = rows[i + 1];
+		const leftLabel = `${left[0]}:`;
+		const rightLabel = `${right[0]}:`;
+		const leftHeight = Math.max(doc.heightOfString(leftLabel, { width: leftLabelWidth }), doc.heightOfString(left[1], { width: leftValueWidth }));
+		const rightHeight = Math.max(doc.heightOfString(rightLabel, { width: rightLabelWidth }), doc.heightOfString(right[1], { width: rightValueWidth }));
+		const rowHeight = Math.max(16, leftHeight, rightHeight);
+		doc.fillColor(MUTED).text(leftLabel, PAGE.margin, y, { width: leftLabelWidth });
+		doc.fillColor(INK).text(left[1], leftValueX, y, { width: leftValueWidth });
+		doc.fillColor(MUTED).text(rightLabel, col2, y, { width: rightLabelWidth });
+		doc.fillColor(INK).text(right[1], rightValueX, y, { width: rightValueWidth });
+		y += rowHeight;
 	}
-	return y + Math.ceil(rows.length / 2) * 16 + 10;
+	return y + 10;
 }
 
 function drawTierBadge(doc: PDFKit.PDFDocument, test: TestRecord, y: number): number {
@@ -89,21 +112,21 @@ function drawTierBadge(doc: PDFKit.PDFDocument, test: TestRecord, y: number): nu
 	doc.roundedRect(PAGE.margin, y, 90, 26, 4).fill(color);
 	doc.fontSize(13).fillColor('#ffffff').text(test.tier, PAGE.margin, y + 6, { width: 90, align: 'center' });
 	doc.fontSize(10).fillColor(INK).text(TIER_ACTION[test.tier], PAGE.margin + 100, y + 8);
-	if (test.priority) doc.fillColor(TIER_COLORS.RED).text('Flagged priority (structure-function concordance)', PAGE.margin + 100, y + 22).fillColor(INK);
+	if (test.priority) doc.fillColor(TIER_COLORS.RED).text('Flagged priority', PAGE.margin + 100, y + 22).fillColor(INK);
 	y += 40;
-	if (test.abortReason === 'demo_failed') {
+	if ((test.abortReason === 'demo_failed' || test.abortReason === 'gross_recheck')) {
 		doc
 			.fontSize(9)
 			.fillColor('#9a6700')
-			.text(`Demonstration not completed. Gross field check: ${test.grossField ?? 'not run'}.`, PAGE.margin, y, { width: PAGE.width - 2 * PAGE.margin });
-		y += 16;
+			.text(`${test.abortReason === 'gross_recheck' ? 'Linked gross recovery' : 'Demonstration not completed. Gross field check'}: ${test.grossField ?? 'not run'}.`, PAGE.margin, y, { width: PAGE.width - 2 * PAGE.margin });
+		y += 24;
 	}
 	return y;
 }
 
 /** +x is temporal for OD, nasal for OS (see grid.ts eyeX); the labels track that. */
 function nasalTemporalLabels(eye: TestRecord['eye']): { left: string; right: string } {
-	return eye === 'OD' ? { left: 'Nasal', right: 'Temporal' } : { left: 'Temporal', right: 'Nasal' };
+	return eye === 'OD' ? { left: 'N', right: 'T' } : { left: 'T', right: 'N' };
 }
 
 interface SymbolVm {
@@ -200,37 +223,50 @@ function drawBlindSpot(doc: PDFKit.PDFDocument, x: number, y: number, scale: num
 	doc.fontSize(6).fillColor(MUTED).text('BS', x - 8, y - 3, { width: 16, align: 'center' });
 }
 
-/** The dB-equivalent number this point's bracket implies: "≥N" seen at N dB, "<N" missed at N dB but seen at
- * the device ceiling, "<0" missed even there. Mirrors `PointMap.svelte`'s numbers mode exactly. */
+/** Response codes at recorded device-relative contrast levels: S=seen, R=screen misses then maximum hit, M=maximum miss. Mirrors `PointMap.svelte`'s numbers mode exactly. */
 function numberLabel(classification: PointClassification, level: PointLevel | undefined): string {
 	if (classification === 'untested') return '·';
 	const n = level ? Math.round(level.screeningDb) : 0;
-	if (classification === 'normal') return `≥${n}`;
-	if (classification === 'relative') return `<${n}`;
-	return '<0';
+	if (classification === 'normal') return `S${n}`;
+	if (classification === 'relative') return `R${n}`;
+	return 'M0';
 }
 
-function drawLegend(doc: PDFKit.PDFDocument, x: number, y: number): void {
+function drawLegend(doc: PDFKit.PDFDocument, x: number, y: number): number {
 	let legendY = y + 6;
+	const legendWidth = PAGE.width - PAGE.margin - x;
+	const textX = x + 20;
+	const detailGap = 4;
 	const entries: [string, string, SymbolVm][] = [
-		['Normal', 'Loss under 6 dB', { classification: 'normal', confidence: 'normal', supplement: false, excluded: false }],
-		['Relative defect', 'Loss 6 dB to device limit', { classification: 'relative', confidence: 'normal', supplement: false, excluded: false }],
-		['Absolute defect', 'Beyond device limit', { classification: 'absolute', confidence: 'normal', supplement: false, excluded: false }],
+		['Normal', 'Seen at screening level', { classification: 'normal', confidence: 'normal', supplement: false, excluded: false }],
+		['Relative defect', 'Missed screening; seen at maximum', { classification: 'relative', confidence: 'normal', supplement: false, excluded: false }],
+		['Absolute defect', 'Not seen at maximum', { classification: 'absolute', confidence: 'normal', supplement: false, excluded: false }],
 		['Low confidence', 'dashed, unfilled (example: normal)', { classification: 'normal', confidence: 'low', supplement: false, excluded: false }]
 	];
 	for (const [label, detail, vm] of entries) {
 		drawSymbol(doc, x + 6, legendY + 5, 3.5, vm);
-		doc.fontSize(9).fillColor(INK).text(label, x + 20, legendY, { continued: true }).fillColor(MUTED).text(` — ${detail}`, { width: 220 - 20 });
-		legendY += 18;
+		doc.fontSize(9);
+		const labelWidth = doc.widthOfString(label);
+		const detailWidth = Math.max(20, legendWidth - 20 - labelWidth - detailGap);
+		const labelHeight = doc.heightOfString(label, { width: labelWidth });
+		const detailHeight = doc.heightOfString(` — ${detail}`, { width: detailWidth });
+		doc.fillColor(INK).text(label, textX, legendY, { width: labelWidth });
+		doc.fillColor(MUTED).text(` — ${detail}`, textX + labelWidth + detailGap, legendY, { width: detailWidth });
+		legendY += Math.max(12, labelHeight, detailHeight) + 6;
 	}
+	doc.fontSize(9);
 	doc.save();
 	doc.fillColor('#dbe1e8').circle(x + 6, legendY + 5, 5).fill();
 	doc.strokeColor('#9aa5b1').lineWidth(0.75).circle(x + 6, legendY + 5, 5).stroke();
 	doc.restore();
-	doc.fontSize(9).fillColor(INK).text('Blind spot', x + 20, legendY);
-	legendY += 18;
+	const blindSpotLabel = 'Blind spot';
+	const blindSpotHeight = doc.heightOfString(blindSpotLabel, { width: legendWidth - 20 });
+	doc.fillColor(INK).text(blindSpotLabel, textX, legendY, { width: legendWidth - 20 });
+	legendY += Math.max(12, blindSpotHeight) + 6;
 	doc.fillColor(EXCLUDED_GREY).circle(x + 6, legendY + 5, 3.5).fill();
-	doc.fillColor(INK).text('Not counted (next to the blind spot)', x + 20, legendY);
+	const excludedHeight = doc.heightOfString('Not counted (next to the blind spot)', { width: legendWidth - 20 });
+	doc.fillColor(INK).text('Not counted (next to the blind spot)', textX, legendY, { width: legendWidth - 20 });
+	return legendY + Math.max(12, excludedHeight);
 }
 
 function drawPointMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, levels: Map<string, PointLevel>): number {
@@ -290,13 +326,18 @@ function drawPointMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, leve
 		doc.restore();
 	}
 
-	drawLegend(doc, PAGE.margin + boxSize + 20, y);
+	const legendEnd = drawLegend(doc, PAGE.margin + boxSize + 20, y);
+	let sideEnd = legendEnd;
 	if (gross.length) {
 		const seen = gross.filter((g) => g.status === 'seen').length;
-		doc.fontSize(8).fillColor(GROSS_BLUE).text(`Gross field check (demonstration failed, main test not run): ${seen} of ${gross.length} large spots seen. Circle = seen, square = not seen.`, PAGE.margin + boxSize + 20, y + 110, { width: PAGE.width - PAGE.margin * 2 - boxSize - 20 });
+		const sideX = PAGE.margin + boxSize + 20;
+		const sideWidth = PAGE.width - PAGE.margin - sideX;
+		const grossText = `Gross-only check (main test not run): ${seen} of ${gross.length} large spots seen. Circle = consistent hits; square = consistent misses; half-filled = unresolved.`;
+		doc.fontSize(8).fillColor(GROSS_BLUE).text(grossText, sideX, legendEnd + 8, { width: sideWidth });
+		sideEnd = legendEnd + 8 + doc.heightOfString(grossText, { width: sideWidth });
 	}
 
-	return y + boxSize + 24;
+	return Math.max(y + boxSize + 24, sideEnd + 8);
 }
 
 function drawNumbersMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, levels: Map<string, PointLevel>): number {
@@ -304,10 +345,10 @@ function drawNumbersMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, le
 	doc
 		.fontSize(11)
 		.fillColor(INK)
-		.text('Numbers map (dB-equivalent: ≥N seen at N dB, <N missed at N dB but seen at the device ceiling, <0 missed even there)', PAGE.margin, y, {
+		.text('Delivered levels: S=N seen; R=N missed on screening repeats but maximum seen; M0=maximum missed. N is device-relative contrast dB, not a measured threshold or SAP dB.', PAGE.margin, y, {
 			width: PAGE.width - 2 * PAGE.margin
 		});
-	y += 16;
+	y = doc.y + 10;
 
 	const boxSize = 260;
 	const mapY = y;
@@ -356,16 +397,17 @@ function drawWarningBox(doc: PDFKit.PDFDocument, text: string, y: number): numbe
 	return y + height + 8;
 }
 
-/** The same content as `FieldSummary.svelte`: counts, clusters, the (lower-bound) deviation index,
+/** The same content as `FieldSummary.svelte`: counts, clusters, the provisional unitless weighted defect score,
  * blind spot, reliability fractions, anchor, grid/omitted points, duration and config version. */
 function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: number, levels: Map<string, PointLevel>): number {
 	const { test, pointResults } = data;
 	const idx = computeIndices(pointResults, levels);
 	const eyePoints = gridForVariant(test.eye, test.gridVariant);
 	const clusters = findClusters(pointResults, eyePoints);
-	const reliability = assessReliability(
+	const reliability = assessTestReliability(
 		{ flCount: test.flCount, flTotal: test.flTotal, fpCount: test.fpCount, fpTotal: test.fpTotal, fnCount: test.fnCount, fnTotal: test.fnTotal },
-		test.pauses
+		test.pauses,
+		{ points: pointResults, anchorStatus: test.anchorStatus, abortReason: test.abortReason }
 	);
 	const flFraction = test.flTotal > 0 ? test.flCount / test.flTotal : 0;
 
@@ -373,11 +415,11 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 	doc.fontSize(12).fillColor(INK).text('Field summary', PAGE.margin, y);
 	y += 18;
 
-	if (test.blindSpotStatus === 'not_found') {
+	if (test.blindSpotStatus === 'not_found' && test.abortReason !== 'demo_failed' && test.abortReason !== 'gross_recheck') {
 		y = ensureSpace(doc, y, 40);
 		y = drawWarningBox(
 			doc,
-			"Blind-spot probes were all seen: check chin-rest distance (38 cm), the screen diagonal entered, and fixation. Fixation-loss counts are not meaningful for this test.",
+			"Blind-spot probes were all seen: check chin-rest distance (38 cm), the display ruler calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
 			y
 		);
 	}
@@ -403,38 +445,42 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 		['Absolute defect', String(idx.absolute)],
 		['Untested', String(idx.untested)],
 		['Clusters', clustersText],
-		['Deviation index (lower bound)', `${idx.deviationLowerBoundDb.toFixed(1)} dB — conservative estimate; a suprathreshold screen cannot measure thresholds`],
+		['Weighted defect score (provisional)', `${Math.abs(idx.deviationLowerBoundDb).toFixed(1)} — unitless research score, not SAP MD or a proven lower bound`],
 		['Points at device ceiling', String(idx.clampedPoints)],
 		['Blind spot', test.blindSpotStatus === 'mapped' ? `Mapped at (${test.blindSpotXy.x.toFixed(1)}°, ${test.blindSpotXy.y.toFixed(1)}°)` : 'Not found'],
 		['Fixation losses', `${test.flCount}/${test.flTotal} (${pct(test.flCount, test.flTotal)})`],
 		['False positives', `${test.fpCount}/${test.fpTotal} (${pct(test.fpCount, test.fpTotal)})`],
 		['False negatives', `${test.fnCount}/${test.fnTotal} (${pct(test.fnCount, test.fnTotal)})`],
 		['Reliable', (reliability.reliable ? 'Yes' : 'No') + (reliability.reasons.length ? ` (${reliability.reasons.join(', ')})` : '')],
-		['Anchor (C_f)', `${test.cF.toFixed(3)} (${anchorDb.toFixed(1)} dB) · ${test.anchorStatus}`],
+		['Anchor (C_f)', test.anchorPresentations === 0 ? 'Not measured' : `${test.cF.toFixed(3)} (${anchorDb.toFixed(1)} dB) · ${test.anchorStatus}`],
 		['Grid', test.gridVariant],
+		['Validation', 'Provisional research protocol; levels and cutoffs require paired SAP validation'],
+		['Display geometry', test.displayGeometry ? `${test.displayGeometry.displayLabel}; yaw ${test.displayGeometry.gazeYawDeg.toFixed(1)} deg; ${test.displayGeometry.pxPerMm.toFixed(3)} CSS px/mm` : 'Historical geometry not recorded'],
+		['Gross recovery of', test.repeatOfTestId ?? 'n/a'],
 		['Omitted points', test.omittedPoints.length ? test.omittedPoints.join(', ') : 'None'],
 		['Duration', `${Math.round(test.durationS)}s`],
 		['Config version', test.configVersion]
 	];
 
 	const labelWidth = 180;
-	const valueWidth = PAGE.width - 2 * PAGE.margin - labelWidth;
+	const valueX = PAGE.margin + labelWidth + 8;
+	const valueWidth = PAGE.width - PAGE.margin - valueX;
 	for (const [label, value] of rows) {
 		doc.fontSize(9);
-		const lineHeight = Math.max(12, doc.heightOfString(value, { width: valueWidth }));
+		const labelHeight = doc.heightOfString(label, { width: labelWidth });
+		const valueHeight = doc.heightOfString(value, { width: valueWidth });
+		const lineHeight = Math.max(12, labelHeight, valueHeight);
 		y = ensureSpace(doc, y, lineHeight + 4);
-		doc
-			.fontSize(9)
-			.fillColor(MUTED)
-			.text(label, PAGE.margin, y, { width: labelWidth, continued: true })
-			.fillColor(INK)
-			.text(` ${value}`, { width: valueWidth });
+		doc.fillColor(MUTED).text(label, PAGE.margin, y, { width: labelWidth });
+		doc.fillColor(INK).text(value, valueX, y, { width: valueWidth });
 		y += lineHeight + 4;
 	}
 	return y + 10;
 }
 
-function drawReliabilityTable(doc: PDFKit.PDFDocument, test: TestRecord, y: number): number {
+function drawReliabilityTable(doc: PDFKit.PDFDocument, data: ReportData, y: number): number {
+	const { test, pointResults } = data;
+	const reliability = assessTestReliability(test, test.pauses, { points: pointResults, anchorStatus: test.anchorStatus, abortReason: test.abortReason });
 	doc.fontSize(11).fillColor(INK).text('Reliability', PAGE.margin, y);
 	y += 16;
 	const rows: [string, number, number][] = [
@@ -443,23 +489,26 @@ function drawReliabilityTable(doc: PDFKit.PDFDocument, test: TestRecord, y: numb
 		['False negatives', test.fnCount, test.fnTotal]
 	];
 	doc.fontSize(9);
+	const labelWidth = 140;
+	const valueX = PAGE.margin + labelWidth + 8;
+	const valueWidth = PAGE.width - PAGE.margin - valueX;
 	for (const [label, count, total] of rows) {
-		doc
-			.fillColor(MUTED)
-			.text(label, PAGE.margin, y, { width: 140, continued: true })
-			.fillColor(INK)
-			.text(`${count} / ${total}  (${pct(count, total)})`);
-		y += 14;
+		const value = `${count} / ${total}  (${pct(count, total)})`;
+		const lineHeight = Math.max(12, doc.heightOfString(label, { width: labelWidth }), doc.heightOfString(value, { width: valueWidth }));
+		doc.fillColor(MUTED).text(label, PAGE.margin, y, { width: labelWidth });
+		doc.fillColor(INK).text(value, valueX, y, { width: valueWidth });
+		y += lineHeight + 2;
 	}
-	doc.fillColor(test.reliable ? '#1e8449' : '#c0392b').text(test.reliable ? 'Reliable' : `Unreliable (${test.pauses} pause(s) taken)`, PAGE.margin, y);
+	const reliabilityText = reliability.reliable ? 'Reliable' : `Unreliable: ${reliability.reasons.join(', ')} (${test.pauses} pause(s))`;
+	doc.fillColor(reliability.reliable ? '#1e8449' : '#c0392b').text(reliabilityText, PAGE.margin, y, { width: PAGE.width - 2 * PAGE.margin });
 	doc.fillColor(INK);
-	return y + 20;
+	return y + Math.max(12, doc.heightOfString(reliabilityText, { width: PAGE.width - 2 * PAGE.margin })) + 12;
 }
 
 function drawTestInfo(doc: PDFKit.PDFDocument, data: ReportData, y: number): number {
 	const { test, sessionCheck } = data;
 	const left: [string, string][] = [
-		['Gross field check', test.abortReason === 'demo_failed' ? (test.grossField ?? 'not run') : 'n/a (demonstration passed)']
+		['Gross field check', (test.abortReason === 'demo_failed' || test.abortReason === 'gross_recheck') ? (test.grossField ?? 'not run') : 'n/a (demonstration passed)']
 	];
 	const right: [string, string][] = [
 		['Gamma 1 / 2 / used', `${sessionCheck.gamma1.toFixed(2)} / ${sessionCheck.gamma2.toFixed(2)} / ${sessionCheck.gammaUsed.toFixed(2)}`],
@@ -472,12 +521,30 @@ function drawTestInfo(doc: PDFKit.PDFDocument, data: ReportData, y: number): num
 	y += 16;
 	doc.fontSize(9);
 	const col2 = PAGE.margin + 280;
+	const leftLabelWidth = 110;
+	const rightLabelWidth = 110;
+	const leftValueWidth = col2 - PAGE.margin - 12 - leftLabelWidth;
+	const rightValueX = col2 + rightLabelWidth + 8;
+	const rightValueWidth = PAGE.width - PAGE.margin - rightValueX;
 	for (let i = 0; i < Math.max(left.length, right.length); i++) {
-		const rowY = y + i * 14;
-		if (left[i]) doc.fillColor(MUTED).text(`${left[i][0]}:`, PAGE.margin, rowY, { width: 110, continued: true }).fillColor(INK).text(` ${left[i][1]}`, { width: 260 - 110 });
-		if (right[i]) doc.fillColor(MUTED).text(`${right[i][0]}:`, col2, rowY, { width: 110, continued: true }).fillColor(INK).text(` ${right[i][1]}`);
+		const leftLabel = left[i] ? `${left[i][0]}:` : '';
+		const leftValue = left[i]?.[1] ?? '';
+		const rightLabel = right[i] ? `${right[i][0]}:` : '';
+		const rightValue = right[i]?.[1] ?? '';
+		const leftHeight = left[i] ? Math.max(doc.heightOfString(leftLabel, { width: leftLabelWidth }), doc.heightOfString(leftValue, { width: leftValueWidth })) : 0;
+		const rightHeight = right[i] ? Math.max(doc.heightOfString(rightLabel, { width: rightLabelWidth }), doc.heightOfString(rightValue, { width: rightValueWidth })) : 0;
+		const rowHeight = Math.max(14, leftHeight, rightHeight);
+		if (left[i]) {
+			doc.fillColor(MUTED).text(leftLabel, PAGE.margin, y, { width: leftLabelWidth });
+			doc.fillColor(INK).text(leftValue, PAGE.margin + leftLabelWidth + 8, y, { width: leftValueWidth });
+		}
+		if (right[i]) {
+			doc.fillColor(MUTED).text(rightLabel, col2, y, { width: rightLabelWidth });
+			doc.fillColor(INK).text(rightValue, rightValueX, y, { width: rightValueWidth });
+		}
+		y += rowHeight + 3;
 	}
-	return y + Math.max(left.length, right.length) * 14 + 16;
+	return y + 12;
 }
 
 function drawMetadata(doc: PDFKit.PDFDocument, test: TestRecord, y: number): number {
@@ -488,9 +555,10 @@ function drawMetadata(doc: PDFKit.PDFDocument, test: TestRecord, y: number): num
 }
 
 function drawFooter(doc: PDFKit.PDFDocument): void {
-	doc.fontSize(8).fillColor(MUTED).text('Screening tool for triage — not a diagnostic perimeter.', PAGE.margin, PAGE.height - PAGE.margin, {
+	doc.fontSize(8).fillColor(MUTED).text('Screening tool for triage — not a diagnostic perimeter.', PAGE.margin, FOOTER_Y, {
 		width: PAGE.width - 2 * PAGE.margin,
-		align: 'center'
+		align: 'center',
+		lineBreak: false
 	});
 }
 
@@ -504,7 +572,7 @@ function buildLevels(data: ReportData): Map<string, PointLevel> {
 }
 
 export async function renderReportPdf(data: ReportData): Promise<Buffer> {
-	const doc = new PDFDocument({ size: [PAGE.width, PAGE.height], margin: PAGE.margin, autoFirstPage: true, pdfVersion: '1.7' });
+	const doc = new PDFDocument({ size: [PAGE.width, PAGE.height], margin: PAGE.margin, autoFirstPage: true, bufferPages: true, pdfVersion: '1.7' });
 	const creationDate = new Date(data.test.completedAt ?? data.test.startedAt);
 	doc.info.CreationDate = Number.isNaN(creationDate.getTime()) ? new Date(0) : creationDate;
 	doc.info.Producer = 'browser-perimetry';
@@ -518,10 +586,6 @@ export async function renderReportPdf(data: ReportData): Promise<Buffer> {
 		doc.on('error', reject);
 	});
 
-	// The footer's mandatory disclaimer belongs on every page, including ones added later by ensureSpace().
-	doc.on('pageAdded', () => drawFooter(doc));
-	drawFooter(doc);
-
 	const levels = buildLevels(data);
 
 	let y = drawHeader(doc, data);
@@ -533,15 +597,22 @@ export async function renderReportPdf(data: ReportData): Promise<Buffer> {
 		doc.fontSize(9.5).fillColor(INK).text(text, PAGE.margin, y, { width: PAGE.width - PAGE.margin * 2 });
 		y = doc.y + 10;
 	}
-	y = ensureSpace(doc, y, 300);
+	y = ensureSpace(doc, y, 360);
 	y = drawNumbersMap(doc, data, y, levels);
 	y = drawFieldSummaryTable(doc, data, y, levels);
 	y = ensureSpace(doc, y, 90);
-	y = drawReliabilityTable(doc, data.test, y);
+	y = drawReliabilityTable(doc, data, y);
 	y = ensureSpace(doc, y, 60);
 	y = drawTestInfo(doc, data, y);
 	y = ensureSpace(doc, y, 20);
 	drawMetadata(doc, data.test, y);
+	// Add margin text after body pagination. A pageAdded callback that itself flows text beyond the
+	// bottom content margin can recursively create pages; it can also disturb the body's text cursor.
+	const range = doc.bufferedPageRange();
+	for (let page = range.start; page < range.start + range.count; page++) {
+		doc.switchToPage(page);
+		drawFooter(doc);
+	}
 
 	doc.end();
 	return done;

@@ -15,3 +15,6 @@ test-results
 docker
 Dockerfile
 docker-compose.yml
+[Ll][Ii][Tt]
+**/[Ll][Ii][Tt]
+.DS_Store

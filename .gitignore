@@ -13,3 +13,7 @@ vite.config.ts.timestamp-*
 .trace-mcp
 samples/
 static/samples/
+
+# Local literature library; excluded from public source and future commits.
+[Ll][Ii][Tt]/
+.DS_Store

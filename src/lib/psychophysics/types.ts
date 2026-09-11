@@ -93,8 +93,8 @@ export type Tier = 'RED' | 'AMBER' | 'GREEN' | 'RETEST';
 
 export type AnchorStatus = 'ok' | 'high' | 'unreliable' | 'floor';
 export type BlindSpotStatus = 'mapped' | 'not_found';
-export type GridVariant = '24-2' | '24-2-reduced' | '24-2C' | '24-2C-reduced';
-export type AbortReason = 'demo_failed' | 'operator' | 'fullscreen_lost' | 'error';
+export type GridVariant = '24-2' | '24-2-reduced' | '24-2C' | '24-2C-reduced' | '24-2-custom-central' | '24-2-custom-central-reduced';
+export type AbortReason = 'demo_failed' | 'operator' | 'fullscreen_lost' | 'geometry_changed' | 'gross_recheck' | 'error';
 /** Outcome of the gross field check that runs after a failed demonstration. */
 export type GrossFieldStatus = 'severe_loss' | 'task_not_understood' | 'no_signal';
 
@@ -111,7 +111,7 @@ export interface ReliabilityResult extends ReliabilityCounts {
 	reliable: boolean;
 	pauses: number;
 	/** Reasons reliability failed; empty when reliable. */
-	reasons: ('fixation_losses' | 'false_positives' | 'false_negatives' | 'too_many_pauses')[];
+	reasons: ('fixation_losses' | 'false_positives' | 'false_negatives' | 'too_many_pauses' | 'incomplete_test' | 'anchor_unreliable' | 'insufficient_catch_trials')[];
 }
 
 export interface Cluster {

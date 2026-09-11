@@ -99,8 +99,8 @@ const CONFIDENCES: readonly Confidence[] = ['normal', 'low'];
 const TIERS: readonly Tier[] = ['RED', 'AMBER', 'GREEN', 'RETEST'];
 const ANCHOR_STATUSES: readonly AnchorStatus[] = ['ok', 'high', 'unreliable', 'floor'];
 const BLIND_SPOT_STATUSES: readonly BlindSpotStatus[] = ['mapped', 'not_found'];
-const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced', '24-2C', '24-2C-reduced'];
-const ABORT_REASONS: readonly AbortReason[] = ['demo_failed', 'operator', 'fullscreen_lost', 'error'];
+const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced', '24-2C', '24-2C-reduced', '24-2-custom-central', '24-2-custom-central-reduced'];
+const ABORT_REASONS: readonly AbortReason[] = ['demo_failed', 'operator', 'fullscreen_lost', 'geometry_changed', 'gross_recheck', 'error'];
 
 const PATIENT_SPEC = {
 	id: isNonEmptyString,
@@ -117,6 +117,7 @@ export const isPatientRecord: Guard<PatientRecord> = shape<PatientRecord>(PATIEN
 const SESSION_CHECK_SPEC = {
 	id: isNonEmptyString,
 	deviceId: isNonEmptyString,
+	displayId: optional(nullable(isNonEmptyString)),
 	technicianId: isNonEmptyString,
 	gamma1: isFiniteNumber,
 	gamma2: isFiniteNumber,
@@ -128,6 +129,30 @@ const SESSION_CHECK_SPEC = {
 	timestamp: isNonEmptyString
 };
 export const isSessionCheckRecord: Guard<SessionCheckRecord> = shape<SessionCheckRecord>(SESSION_CHECK_SPEC);
+
+const positive: Guard<number> = (v): v is number => isFiniteNumber(v) && v > 0;
+const geometryShape = shape<NonNullable<TestRecord['displayGeometry']>>({
+	projection: isOneOf(['stationary-eye-ray-plane-v1']),
+	calibrationId: isNonEmptyString,
+	displayLabel: isNonEmptyString,
+	calibratedAt: isNonEmptyString,
+	referenceLengthMm: (v): v is number => v === DEFAULT_CONFIG.protocol.setup.reference_length_mm,
+	pxPerMm: positive,
+	cssWidth: positive,
+	cssHeight: positive,
+	dpr: positive,
+	boundsPx: shape({ left: isFiniteNumber, top: isFiniteNumber, right: isFiniteNumber, bottom: isFiniteNumber }),
+	eyeProjectionPx: isXY,
+	fixationPx: isXY,
+	gazeYawDeg: isFiniteNumber,
+	grossDrawable: isBoolean
+});
+const isTestGeometry: Guard<NonNullable<TestRecord['displayGeometry']>> = (v): v is NonNullable<TestRecord['displayGeometry']> => {
+	if (!geometryShape(v)) return false;
+	const b = v.boundsPx;
+	return b.left >= 0 && b.top >= 0 && b.right > b.left && b.bottom > b.top && b.right <= v.cssWidth && b.bottom <= v.cssHeight && Math.abs(v.gazeYawDeg) < 90 &&
+		[v.eyeProjectionPx, v.fixationPx].every((p) => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom);
+};
 
 const TEST_SPEC = {
 	id: isNonEmptyString,
@@ -141,6 +166,8 @@ const TEST_SPEC = {
 	fixationTarget: isOneOf(FIXATION_TARGETS),
 	gridVariant: isOneOf(GRID_VARIANTS),
 	omittedPoints: arrayOf(isString, 200),
+	displayGeometry: optional(nullable(isTestGeometry)),
+	repeatOfTestId: optional(nullable(isNonEmptyString)),
 	viewingDistanceMm: isFiniteNumber,
 	backgroundFraction: isFiniteNumber,
 	cMaxDevice: isFiniteNumber,
@@ -170,7 +197,12 @@ const TEST_SPEC = {
 	startedAt: isNonEmptyString,
 	completedAt: nullable(isNonEmptyString)
 };
-export const isTestRecord: Guard<TestRecord> = shape<TestRecord>(TEST_SPEC);
+const testShape = shape<TestRecord>(TEST_SPEC);
+export const isTestRecord: Guard<TestRecord> = (v): v is TestRecord => testShape(v) &&
+	// Explicit legacy allowance: protocol 1.0–1.4 predates saved physical geometry. New and unknown
+	// protocol versions must retain it, including simulation records submitted through the API.
+	(/^protocol@1\.[0-4]\.[0-9]+(?:\+|$)/.test(v.configVersion) || !!v.displayGeometry) &&
+	(v.abortReason !== 'gross_recheck' || !!v.repeatOfTestId) && (!v.repeatOfTestId || v.repeatOfTestId !== v.id);
 
 const PRESENTATION_SPEC = {
 	testId: isNonEmptyString,

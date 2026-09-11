@@ -2,10 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { simulateBatch, simulateTest } from './harness';
 import { FIELDS, randomNoiseField } from '../fixtures/fields';
 import { createRng } from '../rng';
+import { DEFAULT_CONFIG } from '../config';
 
 const RUNS = 1000;
 
 describe('simulation harness (1000 runs per fixture)', () => {
+	it('honours the selected plain 24-2 protocol independently of the default custom supplement', () => {
+		const cfg = structuredClone(DEFAULT_CONFIG);
+		cfg.protocol.central_supplement.enabled = false;
+		const run = simulateTest({ field: FIELDS.normal, seed: 1, cfg });
+		expect(run.result.gridVariant).toBe('24-2');
+		expect(run.runner.opts.points).toHaveLength(54);
+	});
 	it('normal field: GREEN unless the reliability gate fires; never RED', () => {
 		const s = simulateBatch({ field: FIELDS.normal }, RUNS);
 		expect(s.tierCounts.RED).toBe(0);
@@ -99,7 +107,7 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		expect(os.result.tier).toBe('RED');
 		expect(os.result.blindSpotXY.x).toBeLessThan(0);
 		const small = simulateTest({ field: FIELDS.normal, seed: 9, screen: { diagonalIn: 22, cssWidth: 1920, cssHeight: 1080, dpr: 1 } });
-		expect(small.result.gridVariant).toBe('24-2C-reduced');
+		expect(small.result.gridVariant).toBe('24-2-custom-central-reduced');
 		expect(small.result.omittedPoints).toHaveLength(8);
 		expect(small.result.points).toHaveLength(56);
 	});

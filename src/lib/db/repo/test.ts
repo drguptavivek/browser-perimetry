@@ -26,13 +26,14 @@ type SpuriousDbRow = typeof schema.spuriousResponse.$inferSelect;
 function testRowToRecord(r: TestRow): TestRecord {
 	return {
 		...r,
+		displayGeometry: r.displayGeometry ? JSON.parse(r.displayGeometry) : null,
 		omittedPoints: JSON.parse(r.omittedPoints) as string[],
 		blindSpotXy: JSON.parse(r.blindSpotXy) as { x: number; y: number }
 	} as TestRecord;
 }
 
 function testRecordToRow(t: TestRecord): TestRow {
-	return { ...t, omittedPoints: JSON.stringify(t.omittedPoints), blindSpotXy: JSON.stringify(t.blindSpotXy) };
+	return { ...t, displayGeometry: t.displayGeometry ? JSON.stringify(t.displayGeometry) : null, repeatOfTestId: t.repeatOfTestId ?? null, omittedPoints: JSON.stringify(t.omittedPoints), blindSpotXy: JSON.stringify(t.blindSpotXy) };
 }
 
 function presentationRowToDomain(r: PresentationDbRow): PresentationRow {
@@ -74,6 +75,12 @@ export function createTestRepo(db: Db): TestExportRepo {
 			return db.transaction((tx) => {
 				const existing = tx.select({ id: schema.test.id }).from(schema.test).where(eq(schema.test.id, b.test.id)).get();
 				if (existing) return { duplicate: true };
+				if (b.test.repeatOfTestId) {
+					const original = tx.select().from(schema.test).where(eq(schema.test.id, b.test.repeatOfTestId)).get();
+					if (!original || original.repeatOfTestId || original.patientId !== b.test.patientId || original.eye !== b.test.eye || original.testDate !== b.test.testDate || !b.test.abortReason) {
+						throw new Error('Gross recovery must reference an original same-eye, same-date test');
+					}
+				}
 
 				tx.insert(schema.test).values(testRecordToRow(b.test)).run();
 				if (b.presentations.length) {

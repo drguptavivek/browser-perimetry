@@ -18,10 +18,17 @@ export interface CanvasSize {
 	cssWidth: number;
 	cssHeight: number;
 	dpr: number;
+	/** Browser zoom/visual viewport scale when available; used to invalidate geometry. */
+	visualViewportScale?: number;
 }
 
 export function currentWindowSize(): CanvasSize {
-	return { cssWidth: window.innerWidth, cssHeight: window.innerHeight, dpr: window.devicePixelRatio || 1 };
+	return {
+		cssWidth: window.innerWidth,
+		cssHeight: window.innerHeight,
+		dpr: window.devicePixelRatio || 1,
+		visualViewportScale: window.visualViewport?.scale
+	};
 }
 
 /** Sizes the canvas's backing store to `dpr` while keeping its CSS (layout) size at the window size. */

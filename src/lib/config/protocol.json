@@ -1,5 +1,12 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
+  "validation_status": "Provisional priors accepted for development; final levels and decision cutoffs require prospective paired SAP validation.",
+  "default_pattern": "24-2",
+  "setup": {
+    "reference_length_mm": 150,
+    "min_grid_points": 24,
+    "projection": "stationary-eye-ray-plane-v1"
+  },
   "viewing_distance_mm": 380,
   "background_fraction": 0.1,
   "c_max_device": 9,
@@ -138,6 +145,7 @@
     "cluster_min_size": 3,
     "exclude_blind_spot_adjacent_from_counts": true,
     "fn_failure_requires_absolute_cluster_for_red": true,
+    "fp_failure_requires_retest": true,
     "unusable_when_fp_and_fn_fail": true
   },
   "low_confidence_eccentricity_deg": 21,
@@ -145,6 +153,6 @@
     "enabled": true,
     "central_deg": 10,
     "relative_amber_min_per_hemifield": 2,
-    "description": "Adds the grid's central_supplement points to every test (grid_variant 24-2C). Two or more non-normal points inside central_deg in one hemifield are enough for AMBER; an absolute central point is AMBER as elsewhere; clusters may include supplement points."
+    "description": "Optional separate custom central protocol, not the manufacturer's 24-2C coordinates. Plain 24-2 is the default. In the selected central protocol, two or more non-normal points inside central_deg in one hemifield are AMBER; an absolute central point is AMBER as elsewhere; clusters may include supplement points. All cutoffs are provisional."
   }
 }

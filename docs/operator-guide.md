@@ -31,7 +31,7 @@ Explain, in the patient's own language (§7 has the audio scripts), before the d
 
 - They will see small flashes of light on the screen and should press the button every time they see
   one, and **not** press if they are not sure.
-- They should try to keep looking at the mark in the centre of the screen at all times, even though the
+- They should try to keep looking at the stationary mark (left for the right eye, right for the left eye) at all times, even though the
   lights will appear away from where they are looking — that is expected and correct.
 - The test has a practice round first, will pause partway for an optional rest, and will tell them when
   it is finished.
@@ -41,10 +41,7 @@ Explain, in the patient's own language (§7 has the audio scripts), before the d
 
 Each step must **pass** before `check-done` is available. What "pass" looks like:
 
-1. **Panel diagonal** (`check-diagonal`): enter the display's physical diagonal in inches, as printed on
-   the monitor/device or its documentation — not the resolution, not an OS-reported value. **Pass**: the
-   value matches the known physical panel, since this single number sets `px_per_mm` for the whole test
-   (`docs/protocol.md` §1.3).
+1. **Display setup**: select a saved display, or calibrate it once with a physical ruler. If using fullscreen, enter fullscreen **before** measuring. Adjust the central line to exactly 15 cm and move all four corner markers until fully visible. Save a recognisable display name. The app reuses this profile across reloads and application users without a per-test confirmation. Use Change display after switching identical monitors if your browser cannot detect the switch. Resizing or changing zoom requires updated calibration. Place the tested eye 380 mm from the screen, opposite the visible rectangle centre; look towards the stationary fixation mark without moving the head.
 2. **Brightness match** (`gamma-slider`, `gamma-minus`, `gamma-plus`, `gamma-next`): a square of solid
    grey sits in the middle of a field of fine black-and-white stripes. Move the slider until the square
    **disappears into the stripes** — neither lighter nor darker than its surroundings. Judge it from about
@@ -194,6 +191,16 @@ clinical speaker before recording or shipping** — it has not been checked by o
   result (failed demonstration, or a reliability threshold breached, `docs/protocol.md` §5.10 and §7b).
   Explain to the patient that the test needs to be repeated, and try to identify and fix the likely cause
   (instructions unclear, patient fatigued, positioning drifted) before repeating.
+- The map draws every point at one size; the fill carries the meaning: open circle = seen at its
+  screening level, half-filled = seen only at the screen's maximum, filled square = not seen, hollow
+  dashed = low confidence, grey = not counted (next to the blind spot). The dashed ellipse is the expected
+  blind spot. `result-map-mode` switches to the numeric view, which shows the delivered contrast level and response category at each point.
+- The sentence under the map (`result-interpretation`) names the pattern in visual-field terms, for
+  example "superior arcuate defect" or "nasal step". It describes the map and is never a diagnosis. Copy
+  it onto the referral together with the tier.
+- The summary shows the counts of normal, relative, absolute and untested points and a **provisional unitless weighted defect score**. This is a research heuristic, not a measured threshold, SAP mean deviation, or a proven bound on loss. A test that
+  clamped many points to the screen's maximum carries a `range_limited` warning; treat it as a caveat on
+  the report, not as a reason to ignore it.
 - `result-next-eye` starts the fellow eye's test; `result-finish` ends the session for this patient.
 
 ## 9. Syncing
@@ -237,12 +244,6 @@ not seen"). Put that sentence on the referral.
 Pressing **Start** asks the browser for full screen and locks the pointer. This only works from a normal
 browser window (Chrome, Edge, Firefox, Safari on macOS); browsers embedded in other applications, and Safari
 on iPad outside the installed app, may refuse. If the request is refused the test shows a message with
-**Retry** and **Continue without full screen**. Continuing is acceptable for a demonstration but not for a
-screening test on a desktop: the patient can see the browser chrome and the operating system can steal
-focus. On iPad, install the app to the home screen first; it then runs full screen on its own.
+**Retry** and **Continue without full screen**. Use a calibrated windowed viewport when fullscreen is unavailable; keep browser controls clear of the calibrated bounds. On iPad, install the app to the home screen first; it then runs full screen on its own.
 
-If full screen is lost during a test (Esc, a notification, a window switch) the test pauses, keeps the
-patient on the grey background, and resumes only when you choose. Resizing the window, attaching an external
-display, or changing display scaling during a test is handled: the background, fixation target and stimuli
-are redrawn at the new size, but the pixel scale still comes from the diagonal you entered, so do not move
-the window to a different monitor mid-test.
+If the calibrated viewport, zoom, DPR or detected display changes during acquisition, the run stops as unresolved. The interrupted stimulus is discarded rather than counted as a miss. Restore/update the display setup before a new attempt. A calibrated windowed viewport is allowed; its actual reduced coverage is labelled. Starting a test does not request a different viewport mode.

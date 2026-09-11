@@ -7,7 +7,7 @@
 	 * This is a suprathreshold screen: every point is known only as a bracket (seen at its screening
 	 * level; seen only at the device ceiling; not seen even there), never a threshold. `mode="symbols"`
 	 * draws that bracket as a shape (open circle / half-filled circle / filled square); `mode="numbers"`
-	 * writes the bracket out as a dB-equivalent inequality instead ("≥18", "<18", "<0") using `levels`
+	 * shows delivered levels and response codes instead ("S18", "R18", "M0") using `levels`
 	 * (see `screeningLevelsFromPresentations()` in `indices.ts`). Confidence `low` (points at the
 	 * eccentricity where a lucky guess is more likely) always renders as an outline only, dashed,
 	 * never filled, regardless of classification. Central supplement points (24-2C, 2 deg apart) draw
@@ -18,6 +18,7 @@
 	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
 	import type { BlindSpotStatus, Confidence, Eye, GridVariant, PointClassification } from '$lib/psychophysics/types';
 	import type { PointLevel } from '$lib/psychophysics/indices';
+	import { t } from '$lib/i18n';
 	import MapLegend from './MapLegend.svelte';
 
 	interface PointMapResult {
@@ -109,13 +110,14 @@
 	function label(p: { classification: PointClassification; level?: PointLevel }): string {
 		if (p.classification === 'untested') return '·';
 		const n = p.level ? Math.round(p.level.screeningDb) : 0;
-		if (p.classification === 'normal') return `≥${n}`;
-		if (p.classification === 'relative') return `<${n}`;
-		return '<0';
+		if (p.classification === 'normal') return `S${n}`;
+		if (p.classification === 'relative') return `R${n}`;
+		return 'M0';
 	}
 </script>
 
 <div class="point-map-wrap" style:max-width={size ? `${size}px` : undefined}>
+	{#if mode === 'numbers'}<p class="numeric-key">{t('operator.result.numeric_observation_key')}</p>{/if}
 	<svg
 		class="point-map"
 		viewBox="-34 -30 68 60"

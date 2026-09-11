@@ -1,0 +1,122 @@
+{
+  "configVersion": "protocol@1.5.0+hov@1.1.0+grid@1.1.0",
+  "runsPerCase": 150,
+  "seeds": [
+    0,
+    149
+  ],
+  "ageYears": 45,
+  "fovealContrast": 0.15,
+  "grid": "24-2-custom-central",
+  "note": "Synthetic shared-hill regression comparisons; not clinical accuracy estimates.",
+  "rows": [
+    {
+      "field": "normal",
+      "persona": "fatigued",
+      "fn": true,
+      "fp": false,
+      "counts": {
+        "RED": 41,
+        "AMBER": 45,
+        "GREEN": 25,
+        "RETEST": 39
+      }
+    },
+    {
+      "field": "normal",
+      "persona": "fatigued",
+      "fn": false,
+      "fp": false,
+      "counts": {
+        "RED": 50,
+        "AMBER": 67,
+        "GREEN": 25,
+        "RETEST": 8
+      }
+    },
+    {
+      "field": "normal",
+      "persona": "fatigued",
+      "fn": true,
+      "fp": true,
+      "counts": {
+        "RED": 40,
+        "AMBER": 42,
+        "GREEN": 25,
+        "RETEST": 43
+      }
+    },
+    {
+      "field": "normal",
+      "persona": "random_presser",
+      "fn": true,
+      "fp": false,
+      "counts": {
+        "RED": 64,
+        "AMBER": 0,
+        "GREEN": 0,
+        "RETEST": 86
+      }
+    },
+    {
+      "field": "normal",
+      "persona": "random_presser",
+      "fn": false,
+      "fp": false,
+      "counts": {
+        "RED": 64,
+        "AMBER": 0,
+        "GREEN": 0,
+        "RETEST": 86
+      }
+    },
+    {
+      "field": "normal",
+      "persona": "random_presser",
+      "fn": true,
+      "fp": true,
+      "counts": {
+        "RED": 0,
+        "AMBER": 0,
+        "GREEN": 0,
+        "RETEST": 150
+      }
+    },
+    {
+      "field": "nasal_step",
+      "persona": "typical",
+      "fn": true,
+      "fp": false,
+      "counts": {
+        "RED": 147,
+        "AMBER": 2,
+        "GREEN": 1,
+        "RETEST": 0
+      }
+    },
+    {
+      "field": "nasal_step",
+      "persona": "typical",
+      "fn": false,
+      "fp": false,
+      "counts": {
+        "RED": 147,
+        "AMBER": 2,
+        "GREEN": 1,
+        "RETEST": 0
+      }
+    },
+    {
+      "field": "nasal_step",
+      "persona": "typical",
+      "fn": true,
+      "fp": true,
+      "counts": {
+        "RED": 141,
+        "AMBER": 2,
+        "GREEN": 1,
+        "RETEST": 6
+      }
+    }
+  ]
+}

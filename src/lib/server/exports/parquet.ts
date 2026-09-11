@@ -10,10 +10,10 @@ import type { ExportEntity } from './rows';
 import { EXPORT_COLUMNS } from './rows';
 
 const NULLABLE: Record<ExportEntity, ReadonlySet<string>> = {
-	test: new Set(['abortReason', 'completedAt', 'grossField']),
+	test: new Set(['abortReason', 'completedAt', 'grossField', 'displayGeometry', 'repeatOfTestId']),
 	point_result: new Set(),
 	presentation: new Set(['pointId', 'xPx', 'yPx', 'contrast', 'rgbRendered', 'responseMs', 'responseSource', 'classificationPass']),
-	session_check: new Set(),
+	session_check: new Set(['displayId']),
 	device: new Set(['measuredRefreshHz'])
 };
 

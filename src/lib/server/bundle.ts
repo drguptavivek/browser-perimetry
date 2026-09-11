@@ -27,6 +27,7 @@ export interface BundleMeta {
 	startedAt: string;
 	completedAt?: string;
 	durationS: number;
+	displayGeometry?: TestRecord['displayGeometry'];
 	syncStatus?: SyncStatus;
 }
 
@@ -46,6 +47,7 @@ export function bundleFromRun(runner: TestRunner, meta: BundleMeta): TestBundle 
 		fixationTarget: meta.fixationTarget,
 		gridVariant: result.gridVariant,
 		omittedPoints: [...result.omittedPoints],
+		displayGeometry: meta.displayGeometry ?? null,
 		viewingDistanceMm: meta.viewingDistanceMm ?? VIEWING_DISTANCE_MM,
 		backgroundFraction: meta.backgroundFraction ?? BACKGROUND_FRACTION,
 		cMaxDevice: meta.cMaxDevice ?? C_MAX_DEVICE,

@@ -15,6 +15,7 @@ export function createSessionCheckRepo(db: Db): SessionCheckRepo {
 					tx.update(schema.sessionCheck)
 						.set({
 							deviceId: c.deviceId,
+							displayId: c.displayId ?? null,
 							technicianId: c.technicianId,
 							gamma1: c.gamma1,
 							gamma2: c.gamma2,

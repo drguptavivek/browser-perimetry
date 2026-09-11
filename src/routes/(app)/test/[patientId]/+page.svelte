@@ -21,12 +21,18 @@
 	import { t } from '$lib/i18n';
 	import { speak } from '$lib/i18n/audio';
 	import { currentUser } from '$lib/offline/auth';
-	import { getDevice, latestSessionCheckForDevice, setKv, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
+	import { getDevice, getKv, latestSessionCheckForDevice, setKv, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
 	import { syncNow } from '$lib/offline/sync';
 
 	import { actionSentence } from '$lib/psychophysics/classification';
 	import { interpretField } from '$lib/psychophysics/interpretation';
-	import { computeGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
+	import { computeGeometry, computeCalibratedGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
+	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
+	import { hillDelta } from '$lib/psychophysics/screening';
+	import { planDisplayGeometry } from '$lib/psychophysics/setup';
+	import DisplayCalibrationEditor from '$lib/calibration/DisplayCalibration.svelte';
+	import { currentDisplayFingerprint, refreshDisplayFingerprint, findMatchingProfile, loadDisplayProfiles, sameDisplay, saveDisplayProfile } from '$lib/calibration/profiles';
+	import type { DisplayCalibration } from '$lib/calibration/types';
 	import { expectedBlindSpot, fitGridToScreen, gridForVariant, type GridFit } from '$lib/psychophysics/grid';
 	import { grossCheckPoints, screeningLevelsFromPresentations, type GrossCheckPoint, type PointLevel } from '$lib/psychophysics/indices';
 	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
@@ -133,6 +139,18 @@
 	let nearCorrection = $state(false);
 	let eye = $state<Eye>('OD');
 	let fixationTarget = $state<FixationTarget>('standard');
+	let selectedPattern = $state<'24-2' | '24-2-custom-central'>(DEFAULT_CONFIG.protocol.default_pattern as '24-2' | '24-2-custom-central');
+	let calibration = $state<DisplayCalibration | null>(null);
+	let displayProfiles = $state<DisplayCalibration[]>([]);
+	let editingCalibration = $state(false);
+	let editingProfile = $state<DisplayCalibration | null>(null);
+	let setupError = $state('');
+	let saveError = $state('');
+	let grossDrawable = $state(false);
+	let repeatOfTestId = $state<string | null>(null);
+	let resultTestId = $state<string | null>(null);
+	let recoveryUsed = $state(false);
+	let setupReady = $state(false);
 	let occluderChecked = $state(false);
 	let chinRestChecked = $state(false);
 	let testDate = $state(new Date().toISOString().slice(0, 10));
@@ -144,7 +162,7 @@
 	let diagonalIn = $state<number | null>(null);
 	let checklist = $state([false, false, false, false]);
 	const checklistDone = $derived(checklist.every(Boolean));
-	const diagonalConfirmed = $derived(diagonalIn !== null && Number.isFinite(diagonalIn) && diagonalIn > 0);
+	const diagonalConfirmed = $derived(simMode ? diagonalIn !== null && Number.isFinite(diagonalIn) && diagonalIn > 0 : calibration !== null);
 
 	let measuredRefreshHz = $state<number | null>(null);
 
@@ -194,10 +212,15 @@
 
 	onMount(async () => {
 		existingDevice = (await getDevice()) ?? null;
-		if (existingDevice) {
-			diagonalIn = existingDevice.diagonalIn;
-			previousCheck = (await latestSessionCheckForDevice(existingDevice.id)) ?? null;
+		displayProfiles = await loadDisplayProfiles();
+		const fingerprint = await refreshDisplayFingerprint();
+		const activeId = await getKv<string>('activeDisplayCalibrationId');
+		const active = displayProfiles.find((p) => p.id === activeId && sameDisplay(p, fingerprint));
+		calibration = active ?? findMatchingProfile(displayProfiles, fingerprint) ?? null;
+		if (existingDevice && calibration) {
+			previousCheck = (await latestSessionCheckForDevice(existingDevice.id, calibration.id)) ?? null;
 		}
+		setupReady = true;
 		measuredRefreshHz = (await measureRefreshHz()).hz;
 	});
 
@@ -229,28 +252,74 @@
 	let geom = $state<ScreenGeometry | null>(null);
 	let gridFit = $state<GridFit | null>(null);
 	/** Fewer fitted points than this and the panel cannot host a screening test at 38 cm. */
-	const MIN_GRID_POINTS = 24;
+	const MIN_GRID_POINTS = DEFAULT_CONFIG.protocol.setup.min_grid_points;
 	let gridTooSmall = $state(false);
 	let sessionCheck = $state<SessionCheckRecord | null>(null);
 	let device = $state<DeviceRecord | null>(null);
 
+	async function acceptCalibration(profile: DisplayCalibration): Promise<void> {
+		try {
+			calibration = await saveDisplayProfile(profile);
+			await setKv('activeDisplayCalibrationId', profile.id);
+			displayProfiles = await loadDisplayProfiles();
+			editingCalibration = false;
+			setupError = '';
+			previousCheck = existingDevice ? (await latestSessionCheckForDevice(existingDevice.id, profile.id)) ?? null : null;
+			gammaResult = null; gammaStage = '50'; gammaSource = 'measured';
+			gammaAttempt = 1; gammaBlocked = false;
+			if (step === 'run') { sessionCheck = null; goStep('check'); }
+		} catch (error) { setupError = error instanceof Error ? error.message : 'Could not save calibration'; }
+	}
+
+	async function chooseDisplay(id: string): Promise<void> {
+		const profile = displayProfiles.find((p) => p.id === id);
+		if (!profile) return;
+		if (!sameDisplay(profile, currentDisplayFingerprint())) {
+			editingProfile = profile;
+			editingCalibration = true;
+			return;
+		}
+		calibration = profile;
+		await setKv('activeDisplayCalibrationId', id);
+		previousCheck = existingDevice ? (await latestSessionCheckForDevice(existingDevice.id, id)) ?? null : null;
+		gammaResult = null; gammaStage = '50'; gammaSource = 'measured';
+		gammaAttempt = 1; gammaBlocked = false;
+	}
+
+	function prepareGeometry(live: boolean): boolean {
+		let centred: ScreenGeometry;
+		if (simMode) {
+			const density = computeGeometry({ diagonalIn: diagonalIn ?? 23.8, cssWidth: window.screen.width, cssHeight: window.screen.height, dpr: window.devicePixelRatio || 1 }).pxPerMm;
+			centred = computeCalibratedGeometry({ cssWidth: window.innerWidth, cssHeight: window.innerHeight, dpr: window.devicePixelRatio || 1, pxPerMm: density, boundsPx: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } });
+		} else {
+			if (!calibration || !sameDisplay(calibration, currentDisplayFingerprint())) {
+				setupError = 'The display setup changed. Calibrate or select this display.';
+				return false;
+			}
+			const v = calibration.viewport;
+			if (live && (v.cssWidth !== window.innerWidth || v.cssHeight !== window.innerHeight || v.dpr !== window.devicePixelRatio || (window.visualViewport?.scale ?? 1) !== 1)) {
+				setupError = 'The usable screen area or zoom changed. Update this display calibration.';
+				return false;
+			}
+			centred = computeCalibratedGeometry({ ...v, pxPerMm: calibration.pxPerMm, boundsPx: calibration.boundsPx });
+		}
+		const plan = planDisplayGeometry(eye, centred, selectedPattern !== '24-2');
+		geom = plan.geom; gridFit = plan.fit; grossDrawable = plan.grossDrawable;
+		gridTooSmall = gridFit.points.length < MIN_GRID_POINTS;
+		if (gridTooSmall) { setupError = t('operator.check.grid_too_small'); return false; }
+		if (repeatOfTestId && !grossDrawable) { setupError = 'The full gross-check grid does not fit this display. Use a larger display for recovery.'; return false; }
+		return true;
+	}
+
 	async function finishCheck(): Promise<void> {
-		if (!checkComplete || !patient || !gammaResult || diagonalIn === null) return;
+		if (!checkComplete || !patient || !gammaResult) return;
+		setupError = '';
+		if (!prepareGeometry(true) || !geom) return;
 		const gamma = gammaResult;
-		// Pixel scale comes from the physical panel (operator-entered diagonal over the screen's CSS size), never
-		// from the viewport: outside fullscreen the viewport is smaller than the panel but the pixels are not.
 		const cssWidth = window.screen.width;
 		const cssHeight = window.screen.height;
 		const dpr = window.devicePixelRatio || 1;
-		geom = computeGeometry({ diagonalIn, cssWidth, cssHeight, dpr });
-		gridFit = fitGridToScreen(eye, geom);
-		if (gridFit.points.length < MIN_GRID_POINTS) {
-			// A mis-entered diagonal or a small portrait screen leaves too little of the grid on the panel.
-			gridTooSmall = true;
-			gridFit = null;
-			return;
-		}
-		gridTooSmall = false;
+		const diagonalIn = Math.hypot(cssWidth, cssHeight) / geom.pxPerMm / 25.4;
 
 		const savedDevice = await saveDevice({
 			id: existingDevice?.id,
@@ -272,6 +341,7 @@
 		const check: SessionCheckRecord = {
 			id: ulid(),
 			deviceId: savedDevice.id,
+			displayId: calibration?.id ?? null,
 			technicianId: operatorUserId,
 			gamma1: gamma.gamma1,
 			gamma2: gamma.gamma2,
@@ -354,7 +424,7 @@
 				fixationLossRate: 0.05,
 				latencyMeanMs: 380,
 				latencySdMs: 90,
-				offGridLogThreshold: tm.fovealLog + 0.06 * 15,
+				offGridLogThreshold: tm.fovealLog + hillDelta(15, ageYears),
 				blindSpot: { x: bs.x, y: bs.y, radius: 2.6 },
 				logThresholdAt: (x, y) => {
 					let best: { d: number; id: string } | null = null;
@@ -409,12 +479,17 @@
 
 	async function startTest(): Promise<void> {
 		if (!canvasEl || !geom || !gridFit || !patient || !sessionCheck) return;
+		setupError = '';
+		if (!simMode && !prepareGeometry(true)) return;
 		started = true;
+		fullscreen?.dispose();
 		fullscreen = createFullscreenController();
-		// Ask for full screen from the click, but never block on it: some embedded browsers neither grant
-		// nor reject the request. The controller reports a later grant via fullscreenchange and the
-		// presenter repaints at the new size.
-		await Promise.race([fullscreen.request(), new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
+		// Real tests keep the calibrated viewport mode. Fullscreen is selected during display setup,
+		// before ruler/corner measurements, so starting a test cannot change their coordinate system.
+		const needsFullscreen = simMode;
+		if (needsFullscreen) await Promise.race([fullscreen.request(), new Promise<void>((resolve) => setTimeout(resolve, 1500))]);
+		await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+		if (!prepareGeometry(true) || !geom || !gridFit) { started = false; return; }
 
 		runner = new TestRunner({
 			eye,
@@ -423,6 +498,8 @@
 			gridVariant: gridFit.variant,
 			omittedPoints: gridFit.omitted,
 			angleOk: angleOk === true,
+			grossDrawable,
+			startWithGross: repeatOfTestId !== null,
 			seed: randomSeed()
 		});
 
@@ -438,6 +515,7 @@
 			fixationTarget,
 			estimatedTrials,
 			fullscreen,
+			isGeometryValid: () => simMode || !!calibration && sameDisplay(calibration, currentDisplayFingerprint()),
 			onTrialStart: sim?.onTrialStart,
 			transformTrial: simFast ? (t) => ({ ...t, isiMs: SIM_FAST_ISI_MS, windowMs: Math.round(t.windowMs * simTimeScale) }) : undefined
 		});
@@ -449,7 +527,7 @@
 		});
 		window.addEventListener('keydown', onOperatorKeydown);
 		presenter.start();
-		if (simMode) presenter.continueWithoutFullscreen(); // no user gesture in automated runs
+		if (simMode || !needsFullscreen) presenter.continueWithoutFullscreen(); // no user gesture in automated runs
 
 		if (simMode) {
 			(window as unknown as { __perimetry?: unknown }).__perimetry = { presentations: runner.presentations, result: null, scenario: simScenario };
@@ -553,6 +631,8 @@
 			fixationTarget,
 			gridVariant: r.gridVariant,
 			omittedPoints: r.omittedPoints,
+			repeatOfTestId,
+			displayGeometry: { projection: 'stationary-eye-ray-plane-v1', calibrationId: simMode ? 'simulation' : calibration!.id, displayLabel: simMode ? 'Simulated display' : calibration!.label, calibratedAt: simMode ? sessionStartedAt : calibration!.calibratedAt, referenceLengthMm: DEFAULT_CONFIG.protocol.setup.reference_length_mm, pxPerMm: geom.pxPerMm, cssWidth: geom.cssWidth, cssHeight: geom.cssHeight, dpr: geom.dpr, boundsPx: geom.boundsPx!, eyeProjectionPx: geom.eyeProjectionPx, fixationPx: geom.centerPx, gazeYawDeg: geom.gazeYawDeg, grossDrawable },
 			viewingDistanceMm: geom.viewingDistanceMm,
 			backgroundFraction: BACKGROUND_FRACTION,
 			cMaxDevice: C_MAX_DEVICE,
@@ -611,7 +691,15 @@
 		const spurious: SpuriousResponseRow[] = runner.spurious.map((s) => ({ testId, ...s }));
 
 		const bundle: TestBundle = { test, presentations, pointResults, spurious };
-		await saveTestBundle(bundle);
+		// Geometry is reactive page state; IndexedDB requires plain structured-cloneable values.
+		try { await saveTestBundle($state.snapshot(bundle)); } catch (error) {
+			saveError = error instanceof Error ? error.message : 'Unable to save the test';
+			finishing = false;
+			return;
+		}
+		saveError = '';
+		resultTestId = testId;
+		if (repeatOfTestId) recoveryUsed = true;
 		void syncNow();
 
 		if (simMode) {
@@ -620,6 +708,7 @@
 		}
 
 		cleanupRunStep();
+		presenter?.stop();
 		goStep('result');
 	}
 
@@ -638,7 +727,24 @@
 		presenter?.stop();
 	});
 
+	async function startGrossRecovery(): Promise<void> {
+		if (!resultTestId || recoveryUsed || repeatOfTestId) return;
+		const prior = await listTestsForPatient(patientId);
+		if (prior.some((p) => p.repeatOfTestId === resultTestId)) { recoveryUsed = true; return; }
+		repeatOfTestId = resultTestId;
+		resetRun();
+		goStep('run');
+	}
+
+	function resetRun(): void {
+		presenter?.stop(); cleanupRunStep();
+		result = null; presenter = null; runner = null; presenterState = null; started = false; finishing = false;
+		sessionStartedAt = null; lastHandledEvent = null; activePhase = null; activePause = null; activeRestOffer = false;
+	}
+
 	function continueOtherEye(): void {
+		resetRun();
+		repeatOfTestId = null; resultTestId = null; recoveryUsed = false;
 		result = null;
 		resultLevels = new Map();
 		resultDurationS = undefined;
@@ -666,6 +772,7 @@
 			grossField: result.grossField,
 			cF: result.cF,
 			anchorStatus: result.anchorStatus,
+			anchorPresentations: result.anchorPresentations,
 			blindSpotXY: result.blindSpotXY,
 			blindSpotStatus: result.blindSpotStatus,
 			rangeLimited: result.rangeLimited,
@@ -676,6 +783,10 @@
 
 </script>
 
+{#if saveError}<div class="save-error" role="alert">Test not saved: {saveError}<button type="button" onclick={() => void finishTest()}>Retry saving</button></div>{/if}
+{#if editingCalibration}
+	<DisplayCalibrationEditor initial={editingProfile} oncomplete={(profile) => void acceptCalibration(profile)} oncancel={() => (editingCalibration = false)} />
+{/if}
 {#if loadingPatient}
 	<p class="wizard-status">{t('common.loading')}</p>
 {:else if !patient}
@@ -694,6 +805,13 @@
 			<label class="control"><input type="radio" name="eye" value="OS" bind:group={eye} /> {t('operator.eye.eye_os')}</label>
 		</fieldset>
 
+		<label class="control field">Test protocol
+			<select data-testid="test-pattern" bind:value={selectedPattern}>
+				<option value="24-2">24-2 — primary protocol</option>
+				<option value="24-2-custom-central">24-2 + custom central points — additional research protocol</option>
+			</select>
+		</label>
+		<p class="hint">The additional central grid is provisional and is not the manufacturer's 24-2C pattern.</p>
 		<fieldset>
 			<legend>Fixation</legend>
 			<label class="control"
@@ -727,11 +845,19 @@
 			</label>
 		{/each}
 
-		<label class="control field">
-			{t('operator.check.diagonal_label')}
-			<input type="number" min="1" step="0.1" data-testid="check-diagonal" bind:value={diagonalIn} />
-		</label>
-		<p class="hint">{t('operator.check.diagonal_hint')}</p>
+		<div class="check-block" data-testid="display-setup">
+			<h2>Display calibration</h2>
+			{#if calibration}
+				<p data-testid="saved-display">{calibration.label} · calibrated {calibration.calibratedAt.slice(0, 10)}. Reused automatically.</p>
+			{:else if setupReady}<p>Calibrate this display once using a ruler and the visible screen corners.</p>{/if}
+			{#if displayProfiles.length}
+				<label>Saved display <select data-testid="display-profile" value={calibration?.id ?? ''} onchange={(e) => void chooseDisplay(e.currentTarget.value)}><option value="" disabled>Select display</option>{#each displayProfiles as profile (profile.id)}<option value={profile.id}>{profile.label}</option>{/each}</select></label>
+			{/if}
+			<button type="button" data-testid="calibrate-display" onclick={() => { editingProfile = calibration; editingCalibration = true; }}>{calibration ? 'Update calibration' : 'Calibrate display'}</button>
+			<button type="button" data-testid="change-display" onclick={() => { editingProfile = null; editingCalibration = true; }}>Add / change display</button>
+			<p class="hint">Use the same browser profile to share calibration across technician logins. If your browser cannot detect a monitor switch, use Change display.</p>
+			{#if setupError}<p class="error" role="alert">{setupError}</p>{/if}
+		</div>
 
 		{#if checklistDone && diagonalConfirmed}
 			<div class="check-block">
@@ -828,6 +954,17 @@
 		<canvas data-testid="test-canvas" bind:this={canvasEl} style={`background: rgb(${bgRgb}, ${bgRgb}, ${bgRgb})`}></canvas>
 
 		{#if !started}
+			<div class="setup-preview" data-testid="coverage-preview">
+				{#if gridFit && geom}
+					<p><strong>{gridFit.variant}</strong> · {gridFit.points.length} locations · {geom.widthMm.toFixed(0)} × {geom.heightMm.toFixed(0)} mm usable area</p>
+					<p>Stationary fixation offset: {Math.abs(geom.gazeYawDeg).toFixed(1)}° {eye === 'OD' ? 'left' : 'right'} of centre.</p>
+					<p>Position the tested eye 38 cm in front of the centre of the calibrated area. Keep the head still; look at the fixed target.</p>
+					{#if gridFit.omitted.length}<p class="warning">Reduced field. Omitted locations: {gridFit.omitted.join(', ')}. No conclusion about these locations.</p>{/if}
+					{#if !grossDrawable}<p>Full gross check does not fit; a failed demonstration will remain unresolved.</p>{/if}
+				{/if}
+				{#if repeatOfTestId}<p>Gross recovery: re-explain the task, check positioning and allow a rest before starting. Large stimuli cannot establish a normal standard field.</p>{/if}
+				{#if setupError}<p class="error" role="alert">{setupError}</p><button type="button" onclick={() => { started = false; goStep('check'); }}>Update display setup</button>{/if}
+			</div>
 			<button type="button" class="overlay-button" data-testid="test-start" onclick={startTest}>
 				{t('operator.run.start')}
 			</button>
@@ -889,7 +1026,9 @@
 			<TierBadge tier={result.tier} testid="result-tier" />
 			<p data-testid="result-action">{actionSentence(result.tier, result.abortReason, result.grossField)}</p>
 
-			{#if result.abortReason === 'demo_failed'}
+			{#if result.abortReason === 'gross_recheck'}
+				<p class="warning">{t('operator.result.gross_recheck')} {result.grossField ? t(`operator.result.gross_field_${result.grossField}`) : ''}</p>
+			{:else if result.abortReason === 'demo_failed'}
 				<p class="warning" data-testid="result-gross-field">
 					{t('operator.result.demo_failed_warning')}
 					{#if result.grossField}
@@ -927,6 +1066,10 @@
 
 			{#if resultSummaryWithGross}<FieldSummary result={resultSummaryWithGross} levels={resultLevels} durationS={resultDurationS} configVersion={result.configVersion} />{/if}
 
+			{#if !repeatOfTestId && !recoveryUsed && grossDrawable && (result.tier === 'RETEST' || result.tier === 'RED' || result.rangeLimited || result.anchorStatus === 'high')}
+				<button type="button" data-testid="gross-recovery" onclick={() => void startGrossRecovery()}>Rest, re-instruct and run one gross recovery check</button>
+			{/if}
+			{#if repeatOfTestId}<p>Recovery attempt complete. Interpret alongside the original test; absent responses throughout remain unresolved and cannot exclude profound loss.</p>{/if}
 			<div class="actions">
 				<button type="button" data-testid="result-next-eye" onclick={continueOtherEye}>{t('operator.result.next_eye')}</button>
 				<button type="button" class="primary" data-testid="result-finish" onclick={() => goto('/')}>{t('operator.result.finish')}</button>
@@ -938,6 +1081,8 @@
 {/if}
 
 <style>
+	.save-error { position: fixed; z-index: 100; inset: 0 0 auto; padding: 1rem; background: #fff0ed; color: #801b13; }
+	.setup-preview { position: absolute; z-index: 2; inset: 1rem 1rem auto; padding: 1rem; background: white; color: #17212b; max-height: 65vh; overflow: auto; }
 	.wizard-step {
 		max-width: 40rem;
 		margin: 0 auto;

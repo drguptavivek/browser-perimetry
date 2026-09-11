@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG } from './config';
 import { blindSpotAdjacentIds, hemifieldOf, neighbourIds } from './grid';
 import type {
 	AbortReason,
+	AnchorStatus,
 	BlindSpotStatus,
 	Cluster,
 	EyePoint,
@@ -26,7 +27,32 @@ export interface ClassificationContext {
 	blindSpotStatus: BlindSpotStatus;
 	pauses: number;
 	abortReason: AbortReason | null;
+	/** Anchor result from the runner. Omitted for legacy reprocessing records. */
+	anchorStatus?: AnchorStatus;
 	cfg?: ConfigBundle;
+}
+
+export interface ReliabilityContext {
+	/** Every point in the recorded plan was completed to a classifiable endpoint. */
+	incomplete?: boolean;
+	anchorStatus?: AnchorStatus;
+}
+
+/**
+ * Reliability entry point for a completed test. Reports and live scoring must use the same completeness
+ * and anchor checks; callers that only have raw counts can continue using assessReliability() for legacy
+ * summaries.
+ */
+export function assessTestReliability(
+	counts: ReliabilityCounts,
+	pauses: number,
+	context: { points: readonly PointResult[]; anchorStatus?: AnchorStatus; abortReason?: AbortReason | null },
+	cfg: ConfigBundle = DEFAULT_CONFIG
+): ReliabilityResult {
+	return assessReliability(counts, pauses, cfg, {
+		incomplete: context.abortReason != null || context.points.some((p) => p.classification === 'untested'),
+		anchorStatus: context.anchorStatus
+	});
 }
 
 export function classifyPoint(records: readonly PresentationRecord[]): PointClassification {
@@ -96,7 +122,7 @@ export function findClusters(
 		while (stack.length) {
 			const p = stack.pop()!;
 			members.push(p.id);
-			for (const nid of neighbourIds(p, defectivePoints, cfg.grid.spacing_deg)) {
+			for (const nid of neighbourIds(p, defectivePoints, cfg.grid.spacing_deg, cfg.grid.central_supplement.connect_within_deg)) {
 				const n = byId.get(nid)!;
 				if (visited.has(nid) || hemifieldOf(n.y) !== hemi) continue;
 				visited.add(nid);
@@ -128,15 +154,22 @@ export function reliabilityCounts(presentations: readonly PresentationRecord[]):
 export function assessReliability(
 	counts: ReliabilityCounts,
 	pauses: number,
-	cfg: ConfigBundle = DEFAULT_CONFIG
+	cfg: ConfigBundle = DEFAULT_CONFIG,
+	context: ReliabilityContext = {}
 ): ReliabilityResult {
 	const t = cfg.protocol.reliability;
 	const frac = (n: number, d: number) => (d > 0 ? n / d : 0);
 	const reasons: ReliabilityResult['reasons'] = [];
+	const addReason = (reason: ReliabilityResult['reasons'][number]) => reasons.push(reason);
 	if (frac(counts.flCount, counts.flTotal) > t.fl_max_fraction) reasons.push('fixation_losses');
 	if (frac(counts.fpCount, counts.fpTotal) > t.fp_max_fraction) reasons.push('false_positives');
 	if (frac(counts.fnCount, counts.fnTotal) > t.fn_max_fraction) reasons.push('false_negatives');
 	if (pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
+	if (context.incomplete) addReason('incomplete_test');
+	if (context.anchorStatus === 'unreliable') addReason('anchor_unreliable');
+	// A field without a blank catch has no evidence against anticipatory/random pressing. One catch is
+	// the minimum observable denominator; the rate and thresholds remain config priors.
+	if (counts.fpTotal === 0) addReason('insufficient_catch_trials');
 	return { ...counts, pauses, reliable: reasons.length === 0, reasons };
 }
 
@@ -201,23 +234,53 @@ export function analyseGrossField(presentations: readonly GrossRowLike[], cfg: C
 	const fpCount = blanks.filter((r) => r.responseMs !== null).length;
 	const fpFraction = blanks.length ? fpCount / blanks.length : 0;
 	// A point counts as seen only when it was seen on every presentation: a single stray press landing on a
-	// blind location must not break up a coherent missed region.
-	const byPoint = new Map<string, { x: number; y: number; shown: number; hits: number }>();
+	// blind location must not break up a coherent missed region. Before applying any spatial rule, require
+	// the complete expected gross set and the configured repeat count. Partial records are unresolved, never
+	// confirmed misses.
+	const expected = g.points_od_frame.map(([x, y], i) => ({ id: `G${String(i + 1).padStart(2, '0')}`, x, y }));
+	const expectedById = new Map(expected.map((p) => [p.id, p]));
+	const byPoint = new Map<string, { x: number; y: number; shown: number; hits: number; coordsValid: boolean }>();
 	for (const r of rows) {
-		const cur = byPoint.get(r.pointId!) ?? { x: r.xDeg, y: r.yDeg, shown: 0, hits: 0 };
+		const cur = byPoint.get(r.pointId!) ?? { x: r.xDeg, y: r.yDeg, shown: 0, hits: 0, coordsValid: true };
+		if (Math.abs(cur.x - r.xDeg) > 1e-9 || Math.abs(cur.y - r.yDeg) > 1e-9) cur.coordsValid = false;
 		cur.shown++;
 		if (r.responseMs !== null) cur.hits++;
 		byPoint.set(r.pointId!, cur);
 	}
-	const pts = [...byPoint.values()].map((p) => ({ x: p.x, y: p.y, seen: p.hits === p.shown }));
+	const complete = expected.every((e) => byPoint.has(e.id) && byPoint.get(e.id)!.shown === g.presentations_per_point);
+	const knownIds = [...byPoint.keys()].every((id) => expectedById.has(id));
+	// GrossPhase mirrors x for OS. All rows must agree on one frame; accepting a mixture would allow
+	// malformed coordinates to create an artificial region.
+	const frameMatches = (mirror: boolean) => expected.every((e) => {
+		const p = byPoint.get(e.id);
+		return !!p && Math.abs(p.x - (mirror ? -e.x : e.x)) <= 1e-9 && Math.abs(p.y - e.y) <= 1e-9;
+	});
+	const validGeometry = [...byPoint.values()].every((p) => p.coordsValid) && (frameMatches(false) || frameMatches(true));
+	const pts = expected.map((e) => {
+		const p = byPoint.get(e.id);
+		return {
+			x: p?.x ?? e.x,
+			y: p?.y ?? e.y,
+			seen: !!p && p.shown === g.presentations_per_point && p.hits === p.shown,
+			missed: !!p && p.shown === g.presentations_per_point && p.hits === 0
+		};
+	});
 	const seen = pts.filter((p) => p.seen).length;
-	const total = pts.length;
+	const total = expected.length;
 	const verdict = (status: GrossFieldStatus, region: GrossRegion | null = null): GrossAnalysis => ({ status, region, seen, total });
+	if (!complete || !knownIds || !validGeometry) return verdict('no_signal');
 	if (fpCount >= g.fp_min_count && fpFraction > g.fp_max_fraction) return verdict('no_signal'); // presses carry no spatial information
 	if (seen >= g.understood_min_seen) return verdict('task_not_understood');
-	type P = { x: number; y: number; seen: boolean };
-	const missedIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && !p.seen).length;
-	const seenIn = (pred: (p: P) => boolean) => pts.filter((p) => pred(p) && p.seen).length;
+	type P = { x: number; y: number; seen: boolean; missed: boolean };
+	const pointOutcomes = expected.map((e) => {
+		const p = byPoint.get(e.id)!;
+		return { x: p.x, y: p.y, seen: p.hits === p.shown, missed: p.hits === 0 };
+	});
+	// Keep partial repeats neutral. They are neither a confirmed hit nor a confirmed miss, but complete
+	// 0/N and N/N points around them may still support a coherent region.
+	const usablePts = pointOutcomes;
+	const missedIn = (pred: (p: P) => boolean) => usablePts.filter((p) => pred(p) && p.missed).length;
+	const seenIn = (pred: (p: P) => boolean) => usablePts.filter((p) => pred(p) && p.seen).length;
 	const halves: [GrossRegion, (p: P) => boolean, (p: P) => boolean][] = [
 		['left_half', (p) => p.x < 0, (p) => p.x > 0],
 		['right_half', (p) => p.x > 0, (p) => p.x < 0],
@@ -289,19 +352,30 @@ export interface TierInput {
 /**
  * Tier assignment. Pattern rules first (cluster, >= 6 non-normal, >= 2 absolute -> RED; 3-5 non-normal or one
  * absolute -> AMBER), then the reliability overlay:
+ * - false positives failed: the response pattern is not trustworthy -> RETEST (config flag);
  * - false positives AND false negatives both failed: the presses carry no information -> RETEST (config flag);
  * - false negatives failed: the misses are untrustworthy, so RED stands only when a cluster contains an absolute
  *   point, and any other non-normal pattern becomes RETEST rather than a referral (config flag);
  * - any other reliability failure: AMBER when >= 2 non-normal points, else RETEST (as specified).
  */
 export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG): Tier {
-	if (input.abortReason === 'demo_failed') return input.grossField === 'severe_loss' ? 'RED' : 'RETEST';
-	// Any other abort (operator, fullscreen lost, error) leaves the field incompletely tested: RETEST.
-	if (input.abortReason) return 'RETEST';
-	const t = cfg.protocol.tier;
 	const reasons = input.reasons ?? [];
 	const fpFail = reasons.includes('false_positives');
 	const fnFail = reasons.includes('false_negatives');
+	const tierConfig = cfg.protocol.tier;
+	// A failed blank-catch index makes the whole response pattern unreliable, including a coarse gross
+	// recheck. Do this before the gross severe-loss shortcut so random pressing cannot create a RED result.
+	if (tierConfig.fp_failure_requires_retest && fpFail) return 'RETEST';
+	if (input.abortReason === 'demo_failed') return input.grossField === 'severe_loss' ? 'RED' : 'RETEST';
+	// An explicit gross recheck has the same limited interpretation as the post-demo gross check. Seeing
+	// coarse spots cannot establish a normal standard field, so it can only confirm severe loss or remain
+	// unresolved.
+	const grossRecheck = 'gross_recheck';
+	if (input.abortReason === grossRecheck) return input.grossField === 'severe_loss' ? 'RED' : 'RETEST';
+	// Any other abort (operator, fullscreen lost, error) leaves the field incompletely tested: RETEST.
+	if (input.abortReason) return 'RETEST';
+	const t = cfg.protocol.tier;
+	if (reasons.includes('incomplete_test') || reasons.includes('anchor_unreliable') || reasons.includes('insufficient_catch_trials')) return 'RETEST';
 	if (t.unusable_when_fp_and_fn_fail && fpFail && fnFail) return 'RETEST';
 	const counted = countablePoints(input.results, cfg);
 	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
@@ -330,8 +404,13 @@ export const TIER_ACTION: Record<Tier, string> = {
 /** Action sentence, with the gross-field wording when the demonstration failed. */
 export function actionSentence(tier: Tier, abortReason: AbortReason | null, grossField: GrossFieldStatus | null): string {
 	if (abortReason === 'demo_failed') {
-		if (grossField === 'severe_loss') return 'Refer within 2 weeks (severe loss suspected; demonstration not completed)';
+		if (grossField === 'severe_loss' && tier === 'RED') return 'Refer within 2 weeks (severe loss suspected; demonstration not completed)';
+		if (grossField === 'severe_loss') return 'Gross loss pattern is unreliable. Repeat assessment';
 		return 'Repeat demonstration once today; if it fails again, treat as possible severe loss and refer for formal perimetry';
+	}
+	if (abortReason === 'gross_recheck') {
+		if (tier === 'RED') return 'Refer within 2 weeks (severe loss suspected; gross recheck)';
+		return 'Gross field recheck did not establish a normal standard field. Repeat test';
 	}
 	if (abortReason) return `Test not completed (${abortReason.replace('_', ' ')}). Repeat test`;
 	return TIER_ACTION[tier];
@@ -352,7 +431,7 @@ export function computeResult(presentations: readonly PresentationRecord[], ctx:
 	const cfg = ctx.cfg ?? DEFAULT_CONFIG;
 	const points = classifyPoints(presentations, ctx);
 	const clusters = findClusters(points, ctx.points, cfg);
-	const reliability = assessReliability(reliabilityCounts(presentations), ctx.pauses, cfg);
+	const reliability = assessTestReliability(reliabilityCounts(presentations), ctx.pauses, { points, anchorStatus: ctx.anchorStatus, abortReason: ctx.abortReason }, cfg);
 	const grossField = classifyGrossField(presentations, cfg);
 	const tier = assignTier({ results: points, clusters, reliable: reliability.reliable, reasons: reliability.reasons, abortReason: ctx.abortReason, grossField, points: ctx.points }, cfg);
 	return {

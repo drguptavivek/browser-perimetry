@@ -95,8 +95,25 @@ test.describe('patient scenarios through the real front end', () => {
 			await login(page);
 			const patientId = await registerPatient(page, `SC-${sc.id}-${testInfo.project.name}-${Date.now()}`);
 			const q = new URLSearchParams({ step: 'eye', eye: 'OD', sim: '1', fast: '1', persona: sc.persona, field: sc.field, behaviour: sc.behaviour, seed: '7' });
+			if (sc.id === 'non-responder') {
+				await page.addInitScript(() => {
+					const add = IDBObjectStore.prototype.add;
+					let failOnce = true;
+					IDBObjectStore.prototype.add = function(value, key) {
+						if (failOnce && this.name === 'syncQueue' && value.entity === 'test') {
+							failOnce = false;
+							throw new DOMException('Simulated queue write failure', 'QuotaExceededError');
+						}
+						return add.call(this, value, key);
+					};
+				});
+			}
 			await page.goto(`/test/${patientId}?${q.toString()}`);
 			await expect(page.locator(tid(testid.testCanvas))).toBeVisible({ timeout: 30_000 });
+			if (sc.id === 'non-responder') {
+				await expect(page.getByRole('alert')).toContainText('Test not saved', { timeout: 60_000 });
+				await page.getByRole('button', { name: 'Retry saving' }).click();
+			}
 			await expect(page.locator(tid(testid.resultTier))).toBeVisible({ timeout: 200_000 });
 			const g = await page.evaluate(() => (window as unknown as { __perimetry: PerimetryGlobal }).__perimetry);
 			expect(g.result, 'result exposed').not.toBeNull();
@@ -106,6 +123,19 @@ test.describe('patient scenarios through the real front end', () => {
 			expect(stim.length).toBeGreaterThan(5);
 			sc.check?.(g);
 			await expect(page.locator(tid(testid.resultTier))).toContainText(g.result!.tier);
+			if (sc.id === 'non-responder') {
+				await page.getByTestId('gross-recovery').click();
+				await expect(page.locator(tid(testid.resultTier))).toBeHidden();
+				await expect(page.locator(tid(testid.resultTier))).toContainText('RETEST', { timeout: 60_000 });
+				await expect(page.getByTestId('gross-recovery')).toHaveCount(0);
+				await expect.poll(async () => {
+					const response = await page.request.get(`/api/tests?patientId=${patientId}`);
+					if (!response.ok()) return false;
+					const tests = await response.json() as { id: string; repeatOfTestId?: string; abortReason: string | null }[];
+					const original = tests.find((t) => !t.repeatOfTestId);
+					return tests.length === 2 && !!original && tests.some((t) => t.repeatOfTestId === original.id && t.abortReason === 'gross_recheck');
+				}, { timeout: 30_000 }).toBe(true);
+			}
 		});
 	}
 });

@@ -47,6 +47,10 @@ export interface RunnerOptions {
 	angleOk: boolean;
 	seed?: number;
 	cfg?: ConfigBundle;
+	/** Whether the coarse gross check can be rendered inside the calibrated drawable area. */
+	grossDrawable?: boolean;
+	/** Start an explicit linked gross recheck instead of running the standard demonstration. */
+	startWithGross?: boolean;
 }
 
 export class TestRunner {
@@ -84,6 +88,15 @@ export class TestRunner {
 		this.demo = new DemoPhase(opts.points, this.cfg, this.rng);
 		this.anchor = new AnchorPhase(this.cfg);
 		this.blind = new BlindSpotPhase(opts.eye, this.cfg, this.rng);
+		if (opts.startWithGross) {
+			this.abortReason = 'gross_recheck';
+			if (opts.grossDrawable === false) {
+				this.phase = 'done';
+			} else {
+				this.phase = 'gross';
+				this.gross = new GrossPhase(this.opts.eye, this.cfg, this.rng);
+			}
+		}
 	}
 
 	private isi(): number {
@@ -126,8 +139,13 @@ export class TestRunner {
 				// Demonstration failed twice: the main test is not run (abortReason = demo_failed), but a short
 				// gross field check at C_max with a size V-equivalent spot looks for coherent severe loss.
 				this.abortReason = 'demo_failed';
-				this.gross = new GrossPhase(this.opts.eye, this.cfg, this.rng);
-				this.phase = 'gross';
+				if (this.opts.grossDrawable === false) {
+					// Never score an unrenderable point as a patient miss and never run a partial gross check.
+					this.phase = 'done';
+				} else {
+					this.gross = new GrossPhase(this.opts.eye, this.cfg, this.rng);
+					this.phase = 'gross';
+				}
 			} else {
 				this.phase = 'anchor';
 			}
@@ -317,6 +335,7 @@ export class TestRunner {
 			blindSpotStatus: this.blindSpotStatus,
 			pauses: this.pauses,
 			abortReason: this.abortReason,
+			anchorStatus: this.anchorStatus,
 			cfg: this.cfg
 		});
 		return {

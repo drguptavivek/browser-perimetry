@@ -53,11 +53,11 @@ The full operator procedure, including external displays on iPad and Android and
 |---|---|
 | `npm run dev` / `build` / `start` / `preview` | Vite dev server; production build (`adapter-node`, `build/`); run it; preview it. |
 | `npm run check` | `svelte-kit sync` + `svelte-check` (zero errors is the bar). |
-| `npm test` | `vitest run`: engine, server, offline, component tests (about 200 tests). |
+| `npm test` | `vitest run`: engine, server, offline, component tests (181 tests at handoff). |
 | `npm run simulate` | The synthetic-field regression suite (1000 runs per fixture). |
 | `npm run simulate:report` | Persona x field matrix; writes `docs/simulation-report.md`. |
 | `npm run test:e2e` | Playwright (chromium, firefox, webkit) against the built server; see `tests/README.md`. |
-| `npm run samples` | Simulates every scenario for both eyes, pushes them to the local server, screenshots the reports and writes `samples/index.html`. |
+| `npm run samples` | Simulates every scenario for both eyes, pushes them to the local server (must be up on :3000), screenshots the reports and writes `samples/index.html`, served at `/samples/index.html`. Output is gitignored; regenerate it. |
 | `npm run seed` / `backup` | Seed the SQLite database; nightly file backup. |
 | `npm run db:generate` / `db:generate:pg` / `db:migrate:pg` | Drizzle migrations for SQLite and the Postgres mirror. |
 
@@ -77,7 +77,10 @@ The full operator procedure, including external displays on iPad and Android and
 
 ## Docs index
 
+- `HANDOFF.md`: where the project stands, what was verified, decisions pending, open work, gotchas. Start here.
+- `CLAUDE.md` (also reachable as `AGENTS.md`): the rules an automated agent must follow in this repo.
 - `Tech.md`: technical overview, how the pieces fit, and how to change them safely.
+- `tests/README.md`: the end-to-end specs and the `?sim=1` simulated-observer contract.
 - `docs/protocol.md`: the clinical protocol as implemented, every constant and its rationale, the decision log.
 - `docs/simulation-model.md`: the observer, persona and field models, and how to extend them.
 - `docs/simulation-report.md`: generated persona x field results.

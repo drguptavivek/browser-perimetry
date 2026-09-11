@@ -24,7 +24,7 @@ describe('randomisation', () => {
 	});
 
 	it('in a full run, consecutive stimulus trials are in different quadrants and reliability trials hit their rates', () => {
-		let fp = 0, fn = 0, fl = 0, stim = 0, nonFl = 0;
+		let fp = 0, fn = 0, fl = 0, stim = 0, nonFl = 0, eligibleNonFl = 0;
 		const gaps: number[] = [];
 		for (let seed = 1; seed <= 60; seed++) {
 			const run = simulateTest({ field: FIELDS.normal, seed });
@@ -33,8 +33,15 @@ describe('randomisation', () => {
 			let violations = 0;
 			let sinceFl = 0;
 			let sawFl = false;
+			const eligible = new Set<string>();
+			const contradicted = new Set<string>();
 			for (const p of run.runner.presentations) {
 				if (!['stimulus', 'fixation_check', 'fp_catch', 'fn_check'].includes(p.kind)) continue;
+				if (p.kind !== 'fixation_check' && eligible.size) eligibleNonFl++;
+				if (p.kind === 'stimulus' && p.pointId) {
+					if (p.responseMs === null || p.classificationPass === 'cmax') { contradicted.add(p.pointId); eligible.delete(p.pointId); }
+					else if (!contradicted.has(p.pointId) && p.contrast! * 10 ** DEFAULT_CONFIG.protocol.reliability_trials.fn_check_increment_log <= DEFAULT_CONFIG.protocol.c_max_device + 1e-9) eligible.add(p.pointId);
+				}
 				if (p.kind === 'stimulus') {
 					const q = pts.get(p.pointId!)!.quadrant;
 					if (q === lastQ) {
@@ -60,12 +67,14 @@ describe('randomisation', () => {
 			expect(violations).toBeLessThanOrEqual(8);
 		}
 		expect(stim).toBeGreaterThan(0);
-		// Blank catches and false-negative checks at the configured rates, within +-2 percentage points (measured among non-fixation trials).
+		// Blank draws use all non-fixation trials. FN draws require a previously seen location with
+		// full headroom and no contradictory miss; unavailable opportunities must not enter its denominator.
 		const rates = DEFAULT_CONFIG.protocol.reliability_trials;
 		expect(rates.fp_catch_rate).toBe(0.15); // raised from the original 0.08 (decision log, docs/protocol.md section 8)
 		expect(rates.fn_check_rate).toBe(0.12); // raised from 0.06 in config 1.3.0
 		expect(Math.abs(fp / nonFl - rates.fp_catch_rate)).toBeLessThan(0.02);
-		expect(Math.abs(fn / nonFl - rates.fn_check_rate)).toBeLessThan(0.02);
+		expect(eligibleNonFl).toBeGreaterThan(0);
+		expect(Math.abs(fn / eligibleNonFl - rates.fn_check_rate)).toBeLessThan(0.02);
 		// Fixation checks every 5th to 8th trial.
 		expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5);
 		expect(Math.max(...gaps)).toBeLessThanOrEqual(8);

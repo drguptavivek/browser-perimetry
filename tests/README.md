@@ -6,20 +6,28 @@ accounts/data the tests log in as, and the **simulated-observer test-page contra
 test suite defines and depends on, described below so whoever implements the test route/canvas
 (`src/routes/(app)/test/[patientId]`, `src/lib/canvas/`) can build against it exactly.
 
-**Status**: these tests are written against `docs/ARCHITECTURE.md`'s route map and `data-testid` list,
-not against a working implementation — at the time this suite was written, `src/routes/**` and
-`src/lib/canvas/` were still being built out. They are not expected to pass until those are in place and
-until the sim-mode contract below is implemented. Treat a failing run as "not implemented yet", check
-against this contract, before assuming the test itself is wrong.
+**Status**: the suite passes against the current implementation on Chromium (`workflow`, `offline`,
+`randomisation`, the 15 patient scenarios in `scenarios`, and the `samples` gallery); CI runs Chromium,
+Firefox and WebKit. `timing.spec.ts` is opt-in and headed (`RUN_TIMING=1 npx playwright test
+--project=timing-headed`). The sim-mode contract below is implemented by
+`src/routes/(app)/test/[patientId]/+page.svelte`; change the two together.
+
+| Spec | What it proves |
+|---|---|
+| `workflow.spec.ts` | Register a patient, run a simulated OD test, sync, open the report. |
+| `offline.spec.ts` | Log out, log in offline against the cached credential, run a test offline, sync once back online without duplicating. |
+| `randomisation.spec.ts` | Three full runs: quadrant rule, fixation-check gap, blank and false-negative rates within bounds. |
+| `scenarios.spec.ts` | Fifteen persona / field / behaviour combinations through the real page, each with an expected tier set. |
+| `samples.spec.ts` | Screenshots every sample report to `samples/png` and writes `samples/index.html` (run via `npm run samples`). |
+| `timing.spec.ts` | Headed only: measured stimulus onset-to-offset within tolerance of 200 ms. |
 
 ## Seed data (`node scripts/seed.mjs`)
 
-The e2e suite assumes a technician account exists: **username `tech`, password `tech123`**, role
-`technician`, at a seeded site. `scripts/seed.mjs` is expected to create this (and whatever minimal
-`site`/`device` rows the app needs to function) against `DATABASE_URL` before the server starts — see
-`.github/workflows/ci.yml`'s `e2e` job. `scripts/seed.mjs` is not part of this test suite's ownership;
-if it doesn't exist yet, these tests cannot log in and everything past `workflow.spec.ts`'s first step
-will fail there, not later.
+The e2e suite logs in as **username `tech`, password `tech123`**, role `technician`, at the seeded site.
+`scripts/seed.mjs` creates that account (plus `supervisor`/`super123` and `admin`/`admin123`) and the
+site and device rows against `DATABASE_URL` before the server starts; `playwright.config.ts` runs
+`node build` on `./data/e2e.db` or reuses a server already listening on :3000, so a manual `npm start`
+with the same `DATABASE_URL` is shared with the tests. CI seeds in the `e2e` job.
 
 ## The `?sim=1` simulated-observer contract
 
@@ -62,6 +70,8 @@ interface PerimetryTestGlobal {
   presentations: PresentationRecord[];
   /** Set once the run reaches the result step; undefined before that. */
   result?: TestResult;
+  /** The persona, field, behaviour, seed and fast flag the page resolved from the query string. */
+  scenario?: { persona: string; field: string; behaviour: string; seed: number; fast: boolean };
 }
 ```
 
@@ -97,8 +107,14 @@ UI-driven sub-steps in every e2e run would make the suite slow without testing a
 unit tests don't already cover more directly. So under `?sim=1`, the test page should skip straight past
 `step=check` with fixed, passing synthetic values (e.g. a nominal diagonal matching whatever `ScreenSpec`
 the harness/browser reports, `gammaUsed` around 2.2, `darkStepsOk`/`angleOk`/`ambientOk` all `true`) and
-land on the first canvas step (`step=demo`) already past device check — `session_check` still gets a real
+land on the canvas step (`step=run`) already past device check — `session_check` still gets a real
 row (with those synthetic values recorded, so a report reader can tell this was a sim run rather than a
 real device check), it is just never rendered as an interactive UI step. `tests/e2e/workflow.spec.ts`
 does not interact with any `check-*` selector for this reason; it goes directly from clicking
 `start-test-OD`/`start-test-OS` to waiting for `test-canvas`/`result-tier`.
+
+### Protocol 1.5.0 audit checks
+
+`display-setup.spec.ts` checks the centred ruler, fullscreen-unavailable fallback, resize invalidation, persisted calibration after reload, and reuse across application users. The non-responder scenario also checks one linked gross recovery and preservation of both records. `display-recovery.test.ts` checks SQLite round trips, duplicate/chained/cross-eye recovery rejection, and current-versus-legacy API geometry requirements. Presenter unit tests cover interrupted geometry and clipped-trial rejection. These software checks do not validate physical display scale or clinical sensitivity/specificity.
+
+The numeric map uses response codes S/R/M with recorded device-relative levels, not threshold inequalities or SAP dB. `npm run samples` includes an explicitly plain 24-2 example alongside the custom central research examples. `COMPARE_PRIORS=1 npx vitest run src/lib/psychophysics/simulation/prior-comparison.test.ts` regenerates the separate interim-policy comparison at fixed seeds; all attempts remain in its denominator.

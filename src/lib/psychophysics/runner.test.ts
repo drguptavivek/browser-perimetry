@@ -4,15 +4,16 @@ import { TestRunner, type RunnerStep } from './runner';
 import type { Trial, TrialOutcome } from './types';
 import { simulateTest } from './simulation/harness';
 import { FIELDS } from './fixtures/fields';
+import { DEFAULT_CONFIG } from './config';
 
 const outcome = (t: Trial, seen: boolean): TrialOutcome => ({
 	onsetMs: t.seq * 2000, offsetMs: t.seq * 2000 + 200, framesShown: 12, frameIntervalMeanMs: 16.7, frameIntervalMaxMs: 17,
 	responseMs: seen ? 400 : null, responseSource: seen ? 'key' : null, xPx: 0, yPx: 0, rgbRendered: null
 });
 
-function makeRunner(seed = 1) {
+function makeRunner(seed = 1, options: Partial<ConstructorParameters<typeof TestRunner>[0]> = {}) {
 	const points = gridForEye('OD');
-	return new TestRunner({ eye: 'OD', ageYears: 40, points, gridVariant: '24-2', omittedPoints: [], angleOk: true, seed });
+	return new TestRunner({ eye: 'OD', ageYears: 40, points, gridVariant: '24-2', omittedPoints: [], angleOk: true, seed, ...options });
 }
 
 /** Drive the runner with a policy deciding seen/unseen per trial; returns all steps. */
@@ -67,6 +68,27 @@ describe('TestRunner', () => {
 		expect(res.grossField).toBe('no_signal');
 		expect(res.tier).toBe('RETEST');
 		expect(res.points.every((p) => p.classification === 'untested')).toBe(true);
+	});
+
+	it('does not run a partial gross check when the calibrated area cannot contain it', () => {
+		const r = makeRunner(1, { grossDrawable: false });
+		const phases: string[] = [];
+		drive(r, () => false, (s) => s.type === 'phase' && phases.push(s.phase));
+		expect(phases).toEqual(['demo']);
+		expect(r.abortReason).toBe('demo_failed');
+		expect(r.presentations.filter((p) => p.kind === 'gross_check')).toHaveLength(0);
+		expect(r.result().grossField).toBeNull();
+		expect(r.result().tier).toBe('RETEST');
+	});
+
+	it('supports one explicit linked gross recheck and never turns it into a normal field', () => {
+		const r = makeRunner(1, { startWithGross: true });
+		const phases: string[] = [];
+		drive(r, (t) => t.kind !== 'fp_catch' && t.xDeg > 0, (s) => s.type === 'phase' && phases.push(s.phase));
+		expect(phases).toEqual(['gross']);
+		expect(r.abortReason).toBe('gross_recheck');
+		expect(r.result().grossField).toBe('severe_loss');
+		expect(r.result().tier).toBe('RED');
 	});
 
 	it('gross field check: a hemianope (misses everything on one side) is routed to RED', () => {
@@ -160,6 +182,37 @@ describe('TestRunner', () => {
 		expect(r.result().points.find((p) => p.pointId === 'P06')!.classification).toBe('normal');
 		expect(r.result().points.filter((p) => p.classification === 'absolute').map((p) => p.pointId).sort()).toEqual(['P05', 'P07']);
 		expect(r.result().tier).toBe('RED'); // two absolute points
+	});
+
+	it('delivers the full configured increment for every FN catch, including near-ceiling screening points', () => {
+		const r = makeRunner();
+		drive(r, (t) => !['fp_catch', 'fixation_check', 'blindspot'].includes(t.kind));
+		const catches = r.presentations.filter((p) => p.kind === 'fn_check');
+		expect(catches.length).toBeGreaterThan(0);
+		for (const trial of catches) {
+			const screen = r.presentations.find((p) => p.kind === 'stimulus' && p.pointId === trial.pointId)!;
+			expect(Math.log10(trial.contrast! / screen.contrast!)).toBeCloseTo(DEFAULT_CONFIG.protocol.reliability_trials.fn_check_increment_log, 8);
+		}
+	});
+
+	it('removes a point from FN eligibility after a later contradictory screening miss', () => {
+		const r = makeRunner();
+		const neighbours = new Set(['P05', 'P07']);
+		let p06MissedInPass2 = false;
+		drive(r, (t) => {
+			if (t.kind === 'fp_catch' || t.kind === 'fixation_check' || t.kind === 'blindspot') return false;
+			if (t.kind !== 'stimulus') return true;
+			if (neighbours.has(t.pointId!)) return false;
+			if (t.pointId === 'P06' && t.passNumber === 2) {
+				p06MissedInPass2 = true;
+				return false;
+			}
+			return true;
+		});
+		expect(p06MissedInPass2).toBe(true);
+		const p06Miss = r.presentations.find((p) => p.pointId === 'P06' && p.kind === 'stimulus' && p.passNumber === 2 && p.responseMs === null);
+		expect(p06Miss).toBeDefined();
+		expect(r.presentations.some((p) => p.kind === 'fn_check' && p.pointId === 'P06' && p.seq > p06Miss!.seq)).toBe(false);
 	});
 
 	it('offers a rest once, midway through pass 1', () => {

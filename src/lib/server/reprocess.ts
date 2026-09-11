@@ -14,14 +14,8 @@ import type { PresentationRecord } from '../psychophysics/types';
 import type { PointResultRow, PresentationRow } from '../domain';
 import type { AppRepos } from '../db';
 
-/**
- * `sizeDeg`/`windowMs` describe how a trial was presented (stimulus diameter, response window);
- * neither is stored on `presentation` (domain.ts/schema.ts have no column for them) and neither is
- * read by `computeResult`/`classifyPoint`/`assignTier` — only the presenter and the gross-check
- * phase use them. Reconstructing them from the current config's defaults is therefore lossless for
- * reprocessing's actual job (recomputing classification from response outcomes).
- */
-function toPresentationRecord(p: PresentationRow, cfg: ConfigBundle): PresentationRecord {
+/** Preserve recorded stimulus size and response timing when rescoring outcomes. */
+function toPresentationRecord(p: PresentationRow): PresentationRecord {
 	return {
 		seq: p.seq,
 		kind: p.kind,
@@ -29,8 +23,8 @@ function toPresentationRecord(p: PresentationRow, cfg: ConfigBundle): Presentati
 		xDeg: p.xDeg,
 		yDeg: p.yDeg,
 		contrast: p.contrast,
-		sizeDeg: cfg.protocol.stimulus_diameter_deg,
-		windowMs: cfg.protocol.response_window_ms,
+		sizeDeg: p.stimulusDiameterDeg,
+		windowMs: p.windowMs,
 		isiMs: p.isiMs,
 		passNumber: p.passNumber,
 		classificationPass: p.classificationPass,
@@ -82,11 +76,12 @@ export async function reprocessTests(repos: AppRepos, testIds: readonly string[]
 			blindSpotStatus: test.blindSpotStatus,
 			pauses: test.pauses,
 			abortReason: test.abortReason,
+			anchorStatus: test.anchorStatus,
 			cfg: config
 		};
 
 		const computed = computeResult(
-			presentations.map((p) => toPresentationRecord(p, config)),
+			presentations.map((p) => toPresentationRecord(p)),
 			ctx
 		);
 		const pointResults: PointResultRow[] = computed.points.map((p) => ({ testId, ...p }));

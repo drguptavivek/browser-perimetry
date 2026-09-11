@@ -49,7 +49,7 @@ export function simulateTest(o: SimulationOptions): SimulationRun {
 	const age = o.ageYears ?? 45;
 	const rng = createRng(o.seed ^ 0x9e3779b9);
 	const geom = computeGeometry(o.screen ?? REFERENCE_SCREEN, cfg.protocol.viewing_distance_mm);
-	const fit = fitGridToScreen(eye, geom, cfg.protocol.stimulus_diameter_deg, cfg.grid);
+	const fit = fitGridToScreen(eye, geom, cfg.protocol.stimulus_diameter_deg, cfg.grid, cfg.protocol.central_supplement.enabled);
 	const allPoints = gridForEye(eye, cfg.grid, { central: true });
 	const tm = thresholdMap(o.field, { eye, ageYears: age, fovealContrast: o.fovealContrast ?? 0.15, cfg });
 	const bs = expectedBlindSpot(eye, cfg.grid);
@@ -142,10 +142,13 @@ export interface BatchSummary {
 	meanTrials: number;
 	reliableFraction: number;
 	meanCf: number;
+	/** First-attempt results withheld by the owner-approved blank-catch gate, still included in tierCounts. */
+	fpGateRetests: number;
 }
 
 export function simulateBatch(base: Omit<SimulationOptions, 'seed'>, runs: number, seed0 = 1000): BatchSummary {
 	const tierCounts: Record<string, number> = { RED: 0, AMBER: 0, GREEN: 0, RETEST: 0 };
+	let fpGateRetests = 0;
 	let dur = 0,
 		mainDur = 0,
 		maxDur = 0,
@@ -155,6 +158,7 @@ export function simulateBatch(base: Omit<SimulationOptions, 'seed'>, runs: numbe
 	for (let i = 0; i < runs; i++) {
 		const r = simulateTest({ ...base, seed: seed0 + i });
 		tierCounts[r.result.tier]++;
+		if (r.result.tier === 'RETEST' && r.runner.cfg.protocol.tier.fp_failure_requires_retest && r.result.reliability.reasons.includes('false_positives')) fpGateRetests++;
 		dur += r.durationMs;
 		mainDur += r.mainDurationMs;
 		maxDur = Math.max(maxDur, r.durationMs);
@@ -162,5 +166,5 @@ export function simulateBatch(base: Omit<SimulationOptions, 'seed'>, runs: numbe
 		if (r.result.reliability.reliable) reliable++;
 		cf += Math.log10(r.result.cF);
 	}
-	return { runs, tierCounts, meanDurationMs: dur / runs, maxDurationMs: maxDur, meanMainDurationMs: mainDur / runs, meanTrials: trials / runs, reliableFraction: reliable / runs, meanCf: Math.pow(10, cf / runs) };
+	return { runs, tierCounts, fpGateRetests, meanDurationMs: dur / runs, maxDurationMs: maxDur, meanMainDurationMs: mainDur / runs, meanTrials: trials / runs, reliableFraction: reliable / runs, meanCf: Math.pow(10, cf / runs) };
 }

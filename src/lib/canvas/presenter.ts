@@ -21,7 +21,7 @@
  */
 import { get, writable, type Readable } from 'svelte/store';
 import type { FixationTarget } from '../domain';
-import type { ScreenGeometry } from '../psychophysics/geometry';
+import { fitsOnScreen, type ScreenGeometry } from '../psychophysics/geometry';
 import type { PhaseName, TestRunner } from '../psychophysics/runner';
 import type { AbortReason, ResponseSource, Trial, TrialOutcome } from '../psychophysics/types';
 import { createFullscreenController, type FullscreenController, type FullscreenStatus } from './fullscreen';
@@ -80,7 +80,11 @@ export interface CanvasPresenterOptions {
 	 * telemetry keeps the protocol's nominal values). No-op in production.
 	 */
 	transformTrial?: (trial: Trial) => Trial;
+	/** Optional parent-owned display fingerprint check (for example, the selected monitor profile). */
+	isGeometryValid?: () => boolean;
 }
+
+const GEOMETRY_CHANGED_ABORT: AbortReason = 'geometry_changed';
 
 function initialState(estimatedTrials: number): PresenterState {
 	return {
@@ -136,8 +140,6 @@ export class CanvasPresenter {
 		const prepared = prepareCanvas(opts.canvas);
 		this.ctx = prepared.ctx;
 		this.size = prepared.size;
-		// The fixation target sits at the centre of the canvas, whatever the panel's full size is.
-		this.opts.geom = { ...this.opts.geom, centerPx: { x: prepared.size.cssWidth / 2, y: prepared.size.cssHeight / 2 } };
 		this.fullscreen = opts.fullscreen ?? createFullscreenController();
 		this.input = new ResponseCapture((r) => this.onResponse(r));
 	}
@@ -162,20 +164,40 @@ export class CanvasPresenter {
 	}
 
 	/**
-	 * The window changed size (entering or leaving fullscreen, a resized window, an external display
-	 * attached): resize the backing store, re-centre the fixation target, and repaint whatever is showing.
+	 * A resize invalidates calibrated geometry. The presentation must stop rather than silently moving
+	 * fixation or scoring a now-clipped stimulus as a miss.
 	 */
 	private onResize(): void {
 		if (this.stopped) return;
+		if (!this.isLiveGeometryValid()) {
+			this.abort(GEOMETRY_CHANGED_ABORT);
+			return;
+		}
 		const prepared = prepareCanvas(this.opts.canvas);
 		this.size = prepared.size;
-		this.opts.geom = { ...this.opts.geom, centerPx: { x: prepared.size.cssWidth / 2, y: prepared.size.cssHeight / 2 } };
 		if (this.mode === 'showing' && this.trial && this.trial.contrast !== null) {
 			const t = this.trial;
 			drawFrame(this.ctx, this.opts.geom, this.size, this.opts.gamma, { target: this.opts.fixationTarget, gamma: this.opts.gamma }, { xDeg: t.xDeg, yDeg: t.yDeg, contrast: t.contrast!, sizeDeg: t.sizeDeg });
 		} else {
 			this.drawBaseFrame();
 		}
+	}
+
+	private isLiveGeometryValid(): boolean {
+		if (this.opts.isGeometryValid && !this.opts.isGeometryValid()) return false;
+		const liveScale = window.visualViewport?.scale;
+		const scaleMatches = this.size.visualViewportScale === undefined || liveScale === undefined || Math.abs(liveScale - this.size.visualViewportScale) < 1e-9;
+		const rect = this.opts.canvas.getBoundingClientRect?.();
+		const canvasMatches = !rect || rect.width === 0 || rect.height === 0 || (Math.abs(rect.width - this.size.cssWidth) < 0.5 && Math.abs(rect.height - this.size.cssHeight) < 0.5);
+		return (
+			window.innerWidth === this.size.cssWidth &&
+			window.innerHeight === this.size.cssHeight &&
+			(window.devicePixelRatio || 1) === this.size.dpr &&
+			scaleMatches &&
+			canvasMatches &&
+			this.opts.canvas.width === Math.round(this.size.cssWidth * this.size.dpr) &&
+			this.opts.canvas.height === Math.round(this.size.cssHeight * this.size.dpr)
+		);
 	}
 
 	/** A trial interrupted by a pause is discarded (not reported) and will be presented again after resume. */
@@ -208,6 +230,7 @@ export class CanvasPresenter {
 
 	/** Operator abort (Esc-Esc) or an unrecoverable error; distinct from a normal 'done'. */
 	abort(reason: AbortReason): void {
+		this.drawBaseFrame();
 		this.opts.runner.abort(reason);
 		this.patch({ phase: 'done' });
 		this.emit({ type: 'aborted', reason });
@@ -338,9 +361,10 @@ export class CanvasPresenter {
 
 	private loop(now: number): void {
 		if (this.stopped) return;
-		// Belt and braces for the resize event: if the window no longer matches the canvas, re-size now.
-		if (window.innerWidth !== this.size.cssWidth || window.innerHeight !== this.size.cssHeight || (window.devicePixelRatio || 1) !== this.size.dpr) {
-			this.onResize();
+		// Belt and braces for browsers that do not emit resize for a DPR/visual-viewport change.
+		if (!this.isLiveGeometryValid()) {
+			this.abort(GEOMETRY_CHANGED_ABORT);
+			return;
 		}
 		if (this.pausedForFullscreen || this.pausedForVisibility) {
 			// Never leave a stimulus up across a pause, and do not let the pause consume the response window or
@@ -378,6 +402,10 @@ export class CanvasPresenter {
 
 	private beginShowing(now: number): void {
 		const t = this.trial!;
+		if (!this.isLiveGeometryValid() || (t.contrast !== null && !fitsOnScreen(this.opts.geom, t.xDeg, t.yDeg, t.sizeDeg / 2))) {
+			this.abort(GEOMETRY_CHANGED_ABORT);
+			return;
+		}
 		const stimulus = t.contrast === null ? null : { xDeg: t.xDeg, yDeg: t.yDeg, contrast: t.contrast, sizeDeg: t.sizeDeg };
 		const rect = drawFrame(
 			this.ctx,
@@ -412,7 +440,14 @@ export class CanvasPresenter {
 			sum += d;
 			if (d > max) max = d;
 		}
-		const n = this.frameCount - 1;
+		// Include the final visible-to-blank interval through the measured offset. Keep framesShown as
+		// the number of stimulus frames; the offset timestamp is an interval endpoint, not a frame shown.
+		if (this.frameCount > 0 && this.offsetMs >= this.frameBuf[this.frameCount - 1]) {
+			const finalInterval = this.offsetMs - this.frameBuf[this.frameCount - 1];
+			sum += finalInterval;
+			if (finalInterval > max) max = finalInterval;
+		}
+		const n = this.frameCount;
 		const outcome: TrialOutcome = {
 			onsetMs: this.onsetMs,
 			offsetMs: this.offsetMs,

@@ -28,43 +28,19 @@ bowl is typically 300 mm radius; an HFA uses a 330 mm test distance with a lens)
 laptop/monitor screen: at 380 mm a 24" 16:9 panel subtends roughly the ±27°/±21° field the 24-2 grid
 needs (see 1.4) without requiring an unusually large or distant display.
 
-### 1.2 Angle-to-screen conversion: `d·tan(θ)` per axis, independently
+### 1.2 Stationary off-centre projection
 
-A visual-field position is stored as `(xDeg, yDeg)` in the OD frame, `+x` temporal, `+y` superior.
-Conversion to millimetres from the fixation point is **per axis**, not radial:
+The tested eye stays 380 mm in front of the centre of the calibrated visible rectangle. Fixation is stationary throughout each eye: left of centre for OD, right for OS. The operator must align the tested eye, not merely the head, with this reference.
 
-```
-mm_x = d · tan(xDeg),  mm_y = d · tan(yDeg)     (d = 380 mm)
-```
+Coordinates use a gaze-relative tangent plane. With horizontal gaze yaw a, tx = tan(x), ty = tan(y), the ray is (sin(a) + tx*cos(a), ty, cos(a) - tx*sin(a)). Intersect it with the screen plane at distance d, then convert millimetres to CSS pixels. At zero yaw this reduces to independent d*tan(theta) axes. It is not a simple translated canvas. Stimulus physical diameter remains constant; it is never enlarged with eccentricity. This does not imply constant retinal angular diameter off axis.
 
-`geometry.ts:degToPx` computes `x` and `y` independently and does not correct for the fact that a point
-at `(10°, 10°)` is actually `~14.1°` from fixation along the diagonal — it is rendered at
-`d·tan(10°)` horizontally and `d·tan(10°)` vertically, not `d·tan(14.1°)` along the radius
-(`geometry.test.ts` asserts this explicitly). This is the standard flat-screen tangent-plane
-approximation (see `docs/prior-art.md`, tangent-screen perimetry): it is exact on the horizontal and
-vertical meridians and increasingly conservative (stimuli slightly closer to fixation than their true
-angular eccentricity) off-axis, up to the grid's most eccentric points.
+### 1.3 Physical scale and display profiles
 
-### 1.3 Pixels per millimetre, from the physical diagonal
+The operator adjusts a central line against a physical **150 mm ruler length**, then adjusts four visible corner markers. CSS pixels per millimetre = line pixels / 150. The physical width and height follow from the confirmed rectangle and this scale, assuming square display pixels. Reported resolution or CSS centimetres are not physical calibration.
 
-The operator enters the panel's physical diagonal in inches during device check (`check-diagonal`).
-Pixel density is derived from that diagonal and the **reported CSS pixel dimensions**, never assumed:
+Named display profiles are stored in browser-wide Dexie storage, survive reloads and application logins, and are reused without per-test confirmation. Different browser profiles/OS accounts are separate installations; clearing storage can remove calibration. Browser display information is a matching hint, not a permanent hardware serial. Optional Window Management detection requests permission only on explicit operator action; already-granted permission can be reused quietly. Unsupported/ambiguous monitor switching has an explicit Change display control.
 
-```
-diag_mm   = diagonal_in × 25.4
-diag_px   = hypot(cssWidth, cssHeight)
-px_per_mm = diag_px / diag_mm
-width_mm  = cssWidth / px_per_mm
-height_mm = cssHeight / px_per_mm
-```
-
-This makes geometry independent of OS display scaling: a display reporting fewer CSS pixels at the same
-physical size (e.g. a 1.5× OS scale factor) yields proportionally fewer `px_per_mm`, and the computed
-physical width is unchanged (`geometry.test.ts`, "derives px/mm from the physical diagonal, not from
-reported pixels").
-
-Worked example, 23.8" 1920×1080: `diag_mm = 604.5`, `diag_px = 2202.9`, `px_per_mm = 3.644`,
-`width_mm = 526.9`, `height_mm = 296.4`.
+A test stores its own calibration ID/date, visible bounds, pixel scale, eye origin, fixed gaze yaw and fixation coordinates. Geometry is checked after the final viewport/fullscreen settles. Detected changes to viewport, DPR, zoom or display during a run stop acquisition; an interrupted or out-of-bounds trial is not recorded as a patient miss.
 
 ### 1.4 The 24-2 grid and point-ID scheme
 
@@ -86,38 +62,13 @@ in both eyes, because "nasal" flips screen side between eyes but "P19" does not 
 `|Δy|` are within the 6° lattice spacing — i.e. the usual chessboard/king-move adjacency on the lattice,
 including diagonals.
 
-### 1.5 Screen-fit rule
+### 1.5 Coverage and separate protocols
 
-`fitGridToScreen()` **drops** (never rescales) any grid point whose position plus a stimulus-radius
-margin (`stimulus_diameter_deg / 2 = 0.215°`) does not fit inside the panel's maximum half-angle on
-either axis:
+Plain **24-2** is the primary selectable protocol and intended primary SAP comparator. An additional **24-2 + custom central** protocol preserves the existing ten research points; it is explicitly not the manufacturer's 24-2C coordinate set. Historical 24-2C-labelled records remain readable. A manufacturer-matched 24-2C protocol and additional temporal coordinates still need an explicit grid definition.
 
-```
-maxHalfAngleX = atan((width_mm/2) / d),   maxHalfAngleY = atan((height_mm/2) / d)
-fits          = |xDeg| + 0.215 ≤ maxHalfAngleX  AND  |yDeg| + 0.215 ≤ maxHalfAngleY
-```
+First identify all selected grid points drawable at centred fixation. Maximise the eye-specific offset while retaining that entire set, the required fixation/probe footprint and the full gross grid when it originally fits. Use actual projected whole-circle bounds, not stimulus centres alone. Refit after choosing the offset. Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. The offset adds available temporal space but does not add new sampled locations.
 
-If any point is dropped the grid variant is `24-2-reduced` and the test proceeds on the remaining
-points (`omittedPoints` is recorded on the result); the tool never rescales a point's screen position to
-force it onscreen, because that would silently move the stimulus off its true angular position.
-
-Worked numbers, 16:9 panels at 1920×1080, 380 mm viewing distance (`geometry.test.ts`,
-"screen-fit rule"):
-
-| Diagonal | width\_mm | height\_mm | maxHalfAngleX | maxHalfAngleY | Grid variant | Omitted |
-|---|---|---|---|---|---|---|
-| 22" | 487.0 | 274.0 | 32.65° | 19.82° | `24-2-reduced` | **8** (the four points at `y = +21` and four at `y = -21`) |
-| 23.8" | 526.9 | 296.4 | 34.73° | 21.30° | `24-2` | 0 |
-| 24" | 531.3 | 298.9 | 34.96° | 21.47° | `24-2` | 0 |
-| 27" | 597.7 | 336.2 | 38.18° | 23.86° | `24-2` | 0 |
-
-A 22" 16:9 panel's half-height (19.82°) is less than the 21° row's outer edge (21° + 0.215° margin =
-21.215°), so the 8 points on the `y = ±21°` rows do not fit and are dropped — the reduced grid always
-loses exactly the top and bottom rows, never a partial row, because the panel is symmetric about
-fixation. A 23.8"+ panel clears 21.30°+ of half-height and keeps the full grid; horizontally, even a 22"
-panel clears the ±27° nasal points (32.65° > 27.215°) because 16:9 is wide relative to its height. A
-22" **16:10** panel (1680×1050) keeps the full grid, because the extra vertical pixels raise the
-half-height past 21.215° despite the smaller diagonal.
+The coarse gross phase requires all twelve large spots to fit. It is disabled when this cannot be achieved; its regional denominators are never reduced. No positive or negative conclusion is made about unmeasured regions.
 
 ## 2. Luminance model (`src/lib/psychophysics/luminance.ts`)
 
@@ -190,67 +141,61 @@ geometry constants and records which variant was selected.
 
 ## 4. Session workflow
 
-The wizard route `/test/[patientId]?step=…` and the headless `TestRunner` agree on this sequence
-(`src/lib/psychophysics/runner.ts`, phase enum `demo → anchor → blindspot → main → done`):
+The wizard route `/test/[patientId]?step=…` has four operator-facing steps, `eye → check → run → result`.
+The `run` step is a single full-screen canvas that drives the headless `TestRunner`
+(`src/lib/psychophysics/runner.ts`) through its phases `demo → (gross) → anchor → blindspot → main → done`;
+the `gross` phase runs after a failed demonstration or as one explicitly linked gross recovery (§5.11). Wizard and runner agree on this sequence:
 
 **4.1 Eye and setup selection.** Operator confirms which eye (`start-test-OD`/`start-test-OS`), near
 correction, and fixation-target size before the canvas opens.
 
-**4.2 Device check** (`step=check`; `session_check` table). Panel diagonal entry (`check-diagonal`),
+**4.2 Device check** (`step=check`; `session_check` table). Saved display ruler/corner calibration (§1.2),
 two-point gamma match (§2.2, `gamma-slider`/`gamma-next`), dark-step confirmation (§2.3,
 `dark-steps-ok`), viewing-angle check (`angle-ok`/`angle-not-ok` — the patient must be square to the
-screen, since §1.2's `d·tan(θ)` conversion assumes normal incidence), ambient-light check
-(`ambient-ok`), then `check-done`. A failed angle check does not block the test; instead `angleOk=false`
-is threaded through to classification (§5.7).
+screen, with the tested eye at the calibrated rectangle centre and 380 mm away), ambient-light check
+(`ambient-ok`), then `check-done`. A device that has passed the brightness match before may reuse its
+stored gamma (`gamma-reuse`); the session check records `gamma_source` as `measured` or `reused`. A
+failed angle check does not block the test; instead `angleOk=false` is threaded through to
+classification (§5.7).
 
-**4.3 Demonstration** (`step=demo`; `DemoPhase`). Five high-contrast (`demo.contrast = 4`, fixed, not
+**4.3 Demonstration** (`DemoPhase`, first phase of the `run` step). Five high-contrast (`demo.contrast = 4`, fixed, not
 age/eccentricity-corrected) presentations at mid-periphery (`eccentricity_min/max_deg = 9–16`), one
 point drawn per quadrant where the pool allows it so a single quadrant's field defect cannot by itself
 fail the demonstration. **≥ 4 of 5 correct** (`min_correct = 4`) passes; one retry is allowed
-(`max_attempts = 2`); failing both attempts sets `abortReason = 'demo_failed'`, which forces
-`tier = RETEST` unconditionally (§5.9) and skips every remaining phase — no anchor, no field data is
-collected. See [Known consequences](#known-consequences-of-the-starting-constants)(c) for how often this
-gate fires on real pathology.
+(`max_attempts = 2`); failing both attempts sets `abortReason = 'demo_failed'`: the anchor, blind-spot
+and main phases are skipped and the **gross field check** (§5.11) runs in their place, so the tier is RED
+when that check finds a dense region of loss with confirmed vision elsewhere and RETEST otherwise (§5.9
+rule 1). See [Known consequences](#known-consequences-of-the-starting-constants)(c) for how often this
+gate fires on real pathology and why the gross check was added.
 
-**4.4 Foveal anchor** (`step=anchor`; `AnchorPhase`, `staircase.ts`). A classic 1-down/1-up staircase in
-the centre gap of the fixation target measures the true foveal threshold `C_f` (§5.2 for its role).
+**4.4 Foveal anchor** (`AnchorPhase`, `staircase.ts`). A classic 1-down/1-up staircase in
+the centre gap of the fixation target estimates a provisional foveal anchor `C_f` (§5.2 for its role).
 Detailed in §5.3.
 
-**4.5 Blind-spot mapping** (`step=blindspot`; `BlindSpotPhase`). C_max probes locate the physiological
+**4.5 Blind-spot mapping** (`BlindSpotPhase`). C_max probes locate the physiological
 blind spot, used afterwards as the fixation-check location (§5.6). Detailed in §5.4.
 
-**4.6 Main screening test** (`step=main`; `MainPhase`). Every grid point tested once at its
+**4.6 Main screening test** (`MainPhase`). Every grid point tested once at its
 age-and-eccentricity-corrected screening level, missed points re-tested, reliability trials interleaved
 throughout, with pause interventions and one rest offer. Detailed in §5.5–§5.8.
 
 **4.7 Result** (`step=result`). `runner.result()` computes the final `TestResult` — point
-classifications, clusters, reliability, tier — from the raw presentation log via `computeResult()`, the
-same pure function the server's reprocessing endpoint calls later (`POST /api/reprocess`, see
-`docs/validation-plan.md`). The result screen shows the tier and action sentence
-(`result-tier`); the operator can start the fellow eye (`result-next-eye`) or finish
-(`result-finish`).
+classifications, clusters, reliability, tier, gross-check outcome — from the raw presentation log via
+`computeResult()`, the same pure function the server's reprocessing endpoint calls later
+(`POST /api/reprocess`, see `docs/validation-plan.md`). The result screen shows the tier and action
+sentence (`result-tier`, `result-action`), the point map with the blind-spot ellipse and, after a failed
+demonstration, the gross-check overlay (`result-gross-field`), a numeric dB-bracket view
+(`result-map-mode`, §5.12), the interpretation line (`result-interpretation`, §5.13), the field summary
+with a provisional weighted defect score, and the reliability table; the operator can start the fellow eye
+(`result-next-eye`) or finish (`result-finish`).
 
 ## 5. Algorithms
 
-### 5.1 Hill of vision (`hill_of_vision.json`, `screening.ts:hillSlope`/`hillDelta`)
+### 5.1 Hill-of-vision starting model
 
-Expected sensitivity loss with eccentricity is modelled as a straight line in log-contrast:
+All coefficients are **provisional priors**, accepted for research development on 2026-09-11. They have not been validated on the deployed screens. Current values: a 0.25 log fovea-to-parafovea offset for e > 0, plus slope(age)*e, where slope(age) = 0.033 + 0.005*max(0, floor((age-50)/10)). The screening margin remains +0.6 log. The literature supports age/eccentricity dependence, not these exact browser-specific coefficients.
 
-```
-Δ(e) = slope(age) · e
-slope(age) = 0.06 + 0.005 · max(0, floor((age - 50) / 10))      [log10 units / degree]
-```
-
-Base slope **0.06 log/deg** applies at any age ≤ 50 (`hillSlope(30) = hillSlope(55) = 0.06`
-— the breakpoint is at exactly 50, so ages up to and including 50 get the base slope). Above 50, the
-slope increases **0.005 per completed decade** (`hillSlope(60) = 0.065`, `hillSlope(75) = 0.07`): a
-technician-entered age of, say, 61 gives the same slope as 60 (one completed decade), because
-`floor((61-50)/10) = 1`, not a fractional decade. This is a straight-line approximation to the age- and
-eccentricity-related normal decline documented in the Armaly–Drance / HFA screening literature (age-
-corrected normal limits) and in Heijl's normative hill-of-vision studies — deliberately the simplest
-model that could be shipped, and explicitly named in its own source file as a placeholder: `hill_of_vision.json`'s
-`source` field reads *"starting model from development prompt; to be replaced by site-derived normative
-data"*. Its practical consequences are quantified in §7(a).
+The patient anchor adapts stimulus levels and can absorb diffuse depression. Its status and raised/floor-limited value remain separate warnings; an unreliable fallback anchor cannot produce a resolved normal field. Stronger anchor repeatability criteria and a normal reference distribution remain to be specified from a proper measurement study. Simulated eyes use the same hill model and therefore do not validate it.
 
 ### 5.2 Screening level (`screening.ts:screeningContrast`)
 
@@ -337,39 +282,13 @@ never violate it. Randomised, unpredictable presentation order (rather than a fi
 follows standard automated-perimetry practice and prevents the patient from anticipating stimulus
 timing/location.
 
-### 5.6 Reliability trials, interleaved throughout the main test
+### 5.6 Reliability trials
 
-Two independent mechanisms share the same trial stream, both interleaved among the ordinary stimulus
-trials (`main.ts:nextTrial`):
+Fixation checks retain their configured gap of 5–8 screening presentations. Blank-catch selection uses fp_catch_rate = 0.15; FN selection uses fn_check_rate = 0.12. These are scheduling priors, not guaranteed realised proportions.
 
-**Fixation checks.** Every **5th to 8th** trial (`fixation_check_gap_min/max`, a new random gap drawn
-after each check), the next trial is a C_max probe at the **mapped blind-spot location** (§5.4) instead
-of the next scheduled stimulus. A "seen" response there is a fixation loss.
+An FN location must previously have been seen without a subsequent conflicting screening response, and must allow the complete +0.6-log increment within C_max. Otherwise no FN check/denominator is created. This avoids same-intensity ceiling repeats being interpreted as inattention. Absent eligible FN evidence is reported as not assessed. A check failure can still reflect disease-related variability; no claim is made that these checks isolate behaviour perfectly.
 
-**False-positive / false-negative catch trials.** On every trial slot that is *not* a fixation check, a
-**single uniform random draw** decides the trial's fate before falling through to the next scheduled
-stimulus:
-
-```
-draw < 0.15                              → fp_catch  (blank presentation, contrast = null)
-0.15 ≤ draw < 0.15 + 0.12 = 0.27          → fn_check  (only if ≥1 point has been seen already this test)
-draw ≥ 0.27, or no point seen yet         → ordinary scheduled stimulus
-```
-
-`fp_catch_rate = 0.15` (raised from the prompt's 0.08 in protocol config 1.1.0, see section 8) and
-`fn_check_rate = 0.12` (raised from 0.06 in 1.3.0) are drawn from the **same** per-slot random number,
-not independently — the two are mutually exclusive outcomes of one draw, consistent with
-`randomisation.test.ts`'s check that both rates land within ±2 percentage points of target **among
-non-fixation-check trials**. A false-negative check re-presents a point the patient has already
-responded to at least once, raised **+0.6 log units** above its screening contrast
-(`fn_check_increment_log`, clamped to `C_max_device`) — a point already established as visible should be
-seen again more easily at higher contrast; a miss there (an `fnCount`) is a stronger reliability signal
-than an ordinary screening miss. Because `fn_check` requires a previously-seen point, the effective
-false-negative rate is **lower than 6 % early in the test**, before any point has been confirmed seen;
-those draws silently fall through to an ordinary stimulus instead.
-
-Neither catch-trial type affects point classification (`classifyPoint` only ever looks at
-`kind === 'stimulus'` presentations); they exist solely to populate `reliabilityCounts` (§5.8).
+Blank responses are response false positives, distinct from a false-positive diagnostic result. The provisional reliability cutoffs remain FP >15%, FN >20% and FL >20%. See §5.14 for their tier consequences.
 
 ### 5.7 Point classification (`classification.ts:classifyPoint`)
 
@@ -436,27 +355,32 @@ expected in a normal visual field, not pathological. This exclusion is **not** c
 
 Evaluated in this order; the first matching rule wins:
 
-1. `abortReason === 'demo_failed'` → **RETEST** (unconditionally — no field data exists to grade).
-2. Any cluster (§5.8) exists, **or** ≥ 6 non-normal points (`red_non_normal_min`), **or** ≥ 2 absolute
-   points (`red_absolute_min`) → **RED**.
-3. ≥ 3 non-normal points (`amber_non_normal_min`), **or** ≥ 1 absolute point → **AMBER**.
-4. Test is **not reliable** (§5.10) *and* ≥ 2 non-normal points (`amber_unreliable_non_normal_min`) →
-   **AMBER** — an unreliable test with a borderline number of defects is reported as a caveated AMBER
-   rather than a bare RETEST, since a supervisor may judge the pattern real despite the reliability
-   flags.
-5. Test is **not reliable** (and none of the above matched) → **RETEST**.
-6. Otherwise → **GREEN**.
+1. Failed blank-catch FP index with `fp_failure_requires_retest` → **RETEST**, including gross checks.
+2. `demo_failed` or `gross_recheck` → **RED** only for a complete qualifying `severe_loss` gross result; otherwise **RETEST**.
+3. Any other abort, incomplete standard field, unreliable anchor or absent blank-catch evidence → **RETEST**.
+4. Both FP and FN failed with the retained combined gate → **RETEST**.
+5. Failed FN index with the retained FN gate → **RED** only when a cluster contains an absolute point; otherwise **RETEST**.
+6. Any cluster, ≥6 non-normal points or ≥2 absolute points → **RED**.
+7. ≥3 non-normal points, ≥1 absolute point, or ≥2 non-normal points within 10° in one hemifield → **AMBER**.
+8. Other unreliable tests with ≥2 non-normal points → caveated **AMBER**; other unreliable tests → **RETEST**.
+9. Otherwise → **GREEN**.
 
-`TIER_ACTION` (`classification.ts`) attaches the operator-facing sentence: RED → "Refer within 2 weeks";
-AMBER → "Routine referral"; GREEN → "No field-based priority"; RETEST → "Repeat test".
+These are provisional classification rules. A reliability flag is retained even when a strong pattern receives RED/AMBER; such results must not be pooled with reliable fields in validation.
+
+`actionSentence()` (`classification.ts`) attaches the operator-facing sentence: RED → "Refer within
+2 weeks"; AMBER → "Routine referral"; GREEN → "No field-based priority"; RETEST → "Repeat test". After a
+failed demonstration the sentence carries the gross-check outcome instead ("Refer within 2 weeks (severe
+loss suspected; demonstration not completed)" or "Repeat demonstration once today; if it fails again,
+treat as possible severe loss and refer for formal perimetry"); any other abort names its reason ("Test
+not completed (fullscreen lost). Repeat test").
 
 **`exclude_blind_spot_adjacent_from_counts`** (default `true`): the non-normal and absolute counts used
-in rules 2–4 exclude `P26`/`P35` by default, for the same physiological reason as §5.8 — but unlike the
+in the pattern rules exclude `P26`/`P35` by default, for the same physiological reason as §5.8 — but unlike the
 cluster exclusion, this one is a config flag (`countablePoints()`), so a site that wants those two points
 counted (e.g. because their local normative blind-spot geometry differs) can disable it without a code
 change. With it enabled — the shipped default — a solitary absolute defect at `P26` or `P35` alone never
 raises the tier past GREEN (`classification.test.ts`, "blind-spot-adjacent points are excluded from
-counts by default"); with it disabled, the same single point is enough to reach AMBER (rule 3's
+counts by default"); with it disabled, the same single point is enough to reach AMBER (the AMBER rule's
 `≥ 1 absolute`).
 
 ### 5.10 Reliability (`classification.ts:assessReliability`, `protocol.json.reliability`/`intervention`)
@@ -472,7 +396,7 @@ A test is **unreliable** if any of:
 |---|---|---|
 | Fixation losses | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
 | False positives | `> 15 %` (`fp_max_fraction`) | ditto. |
-| False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with ~11 FN checks per eye (12 % of trials), 20 % means three misses. FN checks re-present points the patient has already seen at +0.6 log, so real field loss does not inflate the index; lapses do, and in a 2-3-presentation screening test lapses masquerade as scattered defects, which is why a FN failure also gates RED (section 5.9). |
+| False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with ~11 FN checks per eye (12 % of trials), 20 % means three misses. FN checks re-present points the patient has already seen at +0.6 log, but disease-related variability may also affect responses. The threshold and gate remain provisional (sections 5.9 and 5.14). |
 | Pauses taken | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
 
 **Interventions**, tracked live during the main test (`runner.ts:trackIntervention`), pause the test and
@@ -488,10 +412,10 @@ replay the last instruction audio before resuming:
   already satisfies the reliability table's own pause threshold, so the test is marked unreliable
   regardless of the FL/FP/FN fractions individually (`runner.test.ts`, "3 pauses -> unreliable").
 
-### 5.11 Gross field check after a failed demonstration (`phases/gross.ts`, `classifyGrossField`)
+### 5.11 Gross field check and linked recovery (`phases/gross.ts`, `classifyGrossField`)
 
-Added in protocol config 1.2.0 (decision log, section 8). Runs **only** when the demonstration fails twice
-(`abortReason = 'demo_failed'`); the main test is not run. Purpose: separate spatially coherent severe loss,
+Added in protocol config 1.2.0 (decision log, section 8). Runs when the demonstration fails twice
+(`abortReason = 'demo_failed'`) or as one operator-selected, same-eye, same-date recovery (`gross_recheck`) linked to the original result. The recovery preserves both records; no further linked repeat is permitted. The main test is not run in a gross-only attempt. Purpose: separate spatially coherent severe loss,
 which the demonstration cannot distinguish from incomprehension, from a patient who did not understand the task.
 
 - **Stimulus**: constant-size **Goldmann V-equivalent spot, 1.72° diameter**, at **C_max** (max white). The
@@ -502,15 +426,14 @@ which the demonstration cannot distinguish from incomprehension, from a patient 
   existing 24-2 points; they are logged with ids `G01`–`G12` and kind `gross_check`.
 - **Presentation**: each point twice, in two consecutive quadrant-constrained random orders, with blank
   catches at 25 % (about 8 blanks, so a random presser trips the blank-press rule reliably). Response window **2000 ms** (`windowMs` is now carried per trial). Same ISI as the main test.
-- **Scoring** (a point is *seen* only if seen on both presentations, so one stray press on a blind location
-  cannot break up a missed region):
+- **Scoring** requires all 12 expected locations with exactly two presentations each. A point is *seen* only with 2/2 responses, *missed* only with 0/2; mixed responses are unresolved and contribute to neither count:
   - `task_not_understood`: ≥ 10 of 12 points seen. The spots were visible; the demonstration failure was
     about timing or comprehension. Tier RETEST, action "Repeat demonstration once today…".
   - `no_signal`: ≥ 2 presses on blanks with a blank-press fraction > 15 % (random presser), or no coherent
     region as defined below (including a non-responder who sees nothing). Tier RETEST, same action.
-  - `severe_loss`: a dense missed region **with confirmed vision elsewhere** — one half of the field
+  - `severe_loss`: a dense missed region **with confirmed vision elsewhere** — the tested locations in one half of the field
     (either split) with ≥ 4 of its 6 points missed while the opposite half has ≥ 4 seen (4 rather than 6 so
-    that macular-sparing hemianopia, which leaves the two central points seen, still qualifies), or a whole
+    that macular-sparing hemianopia, which leaves the two central points seen, still qualifies), or all three tested points in a
     quadrant missed while ≥ 7 of the other 9 points are seen, or all four outer points (±15, ±15) missed
     while ≥ 6 of the inner 8 are seen (concentric loss), or only the central island survives (the four
     innermost points seen with one lapse tolerated, at most one stray hit outside; ring scotoma / end-stage). Tier **RED**, action
@@ -520,23 +443,11 @@ which the demonstration cannot distinguish from incomprehension, from a patient 
 - Simulation (1000 hemianopes, `harness.test.ts`): RED in ≥ 95 % of runs overall; about 90 % of those via the
   gross check. Non-responders and slow responders never reach RED.
 
-### 5.12 What the report can and cannot say (`indices.ts`)
+### 5.12 What the report can and cannot say
 
-A suprathreshold screen shows each point at one level, plus the device maximum when missed twice. It
-therefore measures a **bracket**, not a threshold, and the report is written in those terms:
+The report retains counts, spatial patterns, actual delivered screening contrasts, observed responses, anchor status, device-ceiling flags and omitted locations. Contrast-derived display units are not interchangeable with SAP dB.
 
-| Classification | Meaning at that point | Loss bracket (dB-equivalent, 10 x log10 units) |
-|---|---|---|
-| normal | seen at the screening level (expected threshold + 6 dB) | less than 6 dB |
-| relative | missed twice at the screening level, seen at C_max | 6 dB up to 6 dB + the device range at that point |
-| absolute | missed at C_max | more than 6 dB + the device range (beyond what the screen can show) |
-
-The dB scale used on the numeric map is `10 x log10(C_max / C)`, so the device maximum is 0 dB and the
-screening level of a point is written as "at least N dB" when seen. The **deviation index (lower bound)**
-is the mean over tested countable points of the smallest loss consistent with each bracket (0, 6, or 6 +
-range), reported negative like a mean deviation. It can only understate loss and is meant for
-comparing visits of the same eye, never for a diagnosis. The two blind-spot-adjacent points are excluded
-from all counts and from the index.
+The historical deviation calculation is now labelled **Weighted defect score (provisional)** and shown without dB units. Its legacy internal name remains for stored-code compatibility. It is an ordered research heuristic, not a proven lower bound on loss, a measured threshold or SAP MD. In particular, the requested screening margin may not be deliverable at device ceiling, and inconsistent responses are not a threshold bracket. Paired SAP ROC analyses must state exactly which score and population are used.
 
 ### 5.13 Interpretation line (`interpretation.ts`)
 
@@ -559,6 +470,17 @@ the receiving clinician, never a diagnosis. Rules, in order:
 | arcuate | any other cluster of ≥ 3 (the hemifield and nasal/temporal side are named) |
 | diffuse / scattered | ≥ 6 defects without a cluster / fewer, isolated points |
 
+
+### 5.14 Reliability and recovery amendment (protocol 1.5.0)
+
+This amendment supersedes earlier descriptions of catch eligibility and zero denominators. FN checks require a previously seen location without a later conflicting screening response and the full configured +0.6-log brightness headroom. Ceiling-clamped repeats that cannot deliver the increment are not scheduled as FN checks. No eligible checks means not assessed, not 0% error. FN rate 12% and failure threshold 20% remain priors; the existing FN gate/absolute-cluster exception is retained. A failed FP index (>15%) now forces RETEST before any pattern-based RED, including gross results. The owner chose this specificity trade-off after a comparative simulation; these are not clinical accuracy estimates.
+
+Expected untested locations, an unreliable anchor or absent blank-catch evidence remain unresolved. Planned omissions are different from an incomplete test. A complete record is required for gross scoring. At each coarse location, 0/N = consistently missed, N/N = consistently seen, and mixed responses = unresolved. Mixed locations do not count as missed; other sufficient consistent regional evidence can still support the existing gross severe-loss rule.
+
+After re-instruction, a positioning check and rest, the operator can initiate one explicit gross recovery linked to the original same-eye/same-date test. Linkage is stored and duplicate recovery is rejected locally and by a server unique constraint. The recovery remains a separate record; it never overwrites or clears the initial field. Seeing large spots does not establish normal 24-2 function. No responses anywhere remain unresolved: profound loss cannot be distinguished from inability to respond using repeated absence alone. New automatic triggers, repeat-confirmation requirements and referral urgency have not been invented.
+
+The legacy index calculation is retained only as a unitless weighted defect score for research. It is not a proven lower bound, a threshold measurement or SAP MD; earlier lower-bound claims in this document are withdrawn. The current number cannot establish quantitative diffuse loss, particularly under contrast clamping. All normative levels and classification cutoffs require paired real-world validation before performance claims.
+
 ## 6. Config versioning (`config.ts:configVersion`)
 
 ```
@@ -575,7 +497,9 @@ scored differently, and `POST /api/reprocess` can re-run `computeResult()` again
 `configVersion()`, because it never changes point classification, clustering, or tier — it only affects
 the `priority` flag used for structure-function concordance reporting.
 
-## 7. Known consequences of the starting constants
+## 7. Historical experiments with earlier starting constants
+
+The experiments below describe earlier configurations. Use the regenerated simulation report for protocol 1.5.0; these historical numbers are not current clinical accuracy.
 
 These are measured properties of the *current* `DEFAULT_CONFIG`, obtained by running
 `npx vitest run src/lib/psychophysics/simulation` (`simulation/harness.test.ts`, 1000-run batches per
@@ -628,10 +552,12 @@ of attention than the "15 %" figure alone suggests, and any RETEST driven by exa
 should be reviewed rather than treated as inherently suspicious of the patient.
 
 **(c) The 4-of-5 demonstration gate fails most hemianopes, and a moderate generalised depression makes it
-marginal even for an otherwise-testable eye; it fails few focal (arcuate) scotomas.**
+marginal even for an otherwise-testable eye; it fails few focal (arcuate) scotomas (addressed in protocol
+config 1.2.0 by routing a failed demonstration to the gross field check, §5.11, which sends most
+hemianopes to RED; the gate itself was kept as written, and the numbers below describe 1.0.0).**
 
 Across 500 simulated runs each: **complete temporal hemianopia fails the demonstration
-(→ `abortReason = 'demo_failed'` → unconditional RETEST, §5.9 rule 1) 96.6 % of the time**, because the
+(→ `abortReason = 'demo_failed'`, which under 1.0.0 meant an unconditional RETEST) 96.6 % of the time**, because the
 demo draws its 5 points from mid-periphery across all four quadrants and a true hemianope can only ever
 see the points in their intact hemifield — reliably fewer than the 4-of-5 the gate requires. By contrast,
 a **superior arcuate scotoma** (`FIELDS.arcuate`, two absolute points, a cluster confined to the upper
@@ -645,8 +571,8 @@ almost exactly at the simulated observer's 50 %-detection contrast (with a psych
 `σ = 0.12` and the simulated observer's 2 % false-positive/2 % lapse rates, a 0.026 log-unit margin
 corresponds to roughly 58 % single-presentation detection probability) — the demo is not comfortably
 suprathreshold for this field, it is marginal.
-**Consequence: a hemianope who should be flagged RED for urgent referral will, in the overwhelming
-majority of encounters, instead receive a RETEST with no field data at all** — the demo gate, intended
+**Consequence under 1.0.0: a hemianope who should be flagged RED for urgent referral would, in the
+overwhelming majority of encounters, instead receive a RETEST with no field data at all** — the demo gate, intended
 to weed out patients who do not understand the task, instead disproportionately screens out one of the
 conditions the tool most needs to catch. A generalised depression sits in an uncomfortable middle: mostly
 testable, but with a non-trivial chance of a spurious RETEST that a technician might reasonably (and
@@ -684,7 +610,9 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-09-11 | **Demonstration gate kept as written** (4 of 5, one repeat, then `demo_failed` → RETEST). RETEST is understood to partly mean "possible severe loss". | No code change. The result screen and operator guide instruct: repeat the demonstration once the same day; if it fails again, treat as possible severe field loss and refer for formal perimetry rather than repeating further. |
 | 2026-09-11 | **Blank catch-trial rate raised from 8 % to 15 %** (`reliability_trials.fp_catch_rate`, protocol config 1.1.0). | About 13 blanks per eye instead of 6, so the 15 % false-positive flag now needs two stray presses. Adds roughly 12 s per eye. Rationale: the Humphrey full-threshold programs used few blanks with a 33 % flag; SITA uses every button press against listening windows so the 15 % flag has a large denominator. Raising the blank rate is the simplest way to give the 15 % flag a usable denominator. |
 | 2026-09-11 | **Gross field check added after a failed demonstration** (protocol config 1.2.0, section 5.11), with a constant-size Goldmann V-equivalent spot at C_max. | A hemianope who cannot pass the demonstration is now routed to RED instead of RETEST; RETEST after `demo_failed` carries the gross-check outcome and the same-day repeat instruction. |
-| 2026-09-11 | **False-negative index strengthened and made to gate RED** (protocol config 1.3.0): `fn_check_rate` 0.06 → 0.12, `fn_max_fraction` 0.33 → 0.20, and two tier flags: `fn_failure_requires_absolute_cluster_for_red` (a false-negative failure means the misses are untrustworthy: RED stands only when a cluster contains an absolute point, any other non-normal pattern becomes RETEST) and `unusable_when_fp_and_fn_fail` (both indices failed: the presses carry no information, RETEST regardless of pattern). Proposed from the persona simulation; awaiting confirmation. | Fatigued and inattentive healthy eyes: false RED roughly halved (26 % → 12 %, 20 % → 7 % in the experiment); random pressers: RED 68 % → 0 %. Cost: about 6 more trials (~15 s) per eye, and patients with scattered defects who also lapse heavily are sent to RETEST instead of RED. Cooperative patients are unaffected. |
+| 2026-09-11 | **False-negative index strengthened and made to gate RED** (protocol config 1.3.0): `fn_check_rate` 0.06 → 0.12, `fn_max_fraction` 0.33 → 0.20, and two tier flags: `fn_failure_requires_absolute_cluster_for_red` (a false-negative failure means the misses are untrustworthy: RED stands only when a cluster contains an absolute point, any other non-normal pattern becomes RETEST) and `unusable_when_fp_and_fn_fail` (both indices failed: the presses carry no information, RETEST regardless of pattern). Originally proposed from persona simulation; retained as a provisional prior by owner approval in protocol 1.5.0 below. | Fatigued and inattentive healthy eyes: false RED roughly halved (26 % → 12 %, 20 % → 7 % in the experiment); random pressers: RED 68 % → 0 %. Cost: about 6 more trials (~15 s) per eye, and patients with scattered defects who also lapse heavily are sent to RETEST instead of RED. Cooperative patients are unaffected. |
 | 2026-09-11 | **Central supplement (24-2C-style) added** (protocol config 1.4.0, grid 1.1.0): ten own-selection points inside 10 deg, five per hemifield, weighted to the nasal paracentral region (Hood 2013; Traynis 2014); grid variant `24-2C`; supplement points join clusters within 6.1 deg; two or more non-normal central points in one hemifield are AMBER (`central_supplement.relative_amber_min_per_hemifield`). Owner's emphasis on the central 10 deg. | A ~4 deg paracentral scotoma that the plain 24-2 sees as one absolute point (AMBER) is resolved as a 3-point cluster (RED). Adds about 25 s per eye; healthy-eye main test now ~4.3 min instead of the prompt's 4 min target. `central_supplement.enabled` turns it off per deployment. |
-| 2026-09-11 | **Hill-of-vision table 1.1.0 proposed** (`hill_of_vision.json`): a 0.25 log fovea-to-parafovea step plus 0.033 log/deg (about 0.33 dB/deg, the published Humphrey normal fall-off, Heijl, Lindgren & Olsson 1987), replacing the prompt's 0.06 log/deg. The 1.0.0 values are kept in the file under `previous` for reprocessing. Prompted by the owner's observation that central screening stimuli looked too faint while the periphery saturated the device. Awaiting confirmation. | Central screening levels about 1.8x brighter; peripheral levels now inside the device range for healthy eyes of any age (no `range_limited` on normals; the 21-degree row no longer comes out absolute on a healthy eye). Generalised depression is absorbed by the anchor and screens GREEN with a raised C_f. Sensitivity to the fixture defects unchanged because fixtures are defined relative to the model. Still a placeholder until the normative study. |
+| 2026-09-11 | **Hill-of-vision table 1.1.0 proposed** (`hill_of_vision.json`): a 0.25 log fovea-to-parafovea step plus 0.033 log/deg (about 0.33 dB/deg, the published Humphrey normal fall-off, Heijl, Lindgren & Olsson 1987), replacing the prompt's 0.06 log/deg. The 1.0.0 values are kept in the file under `previous` for reprocessing. Prompted by the owner's observation that central screening stimuli looked too faint while the periphery saturated the device. Accepted as a provisional prior in protocol 1.5.0 below; browser-specific normative validation remains open. | Central screening levels about 1.8x brighter; peripheral levels now inside the device range for healthy eyes of any age (no `range_limited` on normals; the 21-degree row no longer comes out absolute on a healthy eye). Generalised depression is absorbed by the anchor and screens GREEN with a raised C_f. Sensitivity to the fixture defects unchanged because fixtures are defined relative to the model. Still a placeholder until the normative study. |
 | 2026-09-11 | **Blind-spot-adjacent points P26/P35 excluded from tier counts** (`tier.exclude_blind_spot_adjacent_from_counts = true`). Confirmed. | They are tested and drawn on the map but do not count towards the non-normal or absolute totals, as in the Humphrey Glaucoma Hemifield Test. |
+
+| 2026-09-11 | **Owner-approved provisional development protocol 1.5.0.** Saved 150 mm display calibration, stationary maximum feasible eye-specific offset, labelled reduced fields, default plain 24-2 and a separate custom central research protocol; incomplete and inconsistent evidence stays unresolved. Retain FN gate and add FP-failure RETEST gate. All levels/cutoffs are priors pending paired SAP data; fundus fusion deferred. | Corrects clipping and invalid catch evidence. After the final full-headroom FN correction, in 150 seeded simulations adding the FP gate moved 64/150 random-presser false RED results and 6/150 typical nasal-step RED results to RETEST. The earlier decision discussion used interim catch eligibility (48 and 5 respectively). These are simulated workflow effects, not specificity/sensitivity estimates. See Astra-audit.md and the regenerated report for limitations. |
