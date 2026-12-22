@@ -165,6 +165,7 @@ and Bayesian thresholding). They are comparators, not sources of code or design.
 | **PyVisualFields** (Eslami, Elze) | Python analysis package (BSD-3): deviation and probability maps, plots, progression, glaucoma classification | Not a test. Version 2 was validated by its authors for 24-2 only (Eslami 2023) | Can analyse the Humphrey reference fields in the validation study, outside this repository, which excludes Python and machine learning. Its deviation functions need dB thresholds, so they do not apply to our results. **Do not use its "Heijl 1987" normal set** (version 2.0.9): at age 50 it gives 29.4 dB for (−9°, 21°) and 26.4 dB for (−3°, 3°), where the paper prints 25.8 and 32.3 |
 | **opiApp** (Marín-Franch) | R Shiny front end for the OPI, with grid and patient modules (last change 2024) | Tool, no accuracy data | A ready screen for running a reference test on a supported perimeter |
 | **perimetry-custom-grids** (Chong) | R scripts for wide-field grids with size III, V and VI on an OPI perimeter; Bayesian thresholds (last change 2019). Uses what we exclude | Tool, no accuracy data | Example of testing beyond 24°. No licence file, so nothing may be copied |
+| **MEDTEG** (Jones) | Algorithm that adds the most informative new test point between existing ones, from a probability distribution at each point (MATLAB) | Simulation only (Jones 2025) | Aims at two of our gaps: small central scotomas and patients who tire early. It needs a threshold distribution per point, which we do not have, so it cannot be added as it is. Placing extra points around a missed one would be a protocol change needing its own validation. GPLv3: code must not be copied here |
 
 Across devices, a 2026 meta-analysis of 21 studies gave pooled sensitivity 86 % and specificity 88 %, with
 case-control bias (Alajlan 2026). An earlier review of home perimetry rated all 18 studies at high risk of bias in at
@@ -277,6 +278,7 @@ Items 5 to 8 change set-up, records or protocol meaning, so each needs the clini
 - Johnson CA, Thapa S, George Kong YX, Robin AL. Performance of an iPad Application to Detect Moderate and Advanced Visual Field Loss in Nepal. *Am J Ophthalmol* 2017;182:147-154. doi:[10.1016/j.ajo.2017.08.007](https://doi.org/10.1016/j.ajo.2017.08.007) PMID 28844641
 - Jones PR. An Open-source Static Threshold Perimetry Test Using Remote Eye-tracking (Eyecatcher): Description, Validation, and Preliminary Normative Data. *Transl Vis Sci Technol* 2020;9(8):18. doi:[10.1167/tvst.9.8.18](https://doi.org/10.1167/tvst.9.8.18) PMID 32855865
 - Jones PR, Lindfield D, Crabb DP. Using an open-source tablet perimeter (Eyecatcher) as a rapid triage measure for glaucoma clinic waiting areas. *Br J Ophthalmol* 2021;105(5):681-686. doi:[10.1136/bjophthalmol-2020-316018](https://doi.org/10.1136/bjophthalmol-2020-316018) PMID 32747334
+- Jones PR. MEDTEG (Minimum Entropy Dynamic Test Grids): A Novel Algorithm for Adding New Test Locations to a Perimetric Test Grid. *Transl Vis Sci Technol* 2025;14(2):25. doi:[10.1167/tvst.14.2.25](https://doi.org/10.1167/tvst.14.2.25) PMID 40009356
 - Katz J, Sommer A, Gaasterland DE, Anderson DR. Comparison of analytic algorithms for detecting glaucomatous visual field loss. *Arch Ophthalmol* 1991;109(12):1684-1689. doi:[10.1001/archopht.1991.01080120068028](https://doi.org/10.1001/archopht.1991.01080120068028) PMID 1841576
 - Keltner JL, Johnson CA, Quigg JM, et al. Confirmation of visual field abnormalities in the Ocular Hypertension Treatment Study. Ocular Hypertension Treatment Study Group. *Arch Ophthalmol* 2000;118(9):1187-1194. doi:[10.1001/archopht.118.9.1187](https://doi.org/10.1001/archopht.118.9.1187) PMID 10980763
 - Kerrigan-Baumrind LA, Quigley HA, Pease ME, et al. Number of ganglion cells in glaucoma eyes compared with threshold visual field tests in the same persons. *Invest Ophthalmol Vis Sci* 2000;41(3):741-748. PMID 10711689
@@ -338,6 +340,7 @@ Software and standards:
 - International Perimetric Society, now Imaging and Perimetry Society. Perimetric Standards and Glossary (1978); First
   Codicil (1990); Standards and Guidelines (2010). <https://www.perimetry.org/publications/>
 - Open Perimetry Interface 3.1.1. <https://github.com/turpinandrew/OPI>
+- MEDTEG (GPLv3). <https://github.com/petejonze/MEDTEG>
 - opiApp. <https://github.com/imarinfr/opiApp>; perimetry-custom-grids.
   <https://github.com/lxchong/perimetry-custom-grids>
 - OpenPerimetry. <https://github.com/openperimetry/openperimetry>; OVFX.
