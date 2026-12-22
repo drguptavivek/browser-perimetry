@@ -1,8 +1,13 @@
 import type { ConfigBundle } from '../config';
 import type { Rng } from '../rng';
+import { demoContrast } from '../screening';
 import type { EyePoint } from '../types';
 
-/** Demonstration (protocol 4.3): 5 high-contrast stimuli at mid-eccentricity; >= 4 hits to proceed, one repeat allowed. */
+/**
+ * Demonstration (protocol 4.3): 5 high-contrast stimuli at mid-eccentricity; >= 4 hits to proceed, one repeat
+ * allowed. The contrast is age-scaled (`demoContrast`): a comprehension check must be comfortably visible to an
+ * older eye with a little media haze, not just to a young one.
+ */
 export class DemoPhase {
 	private queue: EyePoint[] = [];
 	private hits = 0;
@@ -10,12 +15,15 @@ export class DemoPhase {
 	attempt = 0;
 	done = false;
 	failed = false;
+	readonly contrast: number;
 
 	constructor(
 		private points: readonly EyePoint[],
+		ageYears: number,
 		private cfg: ConfigBundle,
 		private rng: Rng
 	) {
+		this.contrast = demoContrast(ageYears, cfg);
 		this.startAttempt();
 	}
 
@@ -42,10 +50,6 @@ export class DemoPhase {
 			if (!chosen.includes(p)) chosen.push(p);
 		}
 		this.queue = this.rng.shuffle(chosen);
-	}
-
-	get contrast(): number {
-		return this.cfg.protocol.demo.contrast;
 	}
 
 	nextPoint(): EyePoint | null {

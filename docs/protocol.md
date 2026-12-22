@@ -21,22 +21,51 @@ current `DEFAULT_CONFIG`.
 
 ## 1. Geometry (`src/lib/psychophysics/geometry.ts`, `grid.ts`)
 
-### 1.1 Viewing distance
+### 1.1 Viewing distance and head-position tolerance
 
-Fixed at **380 mm (38 cm)** (`protocol.viewing_distance_mm`). This is short for a perimeter (a Goldmann
-bowl is typically 300 mm radius; an HFA uses a 330 mm test distance with a lens) but appropriate for a
-laptop/monitor screen: at 380 mm a 24" 16:9 panel subtends roughly the ±27°/±21° field the 24-2 grid
-needs (see 1.4) without requiring an unusually large or distant display.
+Nominal **350 mm (35 cm)** (`protocol.viewing_distance_mm`, protocol 1.6.0; 380 mm up to 1.5.0), with a
+documented tolerance of **±30 mm** (`setup.viewing_distance_tolerance_mm`). The nominal distance is the one
+the stimuli are rendered for; the tolerance is what a vision centre can actually hold without a chin rest.
+Its effect, computed for stimuli rendered at 350 mm:
 
-### 1.2 Stationary off-centre projection
+| point | nominal | patient at 320 mm | at 380 mm | 30 mm lateral offset |
+|---|---|---|---|---|
+| nasal 27° | 27.1° | 29.3° | 25.3° | 26.0–28.0° |
+| 21°/9° ring | 22.6° | 24.4° | 20.9° | 21.8–23.1° |
+| blind-spot probe 15.5° | 15.6° | 16.9° | 14.4° | 15.1–15.8° |
+| central 3°,3° | 4.2° | 4.6° | 3.9° | 4.2° |
+| stimulus size | 0.43° | 0.47° (area ×1.20) | 0.40° (×0.85) | — |
 
-The tested eye stays 380 mm in front of the centre of the calibrated visible rectangle. Fixation is stationary throughout each eye: left of centre for OD, right for OS. The operator must align the tested eye, not merely the head, with this reference.
+At worst ±2° at the edge of a 6°-spaced grid, ±1° laterally and a ±0.05–0.08 log threshold shift from the
+size change, all inside the 0.6 log screening margin; the blind-spot probe stays inside a 5–7° wide blind
+spot. Head *turn* does not matter at all — only where the eye sits — so the angle check (§4.2) is a soft
+check. A 350 mm card or tape from screen to brow at setup is the intended control; a chin rest is a
+nice-to-have. 350 mm rather than 380 mm because the vision-centre target panel (§1.3) only hosts the ±21°
+rows at the shorter distance.
 
-Coordinates use a gaze-relative tangent plane. With horizontal gaze yaw a, tx = tan(x), ty = tan(y), the ray is (sin(a) + tx*cos(a), ty, cos(a) - tx*sin(a)). Intersect it with the screen plane at distance d, then convert millimetres to CSS pixels. At zero yaw this reduces to independent d*tan(theta) axes. It is not a simple translated canvas. Stimulus physical diameter remains constant; it is never enlarged with eccentricity. This does not imply constant retinal angular diameter off axis.
+### 1.2 Centred fixation and the ray-plane projection
 
-### 1.3 Physical scale and display profiles
+The tested eye sits opposite the centre of the calibrated visible rectangle. Fixation is at the centre
+(`setup.max_gaze_yaw_deg = 0`, protocol 1.6.0). Up to 1.5.0 the fixation target was offset horizontally as far
+as the grid allowed (left of centre for OD, right for OS); on the target hardware that offset had no use — the
+plain 24-2 has nothing beyond 21° temporally — and pushed the 27° nasal points furthest off the panel axis
+(31° off-axis on a 24″, 43° on a 32″, with the apparent spot area falling to 0.63 and 0.39 of the central
+spot), so the delivered stimulus depended on the monitor size and the hemifield. With fixation centred the
+delivered geometry is identical on every panel size (decision log, 2026-09-12).
+
+Coordinates use a gaze-relative tangent plane. With horizontal gaze yaw a, tx = tan(x), ty = tan(y), the ray is (sin(a) + tx*cos(a), ty, cos(a) - tx*sin(a)). Intersect it with the screen plane at distance d, then convert millimetres to CSS pixels. At zero yaw this reduces to independent d*tan(theta) axes; the projection code is retained so that a future temporal extension can reintroduce an offset by config. Stimulus physical diameter remains constant (2.63 mm at 350 mm); it is never enlarged with eccentricity. This does not imply constant retinal angular diameter off axis (about 0.71 of the central spot area at 27°).
+
+### 1.3 Physical scale, display profiles and the target display
 
 The operator adjusts a central line against a physical **150 mm ruler length**, then adjusts four visible corner markers. CSS pixels per millimetre = line pixels / 150. The physical width and height follow from the confirmed rectangle and this scale, assuming square display pixels. Reported resolution or CSS centimetres are not physical calibration.
+
+**Target display** (`setup.target_display`): 23.5 inch or larger, 16:9, at least 1920×1080, IPS panel, brightness
+100 %, automatic brightness / night-light / dynamic-contrast modes off. No stimulus is drawn closer than
+**5 mm** to the calibrated edge (`setup.inner_margin_mm`), so a corner marker set a few millimetres inboard cannot
+clip a spot. At 350 mm a 23.5″ panel keeps the ±21° rows with 10 mm to spare (5 mm after the margin); 22″ loses
+the eight ±21° points and runs as a labelled reduced field; 21.5″ and smaller are not target hardware. No
+luminance meter is assumed: the absolute level is taken from the manufacturer's specification at 100 % brightness
+(§2.1), and the monitor settings rule is a device-check item.
 
 Named display profiles are stored in browser-wide Dexie storage, survive reloads and application logins, and are reused without per-test confirmation. Different browser profiles/OS accounts are separate installations; clearing storage can remove calibration. Browser display information is a matching hint, not a permanent hardware serial. Optional Window Management detection requests permission only on explicit operator action; already-granted permission can be reused quietly. Unsupported/ambiguous monitor switching has an explicit Change display control.
 
@@ -66,7 +95,7 @@ including diagonals.
 
 Plain **24-2** is the primary selectable protocol and intended primary SAP comparator. An additional **24-2 + custom central** protocol preserves the existing ten research points; it is explicitly not the manufacturer's 24-2C coordinate set. Historical 24-2C-labelled records remain readable. A manufacturer-matched 24-2C protocol and additional temporal coordinates still need an explicit grid definition.
 
-First identify all selected grid points drawable at centred fixation. Maximise the eye-specific offset while retaining that entire set, the required fixation/probe footprint and the full gross grid when it originally fits. Use actual projected whole-circle bounds, not stimulus centres alone. Refit after choosing the offset. Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. The offset adds available temporal space but does not add new sampled locations.
+Fit uses actual projected whole-circle bounds inside the calibrated rectangle less the 5 mm inner margin, not stimulus centres alone. Fixation is centred (§1.2); the eye-specific offset search remains in the code but is capped at `setup.max_gaze_yaw_deg` (0). Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. On the target display (§1.3) the full 54-point grid fits; on a 27″ the temporal side has room to 40° without any offset, so future temporal points need no offset either.
 
 The coarse gross phase requires all twelve large spots to fit. It is disabled when this cannot be achieved; its regional denominators are never reduced. No positive or negative conclusion is made about unmeasured regions.
 
@@ -74,8 +103,9 @@ The coarse gross phase requires all twelve large spots to fit. It is disabled wh
 
 ### 2.1 Background and contrast definition
 
-The background is rendered at **10 % of maximum panel white** (`background_fraction = 0.10`, a linear
-fraction of the display's full output, not a code value). Stimulus contrast is **Weber contrast**:
+The background is rendered at **5 % of maximum panel white** (`background_fraction = 0.05`, a linear
+fraction of the display's full output, not a code value; 10 % up to protocol 1.5.0). Stimulus contrast is
+**Weber contrast**:
 
 ```
 C = ΔL / L_bg          stimulus_linear = min(1, L_bg · (1 + C))
@@ -85,19 +115,29 @@ At `C = 0`, `stimulus_linear = L_bg` (invisible, same as background). The panel 
 `stimulus_linear = 1` (full white), which bounds the largest producible contrast:
 
 ```
-C_max = 1 / L_bg - 1 = 1/0.10 - 1 = 9
+C_max = 1 / L_bg - 1 = 1/0.05 - 1 = 19
 ```
 
-`c_max_device = 9` in `protocol.json` is this exact value for the 10 % background, not an independently
-chosen number (`luminance.test.ts` asserts `cMaxForBackground(0.1) ≈ 9`). Weber contrast (rather than
+`c_max_device = 19` in `protocol.json` is this exact value for the 5 % background, not an independently
+chosen number (`luminance.test.ts` asserts `cMaxForBackground(0.05) ≈ 19`). Weber contrast (rather than
 Michelson contrast, used for periodic gratings) is the standard measure for a small increment stimulus
 on a uniform field and matches Goldmann/HFA stimulus-on-background convention (see `docs/prior-art.md`).
 
 The device's usable dynamic range in log units — the number of log10 units between the smallest
-contrast the protocol will ever request (`c_min = 0.1`) and the largest the panel can show (`C_max = 9`)
-— is `log10(9/0.1) = log10(90) ≈ 1.954`. This number recurs throughout
-[Known consequences](#known-consequences-of-the-starting-constants) because it is the entire budget the
-hill-of-vision model has to spend across 27° of eccentricity.
+contrast the protocol will ever request (`c_min = 0.1`) and the largest the panel can show (`C_max = 19`)
+— is `log10(19/0.1) = log10(190) ≈ 2.279`, about 3.2 dB more than the 1.954 the 10 % background gave.
+That headroom is what the 5 % decision (2026-09-12) buys: the normal fall-off to 27° in a 70-year-old
+(about 1.4 log) plus the 0.6 log screening margin no longer consumes the whole range, so a 70-year-old with
+an anchor of 0.25 has 2 locations at the ceiling instead of 30, and the false-negative catch (§5.6) has room
+to be scheduled. Absolute level: on a 250–350 cd/m² panel at 100 % brightness the background is about
+12–17 cd/m², close to the Humphrey bowl's 10 cd/m² (31.5 asb); this is taken from the manufacturer's
+specification, no meter being available, and the monitor settings rule in §1.3 is what makes it hold. If a
+monitor were left at half brightness the background would fall to about 6 cd/m² — still photopic, thresholds a
+little higher, the SAP comparison a little weaker. The costs of 5 %: the room must be controlled (§4.2's
+reflection check), the panel's residual black is a larger fraction of the background, and 8-bit graphics give
+25 rather than 33 distinct greys between the background and twice the background, which is why the anchor
+records the contrast the panel can actually show (§5.3). Every stored test carries its own
+`backgroundFraction` and `cMaxDevice`, so 1.5.0 records keep their 9-based dB scale on the report.
 
 ### 2.2 Gamma from a two-point brightness match
 
@@ -120,9 +160,9 @@ must be redone).
 
 ### 2.3 Dark-step chart
 
-After the gamma match, the technician confirms five encoded grey levels (linear fractions 2 %, 4 %, 6 %,
-8 %, 10 %, all at or below the 10 % background) render as five **visually distinct** steps
-(`dark-steps-ok`, `luminance.test.ts` "dark steps 2..10 % are distinct 8-bit values at gamma 2.2"). This
+After the gamma match, the technician confirms five encoded grey levels (linear fractions 1 %, 2 %, 3 %,
+4 %, 5 %, all at or below the 5 % background; `device_check.dark_step_linear`) render as five **visually
+distinct** steps (`dark-steps-ok`, `luminance.test.ts` "dark steps 1..5 % are distinct 8-bit values at gamma 2.2"). This
 catches panels whose black-level lift, local-dimming, or aggressive contrast enhancement crushes the
 near-black range the background itself sits in — a fault that would not show up in the gamma match
 (which uses two much higher-luminance patches) but would silently reduce the effective Weber contrast of
@@ -149,17 +189,23 @@ the `gross` phase runs after a failed demonstration or as one explicitly linked 
 **4.1 Eye and setup selection.** Operator confirms which eye (`start-test-OD`/`start-test-OS`), near
 correction, and fixation-target size before the canvas opens.
 
-**4.2 Device check** (`step=check`; `session_check` table). Saved display ruler/corner calibration (§1.2),
-two-point gamma match (§2.2, `gamma-slider`/`gamma-next`), dark-step confirmation (§2.3,
-`dark-steps-ok`), viewing-angle check (`angle-ok`/`angle-not-ok` — the patient must be square to the
-screen, with the tested eye at the calibrated rectangle centre and 380 mm away), ambient-light check
+**4.2 Device check** (`step=check`; `session_check` table). A five-item checklist (`check-item-1..5`: room
+light, clean screen, eye about 35 cm from the screen within 3 cm and opposite its centre, no light source
+facing the screen, monitor brightness 100 % with automatic modes off), saved display ruler/corner
+calibration (§1.3), two-point gamma match (§2.2, `gamma-slider`/`gamma-next`), dark-step confirmation (§2.3,
+`dark-steps-ok`), viewing-angle check (`angle-ok`/`angle-not-ok` — the patient roughly square to the
+screen; head turn itself does not change the geometry, §1.1), reflection check with a black field
 (`ambient-ok`), then `check-done`. A device that has passed the brightness match before may reuse its
 stored gamma (`gamma-reuse`); the session check records `gamma_source` as `measured` or `reused`. A
 failed angle check does not block the test; instead `angleOk=false` is threaded through to
 classification (§5.7).
 
-**4.3 Demonstration** (`DemoPhase`, first phase of the `run` step). Five high-contrast (`demo.contrast = 4`, fixed, not
-age/eccentricity-corrected) presentations at mid-periphery (`eccentricity_min/max_deg = 9–16`), one
+**4.3 Demonstration** (`DemoPhase`, first phase of the `run` step). Five high-contrast presentations at
+mid-periphery (`eccentricity_min/max_deg = 9–16`) at an **age-scaled contrast** (`screening.ts:demoContrast`,
+2026-09-12): 1.0 log above the hill model's expected threshold at 16° for a reference normal fovea
+(`demo.reference_foveal_contrast = 0.15`, `demo.margin_log = 1.0`), never below `demo.contrast_min = 4` and never
+above C_max — about 9 at 45 years, 11 at 60, 13 at 70, 16 at 80 (a fixed C = 4 up to 1.5.0, which left a
+70-year-old with a modest anchor only ~1 dB of margin on a comprehension check). One
 point drawn per quadrant where the pool allows it so a single quadrant's field defect cannot by itself
 fail the demonstration. **≥ 4 of 5 correct** (`min_correct = 4`) passes; one retry is allowed
 (`max_attempts = 2`); failing both attempts sets `abortReason = 'demo_failed'`: the anchor, blind-spot
@@ -168,9 +214,10 @@ when that check finds a dense region of loss with confirmed vision elsewhere and
 rule 1). See [Known consequences](#known-consequences-of-the-starting-constants)(c) for how often this
 gate fires on real pathology and why the gross check was added.
 
-**4.4 Foveal anchor** (`AnchorPhase`, `staircase.ts`). A classic 1-down/1-up staircase in
-the centre gap of the fixation target estimates a provisional foveal anchor `C_f` (§5.2 for its role).
-Detailed in §5.3.
+**4.4 Foveal anchor** (`AnchorPhase`, `staircase.ts`). A 1-down/1-up staircase with two warm-up
+presentations and a bracket stopping rule (dimmest level seen twice one step above the brightest level
+missed twice) in the centre gap of the fixation target estimates a provisional foveal anchor `C_f` (§5.2
+for its role); a high result is repeated once. Detailed in §5.3.
 
 **4.5 Blind-spot mapping** (`BlindSpotPhase`). C_max probes locate the physiological
 blind spot, used afterwards as the fixation-check location (§5.6). Detailed in §5.4.
@@ -201,7 +248,7 @@ The patient anchor adapts stimulus levels and can absorb diffuse depression. Its
 
 ```
 log10(C_screen) = log10(C_f) + Δ(e) + margin_log        margin_log = 0.6
-C_screen = clamp(10^that, [C_min = 0.1, C_max_device = 9])
+C_screen = clamp(10^that, [C_min = 0.1, C_max_device = 19])
 ```
 
 `C_f` is the patient's own measured foveal threshold (§5.3), not a population constant — the hill model
@@ -214,8 +261,10 @@ expected threshold is the classic Armaly–Drance-derived HFA screening-strategy
 
 Both clamps are load-bearing: the low clamp (`C_min = 0.1`) stops the screening level from requesting a
 contrast lower than the device's own measurement floor (the anchor staircase's own floor, §5.3); the
-high clamp (`C_max_device = 9`) is the panel's physical ceiling (§2.1) — a "raw" (unclamped) level above
-9 simply cannot be shown, and the point is instead screened at the device maximum.
+high clamp (`C_max_device = 19`) is the panel's physical ceiling (§2.1) — a "raw" (unclamped) level above
+19 simply cannot be shown, and the point is instead screened at the device maximum. Under 1.6.0 a healthy
+eye with an ordinary anchor (0.15) reaches the ceiling nowhere up to age 80, and an anchor of 0.25 reaches it at
+two outer points at 70; `range_limited` needs an anchor of about 0.6 or more at 45, or 0.4 at 70.
 
 **`range_limited`**: if **≥ 11** points (`screening.range_limited_min_clamped_points = 11`) have their
 *raw* (pre-clamp) screening level above `C_max_device`, the whole test is flagged `range_limited = true`
@@ -224,28 +273,42 @@ tells whoever reads the result "a meaningful fraction of this test's points were
 device's ceiling rather than at their intended suprathreshold level, so misses there carry less
 information than misses elsewhere." §7(a) and §7(d) show how often, and why, this fires in practice.
 
-### 5.3 Foveal anchor staircase (`staircase.ts`)
+### 5.3 Foveal anchor staircase (`staircase.ts`, protocol 1.6.0)
 
-Classic 1-down/1-up (Cornsweet-style) staircase, run once per eye in the fixation-target gap:
+1-down/1-up staircase, run once per eye in the fixation-target gap. The anchor sets every screening level, so
+the 1.6.0 rules are built to survive the commonest thing that happens at the start of a perimetry test: the
+patient blinks or is not ready for the first spot. Under the 1.5.0 rules (two reversals, first miss counts) that
+single lapse gave `C_f = 2.4` (`high`), and a lapse on the second spot gave `C_f = 1.2` labelled `ok` — either way
+every stimulus went to the panel maximum and the test could only detect dense loss.
 
-- Start at `C = 2.0` (`start_contrast`).
+- **Warm-up**: the first `warmup_presentations = 2` presentations are at `C = 2.0` (`start_contrast`) and must
+  be seen before the descent starts; a warm-up miss re-presents the same level and is not a reversal. After
+  `warmup_max_misses = 2` misses the start contrast is treated as genuinely unseen and the staircase ascends
+  from there (which ends `high`, below).
 - **Descend** in **0.3 log-unit** steps (`step_down_log`) after every "seen" response, until the first
-  miss — that miss is reversal 1, and direction flips to ascending.
-- **Ascend** in **0.15 log-unit** steps (`step_up_log`, half the descent step — standard staircase
-  practice for asymmetric coarse/fine search) after every miss, until the point is seen again — that hit
-  is reversal 2, and the staircase stops (`reversals = 2`).
-- `C_f = 10^(mean of the log-contrasts at the two reversals)`.
-- Both the descent and ascent are clamped to `[C_min, C_max_device]` on every step.
-- **Terminates without 2 reversals within `max_presentations = 14`** → `status = 'unreliable'`,
-  `C_f = fallback_c_f = 0.25` (a generic starting value used only when the anchor itself could not be
-  measured — the test still proceeds on the rest of the field, but every screening level derived from
-  it is now based on an assumed rather than measured foveal threshold).
-- **Seen while already at the staircase's minimum (`C_min`)** → `status = 'floor'` immediately (no
-  further descent is possible), `C_f = C_min` — the observer is *at least* that sensitive; the true
-  threshold could be lower still but the device cannot probe below `C_min`.
-- A converged `C_f > high_threshold_contrast = 1.5` → `status = 'high'` (reported, not itself a failure
-  condition) — flags an anchor that needed unusually high contrast, which may indicate media opacity,
-  poor near correction, or genuine central loss worth noting alongside the field result.
+  miss; from then on both directions use the **fine 0.15 log step** (`step_up_log`), 1-down/1-up: seen →
+  one step dimmer, missed → one step brighter.
+- **Bracket estimator** (`estimator = "bracket"`, `bracket_confirmations = 2`): every level keeps a tally of
+  seen and missed responses. The staircase stops when the dimmest level **seen twice** sits one fine step
+  above the brightest level **missed twice**; `C_f` is the log midpoint of that bracket. A single lapse or a
+  single stray press cannot move the bracket, only delay it by a presentation or two — that is why the
+  mean-of-reversals estimator was dropped (a lapse during the descent inflated it by ~0.3 log for a typical
+  patient).
+- **Quantisation**: the contrast presented is the one the 8-bit panel can render at the session gamma
+  (`quantise_to_display`, `realisableContrast()`), and the bracket records those presented values, so `C_f`
+  is computed from what the patient saw. Near the floor a code value is worth 3–4 % of contrast.
+- Both directions are clamped to `[C_min, C_max_device]` on every step.
+- **No bracket within `max_presentations = 24`** → `status = 'unreliable'`, `C_f = fallback_c_f = 0.25`,
+  and the test is RETEST (§5.9 rule 3).
+- **Seen twice at the staircase's minimum (`C_min`)** → `status = 'floor'`, `C_f = C_min` — the observer is
+  *at least* that sensitive. **Missed twice at `C_max`** → `status = 'high'` with `C_f = C_max`.
+- A converged `C_f > high_threshold_contrast = 1.5` is **repeated once** (`repeat_when_high`): a fresh
+  staircase replaces the first result. `status = 'high'` therefore means *high on both attempts*. It is not a
+  failure condition, but it is reported as a finding ("central sensitivity reduced"), the interpretation line
+  and a GREEN action sentence carry the caveat that the field was screened near the display maximum and
+  moderate loss is not excluded, and such results must not be pooled with ordinary GREENs in validation.
+- Cost: a clean run is 8 presentations (two warm-ups, three coarse, three fine), a lapse adds two, a repeat
+  adds another run.
 
 ### 5.4 Blind-spot mapping (`phases/blindspot.ts`)
 
@@ -286,7 +349,7 @@ timing/location.
 
 Fixation checks retain their configured gap of 5–8 screening presentations. Blank-catch selection uses fp_catch_rate = 0.15; FN selection uses fn_check_rate = 0.12. These are scheduling priors, not guaranteed realised proportions.
 
-An FN location must previously have been seen without a subsequent conflicting screening response, and must allow the complete +0.6-log increment within C_max. Otherwise no FN check/denominator is created. This avoids same-intensity ceiling repeats being interpreted as inattention. Absent eligible FN evidence is reported as not assessed. A check failure can still reflect disease-related variability; no claim is made that these checks isolate behaviour perfectly.
+An FN location must previously have been seen without a subsequent conflicting screening response, and must allow the complete increment within C_max. The increment is **+0.3 log** (`fn_check_increment_log`, protocol 1.6.0; 0.6 up to 1.5.0): the screening spot is already 0.6 log above the model threshold, so the catch sits 0.9 log (9 dB) above it, the same idea as the Humphrey FN stimulus 9 dB above threshold. Under the 1.5.0 rule (+0.6 above a screening level that is itself +0.6, inside a 9× ceiling) no location was eligible for any patient with an anchor of 0.25 or more, so the index and its tier gate existed only for young eyes with a low anchor. Eligible plain-24-2 locations under 1.6.0 (C_max 19, +0.3): anchor 0.15 — 54 at 45 y, 44 at 70 y; anchor 0.25 — 44 and 24; anchor 0.4 — 24 and 12. Otherwise no FN check/denominator is created. This avoids same-intensity ceiling repeats being interpreted as inattention. Absent eligible FN evidence is reported as not assessed. A check failure can still reflect disease-related variability; no claim is made that these checks isolate behaviour perfectly.
 
 Blank responses are response false positives, distinct from a false-positive diagnostic result. The provisional reliability cutoffs remain FP >15%, FN >20% and FL >20%. See §5.14 for their tier consequences.
 
@@ -361,14 +424,16 @@ Evaluated in this order; the first matching rule wins:
 4. Both FP and FN failed with the retained combined gate → **RETEST**.
 5. Failed FN index with the retained FN gate → **RED** only when a cluster contains an absolute point; otherwise **RETEST**.
 6. Any cluster, ≥6 non-normal points or ≥2 absolute points → **RED**.
-7. ≥3 non-normal points, ≥1 absolute point, or ≥2 non-normal points within 10° in one hemifield → **AMBER**.
+7. ≥3 non-normal points, ≥1 absolute point, or ≥2 non-normal points within 10° in one hemifield → **AMBER**. The central-10° clause applies to every tested point inside 10°, so on the plain 24-2 it covers the twelve standard points there (six per hemifield) as well as the custom central supplement (owner decision 2026-09-12; up to 1.5.0 the documentation said "central protocol only" while the code already applied it everywhere).
 8. Other unreliable tests with ≥2 non-normal points → caveated **AMBER**; other unreliable tests → **RETEST**.
 9. Otherwise → **GREEN**.
 
 These are provisional classification rules. A reliability flag is retained even when a strong pattern receives RED/AMBER; such results must not be pooled with reliable fields in validation.
 
 `actionSentence()` (`classification.ts`) attaches the operator-facing sentence: RED → "Refer within
-2 weeks"; AMBER → "Routine referral"; GREEN → "No field-based priority"; RETEST → "Repeat test". After a
+2 weeks"; AMBER → "Routine referral"; GREEN → "No field-based priority" (with "central sensitivity reduced;
+screened near maximum brightness, moderate loss not excluded" appended when the anchor is `high`, §5.3);
+RETEST → "Repeat test". After a
 failed demonstration the sentence carries the gross-check outcome instead ("Refer within 2 weeks (severe
 loss suspected; demonstration not completed)" or "Repeat demonstration once today; if it fails again,
 treat as possible severe loss and refer for formal perimetry"); any other abort names its reason ("Test
@@ -396,7 +461,7 @@ A test is **unreliable** if any of:
 |---|---|---|
 | Fixation losses | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
 | False positives | `> 15 %` (`fp_max_fraction`) | ditto. |
-| False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with ~11 FN checks per eye (12 % of trials), 20 % means three misses. FN checks re-present points the patient has already seen at +0.6 log, but disease-related variability may also affect responses. The threshold and gate remain provisional (sections 5.9 and 5.14). |
+| False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with 12–16 FN checks per eye for most patients under 1.6.0 (12 % of trials at eligible locations, §5.6), 20 % means three misses. FN checks re-present points the patient has already seen at +0.3 log, but disease-related variability may also affect responses. The threshold and gate remain provisional (sections 5.9 and 5.14). |
 | Pauses taken | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
 
 **Interventions**, tracked live during the main test (`runner.ts:trackIntervention`), pause the test and
@@ -470,10 +535,14 @@ the receiving clinician, never a diagnosis. Rules, in order:
 | arcuate | any other cluster of ≥ 3 (the hemifield and nasal/temporal side are named) |
 | diffuse / scattered | ≥ 6 defects without a cluster / fewer, isolated points |
 
+When the anchor is `high` (§5.3) a caveat sentence is appended to every completed-field interpretation:
+"Central sensitivity was reduced (anchor high on repeat), so most locations were screened near the display
+maximum: moderate loss is not excluded by this result."
+
 
 ### 5.14 Reliability and recovery amendment (protocol 1.5.0)
 
-This amendment supersedes earlier descriptions of catch eligibility and zero denominators. FN checks require a previously seen location without a later conflicting screening response and the full configured +0.6-log brightness headroom. Ceiling-clamped repeats that cannot deliver the increment are not scheduled as FN checks. No eligible checks means not assessed, not 0% error. FN rate 12% and failure threshold 20% remain priors; the existing FN gate/absolute-cluster exception is retained. A failed FP index (>15%) now forces RETEST before any pattern-based RED, including gross results. The owner chose this specificity trade-off after a comparative simulation; these are not clinical accuracy estimates.
+This amendment supersedes earlier descriptions of catch eligibility and zero denominators. FN checks require a previously seen location without a later conflicting screening response and the full configured brightness headroom (+0.3 log since 1.6.0, §5.6). Ceiling-clamped repeats that cannot deliver the increment are not scheduled as FN checks. No eligible checks means not assessed, not 0% error. FN rate 12% and failure threshold 20% remain priors; the existing FN gate/absolute-cluster exception is retained. A failed FP index (>15%) now forces RETEST before any pattern-based RED, including gross results. The owner chose this specificity trade-off after a comparative simulation; these are not clinical accuracy estimates.
 
 Expected untested locations, an unreliable anchor or absent blank-catch evidence remain unresolved. Planned omissions are different from an incomplete test. A complete record is required for gross scoring. At each coarse location, 0/N = consistently missed, N/N = consistently seen, and mixed responses = unresolved. Mixed locations do not count as missed; other sufficient consistent regional evidence can still support the existing gross severe-loss rule.
 
@@ -487,7 +556,7 @@ The legacy index calculation is retained only as a unitless weighted defect scor
 configVersion(cfg) = `protocol@${cfg.protocol.version}+hov@${cfg.hillOfVision.version}+grid@${cfg.grid.version}`
 ```
 
-Currently `protocol@1.0.0+hov@1.0.0+grid@1.0.0`. Every `TestResult` and every stored `test` row carries
+Currently `protocol@1.6.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
 the `configVersion` string of the constants that scored it (`domain.ts:TestRecord.configVersion`), so a
 future change to any of the three files is traceable to exactly which historical tests it would have
 scored differently, and `POST /api/reprocess` can re-run `computeResult()` against a *different*
@@ -614,5 +683,13 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-09-11 | **Central supplement (24-2C-style) added** (protocol config 1.4.0, grid 1.1.0): ten own-selection points inside 10 deg, five per hemifield, weighted to the nasal paracentral region (Hood 2013; Traynis 2014); grid variant `24-2C`; supplement points join clusters within 6.1 deg; two or more non-normal central points in one hemifield are AMBER (`central_supplement.relative_amber_min_per_hemifield`). Owner's emphasis on the central 10 deg. | A ~4 deg paracentral scotoma that the plain 24-2 sees as one absolute point (AMBER) is resolved as a 3-point cluster (RED). Adds about 25 s per eye; healthy-eye main test now ~4.3 min instead of the prompt's 4 min target. `central_supplement.enabled` turns it off per deployment. |
 | 2026-09-11 | **Hill-of-vision table 1.1.0 proposed** (`hill_of_vision.json`): a 0.25 log fovea-to-parafovea step plus 0.033 log/deg (about 0.33 dB/deg, the published Humphrey normal fall-off, Heijl, Lindgren & Olsson 1987), replacing the prompt's 0.06 log/deg. The 1.0.0 values are kept in the file under `previous` for reprocessing. Prompted by the owner's observation that central screening stimuli looked too faint while the periphery saturated the device. Accepted as a provisional prior in protocol 1.5.0 below; browser-specific normative validation remains open. | Central screening levels about 1.8x brighter; peripheral levels now inside the device range for healthy eyes of any age (no `range_limited` on normals; the 21-degree row no longer comes out absolute on a healthy eye). Generalised depression is absorbed by the anchor and screens GREEN with a raised C_f. Sensitivity to the fixture defects unchanged because fixtures are defined relative to the model. Still a placeholder until the normative study. |
 | 2026-09-11 | **Blind-spot-adjacent points P26/P35 excluded from tier counts** (`tier.exclude_blind_spot_adjacent_from_counts = true`). Confirmed. | They are tested and drawn on the map but do not count towards the non-normal or absolute totals, as in the Humphrey Glaucoma Hemifield Test. |
-
 | 2026-09-11 | **Owner-approved provisional development protocol 1.5.0.** Saved 150 mm display calibration, stationary maximum feasible eye-specific offset, labelled reduced fields, default plain 24-2 and a separate custom central research protocol; incomplete and inconsistent evidence stays unresolved. Retain FN gate and add FP-failure RETEST gate. All levels/cutoffs are priors pending paired SAP data; fundus fusion deferred. | Corrects clipping and invalid catch evidence. After the final full-headroom FN correction, in 150 seeded simulations adding the FP gate moved 64/150 random-presser false RED results and 6/150 typical nasal-step RED results to RETEST. The earlier decision discussion used interim catch eligibility (48 and 5 respectively). These are simulated workflow effects, not specificity/sensitivity estimates. See Astra-audit.md and the regenerated report for limitations. |
+| 2026-09-12 | **Target hardware and geometry (protocol 1.6.0).** Primary target: a vision centre with a 23.5–24″ or larger 16:9 IPS monitor at 1920×1080 or more, brightness 100 %, automatic modes off. Viewing distance 380 → **350 mm** with a documented **±30 mm** tolerance; fixation **centred** (`setup.max_gaze_yaw_deg = 0`); a **5 mm inner margin** inside the calibrated bounds (`setup.inner_margin_mm`). | At 380 mm the ±21° rows sat within 1–2 mm of the panel edge on 23.8–24″ and did not fit a 23.5″ at all; at 350 mm they fit with 10 mm to spare (5 mm after the margin). A ±30 mm head position moves the outer points by up to ±2° and the spot area by ±20 %, inside the 0.6 log margin, so distance is a tolerance to state, not a precision to enforce (a distance card, not a chin rest). The maximised offset gained nothing for the plain 24-2 and put the 27° nasal points 31–43° off the panel axis depending on monitor size; centred fixation makes the delivered geometry identical on every panel. No simulation cell changed (the reference screen already fitted everything). |
+| 2026-09-12 | **Background 10 % → 5 %; C_max 9 → 19** (`background_fraction`, `c_max_device`); dark-step check 2–10 % → 1–5 % (`device_check.dark_step_linear`). Chosen without a luminance meter: the absolute level is taken from the panel specification at 100 % brightness (about 12–17 cd/m² on a 250–350 cd/m² monitor, near the Humphrey bowl's 10 cd/m²). | Doubles the ceiling (+3.2 dB). A 70-year-old with an anchor of 0.25 has 2 locations at the ceiling instead of 30; a healthy eye is `range_limited` only with an anchor of about 0.6 or more at 45 y. Measured cost (150 seeded runs, age 45): `temporal_wedge` (0.9–1.1 log loss on the 21° ring) detection in the typical persona 94 % → 74 %, because that ring is now screened at the intended +0.6 log margin instead of at the old ceiling and the typical persona's lapse-inflated anchor (+0.3 log) leaves those points at the edge of detection; the ideal persona stays at 97 %, and the other focal fixtures are unchanged (nasal step 95 %, arcuate 91 %). Healthy fatigued false abnormal 51 % → 52 %; healthy inattentive 54 % → 37 %; random presser 0 % RED with the FP gate. Costs: the room must be controlled (reflection check), the panel's residual black is a larger fraction of the background, and 8-bit graphics give 25 rather than 33 greys in the first log unit above background. |
+| 2026-09-12 | **False-negative catch increment 0.6 → 0.3 log** (`reliability_trials.fn_check_increment_log`). | The catch sits 0.9 log (9 dB) above the model threshold, the Humphrey convention. Eligible plain-24-2 locations for an anchor of 0.25: 0 at any age under 1.5.0 → 44 at 45 y and 24 at 70 y; mean FN checks per eye in simulation 6.6 → 13.2, so the retained FN gate now has evidence to act on. On its own it moved no matrix cell by more than 2 points. |
+| 2026-09-12 | **Anchor staircase rules** (`anchor`): two warm-up presentations that must be seen (a warm-up miss is re-presented, not a reversal; two misses → ascend); coarse 0.3 descent, then fine 0.15 steps in both directions; four reversals with C_f from the last three; at most 20 presentations; a `high` result is repeated once, so `high` now means high on both attempts and is reported as a finding ("central sensitivity reduced") with a caveat on the interpretation and on a GREEN action sentence; levels quantised to what the 8-bit panel renders at the session gamma, and C_f computed from the presented values. | A blink on the first spot no longer sends the whole eye to maximum brightness (under 1.5.0 it gave C_f 2.4 `high`, and a lapse on the second spot gave C_f 1.2 labelled `ok`). About four extra presentations per eye. Typical-persona mean anchor for a true 0.15: 0.33 → 0.29; the residual lapse bias during the coarse descent is the next anchor item. Normal/typical GREEN 87 % unchanged. |
+| 2026-09-12 | **Central-10° AMBER rule applies to the plain 24-2** (`central_supplement.description`, §5.9 rule 7). | The code had applied it to every test since 1.4.0 while the description said "central protocol only"; the owner kept it: two relative points among the six standard points inside 10° in one hemifield are AMBER on the plain 24-2. Negligible cost for cooperative patients, a few percent AMBER in fatigued or inattentive ones (already in the matrix). Unit test added. |
+| 2026-09-12 | **Recorded reference length validated as the record's own value** (`validation.ts`), not compared with today's constant. | A future change to `setup.reference_length_mm` can no longer reject a device's whole queued sync. |
+| 2026-09-12 | **Anchor bracket estimator** (`anchor.estimator = "bracket"`, `bracket_confirmations = 2`, `max_presentations = 24`; replaces the four-reversal mean chosen earlier the same day). The staircase stops when the dimmest level seen twice sits one fine step above the brightest level missed twice; C_f is the log midpoint. | A single lapse or stray press cannot move the estimate, only delay it. Simulation (150 seeded runs, true anchor 0.15): ideal persona mean 0.166 / median 0.173; typical persona (4 % lapses) mean 0.26 / median 0.21, against 0.29 with the reversal mean and 0.33 under 1.5.0. About 11.5 anchor presentations per eye on average (7 under 1.5.0). `temporal_wedge`/typical detection recovers from 74 % to 83 % in the report's seeds (the cell varies by ±5 points with the seed set); `arcuate`/ideal RETEST falls from 10 % to 1 % together with the demonstration change below. |
+| 2026-09-12 | **Age-scaled demonstration contrast** (`demo.reference_foveal_contrast 0.15`, `reference_eccentricity_deg 16`, `margin_log 1.0`, `contrast_min 4`; replaces the fixed C = 4). | The practice spots sit 1.0 log above the expected threshold at 16° for a normal fovea of the patient's age: about 9 at 45, 11 at 60, 13 at 70, 16 at 80. A 70-year-old with a modest anchor (0.4) had ~1 dB of margin on a comprehension check under the fixed value; it is now ~6 dB. Simulation: `arcuate` ideal/typical detection 90/91 % → 99/97 % because the demonstration no longer fails on sensitivity; `elderly_cataract` healthy GREEN 69 % → 78 %. |
+| 2026-09-12 | **Display heterogeneity accepted.** One monitor model per fleet is not achievable; models will vary between sites and over time. | The per-display calibration every test carries (ruler and corner geometry, technician gamma match, model and brightness setting in the profile name) is what makes displays comparable; the display is a covariate in validation, not a fixed factor; the phone checks in `docs/validation-plan.md` are done once per model. |

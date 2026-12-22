@@ -33,6 +33,8 @@ export interface ScreenGeometry extends ScreenSpec {
 	viewingDistanceMm: number;
 	/** Calibrated drawable rectangle. When absent, the complete CSS viewport is used. */
 	boundsPx?: BoundsPx;
+	/** Safety inset from the drawable rectangle (CSS px) that no stimulus may enter; `setup.inner_margin_mm`. */
+	safetyMarginPx?: number;
 	/** Screen point where the eye's normal intersects the display plane. */
 	eyeProjectionPx: { x: number; y: number };
 	/** Screen point used as fixation, which may be offset from the eye projection. */
@@ -177,8 +179,9 @@ export function angularDiameterPx(geom: ScreenGeometry, diameterDeg: number): nu
 export function fitsOnScreen(geom: ScreenGeometry, xDeg: number, yDeg: number, marginDeg = 0): boolean {
 	const bounds = geom.boundsPx ?? fullBounds(geom.cssWidth, geom.cssHeight);
 	const point = degToPx(geom, xDeg, yDeg);
-	// marginDeg is an angular radius (callers pass half the stimulus diameter).
-	const marginPx = degToMm(marginDeg, geom.viewingDistanceMm) * geom.pxPerMm;
+	// marginDeg is an angular radius (callers pass half the stimulus diameter); the safety inset keeps the
+	// whole spot clear of the calibrated edge even when a corner marker was set a few millimetres inboard.
+	const marginPx = degToMm(marginDeg, geom.viewingDistanceMm) * geom.pxPerMm + (geom.safetyMarginPx ?? 0);
 	return (
 		Number.isFinite(point.x) &&
 		Number.isFinite(point.y) &&
@@ -189,14 +192,22 @@ export function fitsOnScreen(geom: ScreenGeometry, xDeg: number, yDeg: number, m
 	);
 }
 
-/** Return the largest eye-specific yaw that keeps every required stimulus fully drawable. */
+/**
+ * Return the largest eye-specific yaw, up to `maxYawDeg`, that keeps every required stimulus fully
+ * drawable. With `maxYawDeg` 0 (protocol 1.6.0, the vision-centre target) fixation stays centred and the
+ * delivered geometry is the same on every panel size.
+ */
 export function withOptimalFixation(
 	geom: ScreenGeometry,
 	eye: 'OD' | 'OS',
 	requiredPoints: readonly { x: number; y: number; sizeDeg?: number }[],
-	defaultSizeDeg = 0
+	defaultSizeDeg = 0,
+	maxYawDeg = 80
 ): ScreenGeometry {
-	if (!requiredPoints.length) return { ...geom, centerPx: degToPx(geom, 0, 0) };
+	if (!requiredPoints.length || !(maxYawDeg > 0)) {
+		const centred = { ...geom, gazeYawDeg: 0 };
+		return { ...centred, centerPx: degToPx(centred, 0, 0) };
+	}
 	const direction = eye === 'OD' ? -1 : 1;
 	const fitsAt = (yaw: number): boolean => {
 		const candidate = { ...geom, gazeYawDeg: yaw };
@@ -206,7 +217,7 @@ export function withOptimalFixation(
 
 	// Scan first so a non-monotonic vertical edge cannot make a binary search skip a feasible interval.
 	const step = 0.05;
-	const maxYaw = 80;
+	const maxYaw = maxYawDeg;
 	let best = 0;
 	for (let magnitude = step; magnitude <= maxYaw + 1e-9; magnitude += step) {
 		const yaw = direction * magnitude;

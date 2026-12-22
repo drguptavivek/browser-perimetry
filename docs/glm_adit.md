@@ -173,7 +173,7 @@ point_result OK / presentation OK / session_check OK
 | H2 touch counted twice | fixed | `canvas/input.ts`: touch-origin pointerdown ignored |
 | H3 pause consumed the window | fixed | `presenter.ts`: an interrupted trial is abandoned and re-presented; ISI waits out the pause |
 | H4 `finishTest` twice | fixed | idempotence guard in the test page |
-| H5 offline login for revoked users | fixed in part | offline fallback only when the network call itself fails (`TypeError`); 403 = account disabled. Revocation still propagates only through a successful sync; a server-side 401/403 on sync does not yet clear the cached credential |
+| H5 offline login for revoked users | fixed | sync and auth-check 401/403 clear the captured credential/session; transport-only cached fallback, explicit fresh-login recovery, and switched-user protection are tested |
 | H6 device-check card | fixed | `lastSessionCheck` written after every check |
 | H7 device ownership on sync | fixed | route checks check/test `deviceId` against the payload and the device's site against the user's |
 | H8 gross-check rule order | fixed | blank-press rule first |
@@ -189,6 +189,11 @@ point_result OK / presentation OK / session_check OK
 | L3, L4, L6, L7, L13 | fixed | report header, harness off-grid slope, report-after-abort discarded, hourly session purge, explainer names paths only |
 | 404 rendering 500 (found during triage) | fixed | unmatched routes answered directly in `hooks.server.ts` |
 | M22 PDF map-title wrapping | fixed in Astra follow-up | title uses actual rendered height; summary/legend/detail rows use measured heights; footer pagination repaired and PDF renders checked |
-| M16 test bundle enqueue | fixed in part | test, presentations, point results, spurious responses and queue entry now save in one Dexie transaction; other entity writes remain open |
+| M16 atomic enqueue | fixed | patients, session checks and test bundles save atomically with their queue entries; rollback and revision tests cover failed enqueue and concurrent saves |
 | L20 reliability explanation | fixed in part | computed reasons shown instead of attributing every failure to pauses; full PDF localisation remains open |
-| M2, M5, M8, M9, M15, M16, M17, M19, M20, remaining LOW | open | tracked; M5/M15 (conflict retry, per-entity queue) and M19 (operator localisation) are the next candidates |
+| M5, M15 sync recovery | fixed | explicit per-entity outcomes, bounded backoff, manual conflict retry, revision-aware acknowledgements, dependency isolation and legacy duplicate-queue consolidation |
+| M8 Postgres runtime | fixed | URL-selected PostgreSQL repository, automatic migrations, lifecycle handling and real-database contract tests, including export ordering and capacity |
+| M9 large bundles | fixed | chunked child inserts inside one transaction; 20,000-presentation round trips and later-chunk rollback tested on SQLite and PostgreSQL; production HTTP limit raised to 32 MB |
+| M20 online patient search | fixed | site-scoped server search/detail merged with local records; selected remote patients cached without enqueue; cross-site cached reports denied |
+| Export truncation/order (follow-up review) | fixed | uncapped export-specific test selection, deterministic ordering for tests, children, session checks and devices; more than 1,000 matching tests verified |
+| M2, M17, M19, remaining LOW | open | byte-deterministic PDF, remaining stale-async loaders, operator localisation and historical LOW items remain outside the six-finding hardening pass |

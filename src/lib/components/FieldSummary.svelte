@@ -33,6 +33,8 @@
 		/** Per-point gross check outcomes, when the check ran. */
 		gross?: readonly GrossCheckPoint[];
 		cF: number;
+		/** The device ceiling this test was run with; dB-equivalents are relative to it. */
+		cMaxDevice?: number;
 		anchorStatus: AnchorStatus;
 		anchorPresentations: number;
 		blindSpotXY: { x: number; y: number };
@@ -70,7 +72,7 @@
 	const flFraction = $derived(result.reliability.flTotal > 0 ? result.reliability.flCount / result.reliability.flTotal : 0);
 	const fpFraction = $derived(result.reliability.fpTotal > 0 ? result.reliability.fpCount / result.reliability.fpTotal : 0);
 	const fnFraction = $derived(result.reliability.fnTotal > 0 ? result.reliability.fnCount / result.reliability.fnTotal : 0);
-	const anchorDb = $derived(contrastToDb(result.cF));
+	const anchorDb = $derived(contrastToDb(result.cF, result.cMaxDevice));
 
 	const clustersSummary = $derived(
 		result.clusters.length === 0

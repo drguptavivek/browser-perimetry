@@ -5,6 +5,8 @@ import type { Trial, TrialOutcome } from './types';
 import { simulateTest } from './simulation/harness';
 import { FIELDS } from './fixtures/fields';
 import { DEFAULT_CONFIG } from './config';
+import { actionSentence } from './classification';
+import { realisableContrast } from './luminance';
 
 const outcome = (t: Trial, seen: boolean): TrialOutcome => ({
 	onsetMs: t.seq * 2000, offsetMs: t.seq * 2000 + 200, framesShown: 12, frameIntervalMeanMs: 16.7, frameIntervalMaxMs: 17,
@@ -61,7 +63,7 @@ describe('TestRunner', () => {
 		expect(r.presentations.filter((p) => p.kind === 'anchor')).toHaveLength(0);
 		const gross = r.presentations.filter((p) => p.kind === 'gross_check');
 		expect(gross).toHaveLength(24); // 12 points x 2
-		expect(gross.every((p) => p.contrast === 9 && p.sizeDeg === 1.72 && p.windowMs === 2000)).toBe(true);
+		expect(gross.every((p) => p.contrast === DEFAULT_CONFIG.protocol.c_max_device && p.sizeDeg === 1.72 && p.windowMs === 2000)).toBe(true);
 		expect(new Set(gross.map((p) => p.pointId)).size).toBe(12);
 		expect(r.presentations.some((p) => p.kind === 'fp_catch')).toBe(true);
 		const res = r.result();
@@ -163,7 +165,7 @@ describe('TestRunner', () => {
 		});
 		const rows = r.presentations.filter((p) => p.pointId === target && p.kind === 'stimulus');
 		expect(rows.map((p) => p.classificationPass)).toEqual(['screen1', 'screen2', 'cmax']);
-		expect(rows[2].contrast).toBe(9);
+		expect(rows[2].contrast).toBe(DEFAULT_CONFIG.protocol.c_max_device);
 		expect(r.result().points.find((p) => p.pointId === target)!.classification).toBe('relative');
 		expect(r.result().tier).toBe('GREEN');
 	});
@@ -234,6 +236,54 @@ describe('TestRunner', () => {
 		const b = simulateTest({ field: FIELDS.arcuate, seed: 42 });
 		expect(a.runner.presentations).toEqual(b.runner.presentations);
 		expect(a.result).toEqual(b.result);
+	});
+
+	it('anchor: a lapse on the first central spot no longer defines the eye (warm-up, protocol 1.6.0)', () => {
+		const r = makeRunner();
+		let anchorSeen = 0;
+		// The patient blinks on the very first anchor spot, then behaves like a normal fovea (threshold C 0.15).
+		drive(r, (t) => {
+			if (t.kind === 'anchor') return anchorSeen++ === 0 ? false : t.contrast! >= 0.15;
+			return !['fp_catch', 'fixation_check', 'blindspot'].includes(t.kind);
+		});
+		const res = r.result();
+		expect(res.anchorStatus).toBe('ok');
+		expect(res.cF).toBeGreaterThan(0.1);
+		expect(res.cF).toBeLessThan(0.4);
+		expect(res.anchorPresentations).toBe(r.presentations.filter((p) => p.kind === 'anchor').length);
+	});
+
+	it('anchor: a high result is repeated once; high on both attempts stays high and caveats a GREEN', () => {
+		const r = makeRunner();
+		// Central spots are seen only above C = 3 (dense central loss or media opacity); the periphery is seen.
+		drive(r, (t) => {
+			if (t.kind === 'anchor') return t.contrast! >= 3;
+			return !['fp_catch', 'fixation_check', 'blindspot'].includes(t.kind);
+		});
+		const res = r.result();
+		expect(res.anchorStatus).toBe('high');
+		const anchorRows = r.presentations.filter((p) => p.kind === 'anchor');
+		expect(res.anchorPresentations).toBe(anchorRows.length);
+		// Two attempts: the second staircase restarts at the start contrast after the first converged high.
+		const restarts = anchorRows.filter((p, i) => i > 0 && Math.abs(p.contrast! - anchorRows[0].contrast!) < 1e-9 && Math.abs(anchorRows[i - 1].contrast! - anchorRows[0].contrast!) > 1e-9);
+		expect(restarts.length).toBeGreaterThanOrEqual(1);
+		// Each attempt needs at least the two warm-up misses plus four fine-step responses to bracket at the top.
+		expect(res.anchorPresentations).toBeGreaterThanOrEqual(12);
+		expect(res.tier).toBe('GREEN');
+		expect(actionSentence(res.tier, res.abortReason, res.grossField, res.anchorStatus)).toMatch(/moderate loss not excluded/);
+	});
+
+	it('anchor presents contrasts the 8-bit panel can render at the session gamma', () => {
+		const r = makeRunner(1, { gamma: 2.2 });
+		drive(r, (t) => (t.kind === 'anchor' ? t.contrast! >= 0.15 : !['fp_catch', 'fixation_check', 'blindspot'].includes(t.kind)));
+		const bg = DEFAULT_CONFIG.protocol.background_fraction;
+		const bgShown = Math.pow(Math.round(Math.pow(bg, 1 / 2.2) * 255) / 255, 2.2);
+		for (const p of r.presentations.filter((q) => q.kind === 'anchor')) {
+			// The recorded contrast corresponds exactly to an 8-bit drive value on the rendered background.
+			const code = Math.pow(bgShown * (1 + p.contrast!), 1 / 2.2) * 255;
+			expect(Math.abs(code - Math.round(code))).toBeLessThan(1e-6);
+			expect(Math.abs(Math.log10(p.contrast! / realisableContrast(p.contrast!, 2.2, bg)))).toBeLessThan(0.03);
+		}
 	});
 
 	it('records spurious responses and abort reasons', () => {

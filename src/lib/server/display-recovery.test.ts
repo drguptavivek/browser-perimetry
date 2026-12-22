@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getRepos } from '../db';
 import { createMemoryDb } from '../db/client';
-import type { TestGeometryRecord } from '../domain';
 import { isTestBundle } from './validation';
-import { makeDevice, makePatient, makeSessionCheck, makeSite, makeTestBundle, makeUser } from './test-support/fixtures';
+import { makeDevice, makePatient, makeSessionCheck, makeSite, makeTestBundle, makeUser, testGeometry as geometry } from './test-support/fixtures';
 
-const geometry: TestGeometryRecord = {
- projection: 'stationary-eye-ray-plane-v1', calibrationId: 'display-1', displayLabel: 'Clinic display',
- calibratedAt: '2026-09-11T00:00:00.000Z', referenceLengthMm: 150, pxPerMm: 3,
- cssWidth: 1440, cssHeight: 900, dpr: 1, boundsPx: { left: 10, top: 10, right: 1430, bottom: 890 },
- eyeProjectionPx: { x: 720, y: 450 }, fixationPx: { x: 650, y: 450 }, gazeYawDeg: -3.5, grossDrawable: true
-};
 async function setup() {
  const repos = getRepos(createMemoryDb());
  const site = makeSite(); await repos.sites.create(site);
@@ -44,11 +37,11 @@ describe('display geometry and bounded gross recovery persistence', () => {
  it('validates geometry bounds and requires the recovery parent', async () => {
   const { bundle } = await setup();
   expect(isTestBundle(bundle)).toBe(true);
-  const current = { ...bundle, test: { ...bundle.test, configVersion: 'protocol@1.5.0+hov@1.1.0+grid@1.1.0' } };
-  expect(isTestBundle(current)).toBe(true);
-  expect(isTestBundle({ ...current, test: { ...current.test, displayGeometry: null } })).toBe(false);
-  expect(isTestBundle({ ...bundle, test: { ...bundle.test, displayGeometry: null } })).toBe(true); // legacy
-  expect(isTestBundle({ ...current, test: { ...current.test, displayGeometry: { ...geometry, referenceLengthMm: 100 } } })).toBe(false);
+  expect(isTestBundle({ ...bundle, test: { ...bundle.test, displayGeometry: null } })).toBe(false);
+  expect(isTestBundle({ ...bundle, test: { ...bundle.test, configVersion: 'protocol@1.0.0+hov@1.0.0+grid@1.0.0', displayGeometry: null } })).toBe(false);
+  // The recorded reference length is the test's own; it is range-checked, never compared with today's constant.
+  expect(isTestBundle({ ...bundle, test: { ...bundle.test, displayGeometry: { ...geometry, referenceLengthMm: 100 } } })).toBe(true);
+  expect(isTestBundle({ ...bundle, test: { ...bundle.test, displayGeometry: { ...geometry, referenceLengthMm: 0 } } })).toBe(false);
   expect(isTestBundle({ ...bundle, test: { ...bundle.test, displayGeometry: { ...geometry, pxPerMm: 0 } } })).toBe(false);
   expect(isTestBundle({ ...bundle, test: { ...bundle.test, displayGeometry: { ...geometry, boundsPx: { ...geometry.boundsPx, right: 2000 } } } })).toBe(false);
   expect(isTestBundle({ ...bundle, test: { ...bundle.test, abortReason: 'gross_recheck' } })).toBe(false);

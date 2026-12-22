@@ -323,3 +323,19 @@ Validation results for this implementation are recorded in HANDOFF.md after the 
 - 58 HTML sample reports regenerated; plain/custom/gross PDF outputs were rendered and visually checked. Report pagination and metadata wrapping defects discovered during this check were corrected.
 - The read-only code-quality audit findings were addressed and rechecked. WebKit stopped at login on the local HTTP server; no WebKit, Android/iPad/Linux physical-device, photometric or clinical accuracy sign-off is claimed.
 - Exact manufacturer 24-2C coordinates, additional temporal sampling, stronger anchor/blind-spot confirmation and measured normal limits remain open clinical design/validation work. No commit or deployment was made.
+
+## Decisions of 2026-09-12 (protocol 1.6.0)
+
+A second review pass (physics and maths of the methods, plus a code review of commit `57630c6`) led the owner
+to fix the target hardware — a vision centre with a 23.5–24″ or larger IPS FHD monitor, no luminance meter,
+head position held to about 3 cm — and to decide: viewing distance 350 mm with a ±30 mm tolerance and a 5 mm
+inner margin; fixation centred (the maximised offset of 1.5.0 is capped at 0 by config; A11's off-axis effect
+is thereby the same on every panel); background 5 % of white with C_max 19 and dark steps 1–5 %; false-negative
+catch increment 0.3 log; anchor warm-up, four reversals, repeat-on-high, display-quantised levels; the
+central-10° rule kept on the plain 24-2 and documented. The reasons, numbers and simulated consequences are
+in `docs/protocol.md` §8 (rows dated 2026-09-12) and `HANDOFF.md` §11. The 1.5.0 follow-up above describes the
+state before these decisions.
+Later the same day the owner replaced the four-reversal anchor mean with a bracket estimator (dimmest level
+seen twice one step above the brightest level missed twice), made the demonstration contrast age-scaled, and
+accepted that monitor models will vary between sites (display as a covariate, per-display calibration as the
+equaliser). Same references.

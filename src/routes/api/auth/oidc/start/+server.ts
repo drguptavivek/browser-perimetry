@@ -5,7 +5,6 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { dev } from '$app/environment';
 import { buildOidcStartUrl, oidcConfigured, resolveRedirectUri } from '$lib/server/auth/oidc';
 import { errorJson } from '$lib/server/http';
 import { OIDC_FLOW_COOKIE, oidcFlowCookieOptions } from '$lib/server/auth/oidcFlowCookie';
@@ -15,7 +14,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 
 	const redirectUri = resolveRedirectUri(url);
 	const { url: authUrl, state, codeVerifier } = await buildOidcStartUrl(redirectUri);
-	cookies.set(OIDC_FLOW_COOKIE, JSON.stringify({ state, codeVerifier }), oidcFlowCookieOptions(!dev));
+	cookies.set(OIDC_FLOW_COOKIE, JSON.stringify({ state, codeVerifier }), oidcFlowCookieOptions(url.protocol === 'https:'));
 
 	redirect(302, authUrl);
 };

@@ -9,7 +9,7 @@
  * the blind spot) and a second map below spells the same brackets out as dB-equivalent numbers.
  */
 import PDFDocument from 'pdfkit';
-import { TIER_ACTION, assessTestReliability, findClusters } from '../../psychophysics/classification';
+import { actionSentence, assessTestReliability, findClusters } from '../../psychophysics/classification';
 import { blindSpotAdjacentIds, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
 import { computeIndices, contrastToDb, type PointLevel } from '../../psychophysics/indices';
 import { grossCheckPoints, screeningLevelsFromPresentations } from '../../psychophysics/indices';
@@ -62,7 +62,7 @@ function ensureSpace(doc: PDFKit.PDFDocument, y: number, needed: number): number
 function drawHeader(doc: PDFKit.PDFDocument, data: ReportData): number {
 	const { test, patient, site } = data;
 	let y = PAGE.margin;
-	const custom = test.gridVariant.includes('central') || test.gridVariant.startsWith('24-2C');
+	const custom = test.gridVariant.includes('central');
 	doc.fontSize(16).fillColor(INK).text(custom ? '24-2 + Custom Central Research Report' : '24-2 Perimetry Screening Report', PAGE.margin, y);
 	y += 22;
 	if (custom) {
@@ -111,7 +111,7 @@ function drawTierBadge(doc: PDFKit.PDFDocument, test: TestRecord, y: number): nu
 	const color = TIER_COLORS[test.tier];
 	doc.roundedRect(PAGE.margin, y, 90, 26, 4).fill(color);
 	doc.fontSize(13).fillColor('#ffffff').text(test.tier, PAGE.margin, y + 6, { width: 90, align: 'center' });
-	doc.fontSize(10).fillColor(INK).text(TIER_ACTION[test.tier], PAGE.margin + 100, y + 8);
+	doc.fontSize(10).fillColor(INK).text(actionSentence(test.tier, test.abortReason, test.grossField, test.anchorStatus), PAGE.margin + 100, y + 8, { width: PAGE.width - 2 * PAGE.margin - 100 });
 	if (test.priority) doc.fillColor(TIER_COLORS.RED).text('Flagged priority', PAGE.margin + 100, y + 22).fillColor(INK);
 	y += 40;
 	if ((test.abortReason === 'demo_failed' || test.abortReason === 'gross_recheck')) {
@@ -438,7 +438,7 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 
 	const clustersText =
 		clusters.length === 0 ? 'None' : clusters.map((c) => `${c.pointIds.length} point(s), ${c.hemifield} field`).join('; ');
-	const anchorDb = contrastToDb(test.cF);
+	const anchorDb = contrastToDb(test.cF, test.cMaxDevice);
 	const rows: [string, string][] = [
 		['Normal', String(idx.normal)],
 		['Relative defect', String(idx.relative)],
@@ -593,7 +593,7 @@ export async function renderReportPdf(data: ReportData): Promise<Buffer> {
 	y = drawPointMap(doc, data, y, levels);
 	{
 		const pts = gridForVariant(data.test.eye, data.test.gridVariant).filter((p) => !data.test.omittedPoints.includes(p.id));
-		const text = interpretField({ eye: data.test.eye, points: pts, results: data.pointResults, clusters: findClusters(data.pointResults, pts), presentations: data.presentations, abortReason: data.test.abortReason }).summary;
+		const text = interpretField({ eye: data.test.eye, points: pts, results: data.pointResults, clusters: findClusters(data.pointResults, pts), presentations: data.presentations, abortReason: data.test.abortReason, anchorStatus: data.test.anchorStatus }).summary;
 		doc.fontSize(9.5).fillColor(INK).text(text, PAGE.margin, y, { width: PAGE.width - PAGE.margin * 2 });
 		y = doc.y + 10;
 	}

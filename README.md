@@ -1,8 +1,8 @@
 # Perimetry screening
 
 A browser-based **suprathreshold 24-2 visual-field screening tool** for vision centres. A technician runs a
-patient through a fixed-distance, full-screen test on an ordinary 22-24 inch monitor (or a tablet driving
-one) and gets back a triage tier, RED / AMBER / GREEN / RETEST, with a one-sentence action.
+patient through a full-screen test on a 23.5–24 inch (or larger) IPS monitor at about 35 cm and gets back a
+triage tier, RED / AMBER / GREEN / RETEST, with a one-sentence action.
 
 **It is a triage tool, not a diagnostic perimeter.** It never measures thresholds; each point is known only
 as a bracket (seen at a screening level, seen only at the screen's maximum, not seen). A RED or AMBER result
@@ -32,12 +32,19 @@ Environment variables are listed in `docs/ARCHITECTURE.md` (auth model) and `doc
 `DATABASE_URL`, `ORIGIN`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`,
 `BACKUP_ENABLED`, `BACKUP_DIR`.
 
+`DATABASE_URL` accepts a SQLite path or a `postgres://` / `postgresql://` URL. Both runtimes apply their
+migrations automatically. Use the same URL for `npm run seed` and `npm start`; PostgreSQL backups require
+`pg_dump` rather than the SQLite file-backup command. The production launcher defaults `BODY_SIZE_LIMIT`
+to `32M` for full telemetry bundles; reverse proxies must allow the same request size.
+
 ## Running a test manually
 
 1. Sign in, register a patient (UHID, name, age, sex), press **Start test — OD**.
-2. Eye step: occluder on the fellow eye, chin rest at 38 cm, confirm the date.
-3. Device check: room and screen checklist, screen diagonal in inches, brightness match (slide until the
-   grey square vanishes into the stripes, twice), dark-step chart, viewing angle, ambient reflections.
+2. Eye step: occluder on the fellow eye, eye about 35 cm from the screen (a distance card is enough),
+   confirm the date.
+3. Device check: room, screen and monitor-settings checklist, saved display calibration (15 cm ruler and
+   visible corners), brightness match (slide until the grey square vanishes into the stripes, twice),
+   dark-step chart, viewing angle, reflections.
 4. Press **Start**. The browser goes full screen. The patient presses **any key, the mouse, the touchpad or
    the screen** whenever a spot appears. Escape twice aborts.
 5. The result screen shows the tier, the action sentence, the point map with legend and blind spot, the
@@ -53,12 +60,12 @@ The full operator procedure, including external displays on iPad and Android and
 |---|---|
 | `npm run dev` / `build` / `start` / `preview` | Vite dev server; production build (`adapter-node`, `build/`); run it; preview it. |
 | `npm run check` | `svelte-kit sync` + `svelte-check` (zero errors is the bar). |
-| `npm test` | `vitest run`: engine, server, offline, component tests (181 tests at handoff). |
+| `npm test` | `vitest run`: engine, server, offline, component tests. |
 | `npm run simulate` | The synthetic-field regression suite (1000 runs per fixture). |
 | `npm run simulate:report` | Persona x field matrix; writes `docs/simulation-report.md`. |
 | `npm run test:e2e` | Playwright (chromium, firefox, webkit) against the built server; see `tests/README.md`. |
 | `npm run samples` | Simulates every scenario for both eyes, pushes them to the local server (must be up on :3000), screenshots the reports and writes `samples/index.html`, served at `/samples/index.html`. Output is gitignored; regenerate it. |
-| `npm run seed` / `backup` | Seed the SQLite database; nightly file backup. |
+| `npm run seed` / `backup` | Seed the selected database; SQLite file backup. |
 | `npm run db:generate` / `db:generate:pg` / `db:migrate:pg` | Drizzle migrations for SQLite and the Postgres mirror. |
 
 ## Repo layout

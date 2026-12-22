@@ -11,7 +11,9 @@ automated agent must follow here.
 - **SQLite** through `better-sqlite3` in WAL mode, accessed only via **Drizzle** and a repository layer.
   The schema is kept Postgres-portable: text ULID ids, ISO-8601 UTC text timestamps, booleans in boolean
   mode, JSON as text, no engine-specific SQL. `src/lib/db/schema.pg.ts` is generated from the SQLite schema
-  and a test asserts the two match; CI runs the Postgres migrations.
+  and a test asserts the two match. `postgres://` and `postgresql://` database URLs select the PostgreSQL
+  runtime (`client.pg.ts`, `repo/postgres.ts`); both engines migrate automatically. CI exercises PostgreSQL
+  repository behaviour as well as migrations. Only `src/lib/db/**` imports either driver.
 - **PWA** with a Workbox service worker (`vite.config.ts`): app assets precached, navigations cached at
   runtime (NetworkFirst) so a reload while offline still loads the shell, API calls never cached.
 - **Dexie (IndexedDB)** on the device for patients it registered, tests and telemetry it produced, cached
@@ -26,11 +28,11 @@ Everything clinical lives here and knows nothing about the DOM, Dexie or Drizzle
 
 | Module | Responsibility |
 |---|---|
-| `geometry.ts` | Calibrated CSS px/mm and visible bounds; fixed off-centre gaze with ray-plane projection; whole-stimulus screen fitting. |
+| `geometry.ts` | Calibrated CSS px/mm and visible bounds; centred fixation with the ray-plane projection retained (offset capped by config); whole-stimulus fitting with a 5 mm inner margin. |
 | `grid.ts` | The 24-2 grid (54 points, OD frame, mirrored for OS), the central supplement (10 points), neighbour rules, blind-spot geometry. |
-| `luminance.ts` | 10 % linear background, Weber contrast, gamma estimation from the brightness match, gamma-encoded drive values. |
+| `luminance.ts` | 5 % linear background (C_max 19), Weber contrast, gamma estimation from the brightness match, gamma-encoded drive values, realisable 8-bit contrast. |
 | `screening.ts` | Hill-of-vision model and per-point screening level, clamped to the device range. |
-| `staircase.ts` | The foveal anchor staircase. |
+| `staircase.ts` | The foveal anchor staircase: warm-up, coarse-then-fine steps, confirmed seen/missed bracket, maximum 24 presentations per attempt, display-quantised levels; repeated once when high (`phases/anchor.ts`). |
 | `phases/` | Demonstration, anchor, blind-spot mapping, gross field check, main screening test (pass 1, adaptive pass 2, interleaved reliability trials). |
 | `runner.ts` | `TestRunner`: the session state machine. A presenter asks `next()`, shows the trial, reports the measured outcome. |
 | `classification.ts` | Point brackets, clusters, reliability indices, tier, action sentence, gross-field scoring. `computeResult()` is the single scoring entry point, used live and for server reprocessing. |
@@ -63,7 +65,10 @@ change is therefore measured by the same tests at every layer.
    spurious presses), stores it in Dexie, shows the result, and the sync queue pushes it.
 5. `POST /api/sync` validates the payload shape (`validation.ts`, with a diagnostic path in the 400
    message), checks ownership against the authenticated user, upserts patients and session checks,
-   inserts bundles idempotently, and returns revocations and the current config version.
+   inserts bundles idempotently, and returns explicit per-entity accepted/retry/conflict outcomes,
+   canonical patient IDs, revocations and the current config version. Child inserts are chunked within
+   one database transaction. Dexie saves and queue entries are atomic; only acknowledged revisions are
+   removed. Transient errors back off, permanent conflicts remain operator-retryable.
 6. Reports (`/reports/[id]`, `/api/reports/[id].pdf`) and comparisons read bundles; `POST /api/reprocess`
    recomputes point results and tiers from raw presentations under any config version into a separate
    table, never touching the original.

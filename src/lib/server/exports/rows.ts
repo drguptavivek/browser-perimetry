@@ -15,9 +15,6 @@ export interface ExportFilter {
 	to?: string;
 }
 
-/** Matches TestRepo.list's own clamp — see the same bound documented in dashboard.ts. */
-const MAX_TESTS = 1000;
-
 export const EXPORT_COLUMNS: Record<ExportEntity, readonly string[]> = {
 	test: [
 		'id', 'patientId', 'testDate', 'technicianId', 'deviceId', 'sessionCheckId', 'eye', 'nearCorrection', 'fixationTarget',
@@ -47,7 +44,7 @@ function inDateRange(iso: string, from?: string, to?: string): boolean {
 export async function fetchExportRows(repos: AppRepos, entity: ExportEntity, filter: ExportFilter): Promise<Record<string, unknown>[]> {
 	switch (entity) {
 		case 'test':
-			return (await repos.tests.list({ siteId: filter.siteId, from: filter.from, to: filter.to, limit: MAX_TESTS })) as unknown as Record<
+			return (await repos.tests.exportList({ siteId: filter.siteId, from: filter.from, to: filter.to })) as unknown as Record<
 				string,
 				unknown
 			>[];
@@ -59,7 +56,7 @@ export async function fetchExportRows(repos: AppRepos, entity: ExportEntity, fil
 		}
 		case 'point_result':
 		case 'presentation': {
-			const tests = await repos.tests.list({ siteId: filter.siteId, from: filter.from, to: filter.to, limit: MAX_TESTS });
+			const tests = await repos.tests.exportList({ siteId: filter.siteId, from: filter.from, to: filter.to });
 			const ids = tests.map((t) => t.id);
 			const rows = entity === 'point_result' ? await repos.tests.pointResultsForTestIds(ids) : await repos.tests.presentationsForTestIds(ids);
 			return rows as unknown as Record<string, unknown>[];

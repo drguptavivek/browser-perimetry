@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionSentence, assessReliability, assessTestReliability, assignTier, classifyGrossField, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
+import { TIER_ACTION, actionSentence, assessReliability, assessTestReliability, assignTier, classifyGrossField, classifyPoint, computeResult, findClusters, reliabilityCounts } from './classification';
 import { DEFAULT_CONFIG } from './config';
 import { gridForEye } from './grid';
 import type { EyePoint, PointClassification, PointResult, PresentationRecord } from './types';
@@ -206,6 +206,29 @@ describe('central 10 degree rule', () => {
 	it('without point geometry the rule is skipped', () => {
 		const r = all({ C01: 'relative', C02: 'relative' });
 		expect(assignTier({ results: r, clusters: [], reliable: true, abortReason: null })).toBe('GREEN');
+	});
+	it('applies to the plain 24-2 as well: two relative standard points inside 10 degrees in one hemifield -> AMBER (decision 2026-09-12)', () => {
+		const plain = gridForEye('OD', DEFAULT_CONFIG.grid, { central: false });
+		expect(plain.filter((p) => p.eccentricity <= DEFAULT_CONFIG.protocol.central_supplement.central_deg)).toHaveLength(12);
+		const results = (defects: Record<string, PointClassification>): PointResult[] =>
+			plain.map((p) => ({ pointId: p.id, classification: defects[p.id] ?? 'normal', confidence: 'normal', presentationsCount: 1 }));
+		const tier = (defects: Record<string, PointClassification>) => {
+			const r = results(defects);
+			return assignTier({ results: r, clusters: findClusters(r, plain), reliable: true, abortReason: null, points: plain });
+		};
+		expect(tier({ [idAt(-3, 3)]: 'relative', [idAt(-9, 3)]: 'relative' })).toBe('AMBER');
+		expect(tier({ [idAt(-3, 3)]: 'relative' })).toBe('GREEN');
+		expect(tier({ [idAt(-3, 3)]: 'relative', [idAt(-3, -3)]: 'relative' })).toBe('GREEN'); // opposite hemifields
+		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(-21, 3)]: 'relative' })).toBe('GREEN'); // outside 10 degrees
+	});
+});
+
+describe('action sentence', () => {
+	it('a GREEN with a persistently high anchor carries the near-maximum-brightness caveat', () => {
+		expect(actionSentence('GREEN', null, null, 'ok')).toBe(TIER_ACTION.GREEN);
+		expect(actionSentence('GREEN', null, null, 'high')).toMatch(/moderate loss not excluded/);
+		expect(actionSentence('AMBER', null, null, 'high')).toBe(TIER_ACTION.AMBER);
+		expect(actionSentence('RETEST', 'operator', null, 'high')).toMatch(/Test not completed/);
 	});
 });
 

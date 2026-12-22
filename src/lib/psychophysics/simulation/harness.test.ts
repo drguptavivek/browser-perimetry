@@ -69,16 +69,16 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		expect(red).toBeLessThanOrEqual(4);
 	});
 
-	it('generalised depression: absorbed by the foveal anchor -> GREEN with a raised C_f and a range-limited flag (hill 1.1.0)', () => {
+	it('generalised depression: absorbed by the foveal anchor -> GREEN with a raised C_f; the doubled ceiling (protocol 1.6.0) keeps most runs inside the device range', () => {
 		const s = simulateBatch({ field: FIELDS.generalised_depression }, RUNS);
 		expect(s.tierCounts.RED / RUNS).toBeLessThan(0.03);
 		expect(s.tierCounts.GREEN / RUNS).toBeGreaterThan(0.7);
 		expect(s.meanCf).toBeGreaterThan(0.3);
-		// The raised C_f pushes the screening levels of the outer points to the device limit, so the test is
-		// flagged range_limited even though those points are still seen at C_max and classified normal.
+		// With C_max 19 a 0.5 log depression sits near the range_limited threshold (about 10 clamped outer points at
+		// C_f 0.47), so only a minority of runs carry the flag; under C_max 9 nearly all of them did.
 		let rangeLimited = 0;
 		for (let i = 0; i < 100; i++) if (simulateTest({ field: FIELDS.generalised_depression, seed: 5000 + i }).result.rangeLimited) rangeLimited++;
-		expect(rangeLimited).toBeGreaterThan(80);
+		expect(rangeLimited).toBeLessThan(60);
 	});
 
 	it('random noise: rarely RED', () => {
@@ -101,12 +101,12 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		}
 	});
 
-	it('left eye and reduced 22 inch grid run to completion', () => {
+	it('left eye and reduced 21.5 inch grid run to completion', () => {
 		const os = simulateTest({ field: FIELDS.nasal_step, eye: 'OS', seed: 9 });
 		expect(os.result.eye).toBe('OS');
 		expect(os.result.tier).toBe('RED');
 		expect(os.result.blindSpotXY.x).toBeLessThan(0);
-		const small = simulateTest({ field: FIELDS.normal, seed: 9, screen: { diagonalIn: 22, cssWidth: 1920, cssHeight: 1080, dpr: 1 } });
+		const small = simulateTest({ field: FIELDS.normal, seed: 9, screen: { diagonalIn: 21.5, cssWidth: 1920, cssHeight: 1080, dpr: 1 } });
 		expect(small.result.gridVariant).toBe('24-2-custom-central-reduced');
 		expect(small.result.omittedPoints).toHaveLength(8);
 		expect(small.result.points).toHaveLength(56);

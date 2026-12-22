@@ -215,10 +215,20 @@ export interface SyncPushRequest {
 	tests: TestBundle[];
 }
 
+export interface SyncEntityOutcome {
+	entity: SyncLogRow['entity'];
+	entityId: string;
+	conflict: boolean;
+	status: 'accepted' | 'retry' | 'conflict';
+	message?: string;
+	/** Canonical patient ID after a same-site UHID collision. */
+	serverId?: string;
+}
+
 export interface SyncPushResponse {
 	serverTimeUtc: string;
 	clockOffsetMs: number;
-	accepted: { entity: SyncLogRow['entity']; entityId: string; conflict: boolean }[];
+	accepted: SyncEntityOutcome[];
 	/** Users whose cached credentials must be dropped on this device. */
 	revokedUserIds: string[];
 	/** Current approved config versions the client should adopt. */

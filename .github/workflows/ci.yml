@@ -85,6 +85,10 @@ jobs:
       - run: npm ci
       - name: Apply Postgres migrations (drizzle.pg.config.ts)
         run: npx drizzle-kit migrate --config drizzle.pg.config.ts
+      - name: Run PostgreSQL repository tests
+        run: npx vitest run src/lib/db/postgres.test.ts
+        env:
+          DATABASE_URL: ${{ env.PG_DATABASE_URL }}
       - name: Assert schema tables exist
         # Written into the checked-out repo (not /tmp) so `import pg from 'pg'` resolves via the repo's
         # own node_modules (installed above); removed immediately after running.

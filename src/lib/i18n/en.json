@@ -26,6 +26,11 @@
     "loading": "Loading..."
   },
   "operator": {
+    "sync": {
+      "conflicts": "Sync conflicts",
+      "conflictsHint": "These records need attention before they can be uploaded.",
+      "retry": "Retry"
+    },
     "eye": {
       "title": "Session setup",
       "subtitle": "Confirm the patient and eye before the device check.",
@@ -35,7 +40,7 @@
       "fixation_standard": "Standard fixation target",
       "fixation_large": "Large fixation target",
       "checklist_occluder": "Occluder placed over the fellow eye",
-      "checklist_chin_rest": "Chin rest positioned and steady",
+      "checklist_chin_rest": "Eye about 35 cm from the screen (distance card or chin rest), opposite the screen centre",
       "test_date_label": "Test date",
       "test_date_confirm": "Confirm test date",
       "continue": "Continue to device check"
@@ -44,8 +49,9 @@
       "title": "Device check",
       "item1": "Room lighting is dim and stable",
       "item2": "Screen is clean and free of glare",
-      "item3": "Patient is seated at a comfortable, fixed distance",
+      "item3": "Patient's eye is about 35 cm from the screen (within 3 cm), opposite the screen centre",
       "item4": "No bright light source faces the screen",
+      "item5": "Monitor brightness at 100 %; automatic brightness, night-light and dynamic-contrast modes off",
       "diagonal_label": "Screen diagonal (inches)",
       "diagonal_hint": "Saved per device; confirm it each session.",
       "diagonal_confirm": "Confirm screen size",
@@ -71,7 +77,7 @@
       "gamma_hint": "Use the − and + buttons or the arrow keys for fine steps. The square should be neither lighter nor darker than the stripes.",
       "gamma_reuse": "Use the previous calibration for this screen",
       "gamma_reuse_detail": "Gamma {gamma} measured on {date}. Use only if the screen and its settings have not changed.",
-      "grid_too_small": "Too little of the test grid fits at 38 cm. Check the ruler calibration or use a larger display."
+      "grid_too_small": "Too little of the test grid fits at 35 cm. Check the ruler calibration or use a larger display."
     },
     "run": {
       "start": "Start",
@@ -103,7 +109,7 @@
       "false_negatives": "False negatives",
       "anchor_status_label": "Anchor",
       "anchor_status_ok": "OK",
-      "anchor_status_high": "High threshold",
+      "anchor_status_high": "High (on repeat as well)",
       "anchor_status_unreliable": "Unreliable",
       "anchor_status_floor": "At device floor",
       "range_limited_warning": "This device's maximum contrast limited testing at some points; treat peripheral results with caution.",
@@ -144,7 +150,7 @@
       "blind_spot_label": "Blind spot",
       "blind_spot_mapped": "Mapped at ({x}°, {y}°)",
       "blind_spot_not_found": "Not found",
-      "blind_spot_not_found_warning": "Blind-spot probes were all seen: check chin-rest distance (38 cm), the screen diagonal entered, and fixation. Fixation-loss counts are not meaningful for this test.",
+      "blind_spot_not_found_warning": "Blind-spot probes were all seen: check the viewing distance (35 cm), the display calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
       "high_fixation_loss_warning": "Fixation losses exceed 50% — the patient may not have maintained fixation; interpret peripheral results with caution.",
       "unreliable_warning": "This test is flagged unreliable — interpret the field result with caution.",
       "reliable_label": "Reliable",
@@ -168,7 +174,7 @@
       "insufficient_catch_trials": "Catch evidence unavailable",
       "not_assessed": "Not assessed",
       "reduced_warning": "Reduced field: no conclusion can be made about the omitted locations.",
-      "anchor_caution": "The anchor is outside the ordinary measurable range. Diffuse depression or limited device range remains possible even when the sampled points were seen.",
+      "anchor_caution": "Central sensitivity reduced: the anchor was high on the repeat as well, so the field was screened near the display's maximum brightness. Moderate loss is not excluded even when every point was seen; a floor anchor means the eye is at least as sensitive as the display can test.",
       "gross_recheck": "Gross recovery check: this does not establish a normal standard field.",
       "priors_warning": "Research screening protocol. Stimulus levels and decision cutoffs are provisional pending paired SAP validation.",
       "numeric_observation_key": "S=N seen at screening; R=N missed on screening repeats but maximum seen; M0=maximum missed. N is device-relative contrast dB, not a measured threshold or SAP dB.",

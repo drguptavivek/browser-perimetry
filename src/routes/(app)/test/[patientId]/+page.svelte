@@ -124,7 +124,7 @@
 		if (eyeParam === 'OD' || eyeParam === 'OS') eye = eyeParam;
 		occluderChecked = true;
 		chinRestChecked = true;
-		checklist = [true, true, true, true];
+		checklist = [true, true, true, true, true];
 		existingDevice = (await getDevice()) ?? null;
 		diagonalIn = existingDevice?.diagonalIn ?? 23.8;
 		gammaResult = estimateGamma(Math.pow(0.5, 1 / 2.2), Math.pow(0.25, 1 / 2.2));
@@ -160,7 +160,7 @@
 	// -- step: check --
 	let existingDevice = $state<DeviceRecord | null>(null);
 	let diagonalIn = $state<number | null>(null);
-	let checklist = $state([false, false, false, false]);
+	let checklist = $state([false, false, false, false, false]);
 	const checklistDone = $derived(checklist.every(Boolean));
 	const diagonalConfirmed = $derived(simMode ? diagonalIn !== null && Number.isFinite(diagonalIn) && diagonalIn > 0 : calibration !== null);
 
@@ -195,9 +195,10 @@
 	let ambientOk = $state<boolean | null>(null);
 
 	const gammaUsed = $derived(gammaResult && !gammaResult.rejection ? gammaResult.gammaUsed : 2.2);
-	const DARK_STEP_LINEAR = [0.02, 0.04, 0.06, 0.08, 0.1];
+	/** Five linear greys at or below the background (protocol 2.3); the panel must render them as distinct steps. */
+	const DARK_STEP_LINEAR: readonly number[] = DEFAULT_CONFIG.protocol.device_check.dark_step_linear;
 	const darkStepRgb = $derived(DARK_STEP_LINEAR.map((v) => encode8(v, gammaUsed)));
-	/** The test background (10 % linear) at the session gamma, so the stage is never black even before the first frame. */
+	/** The test background (`background_fraction`, linear) at the session gamma, so the stage is never black even before the first frame. */
 	const bgRgb = $derived(encode8(BACKGROUND_FRACTION, gammaUsed));
 
 	const checkComplete = $derived(
@@ -251,7 +252,7 @@
 
 	let geom = $state<ScreenGeometry | null>(null);
 	let gridFit = $state<GridFit | null>(null);
-	/** Fewer fitted points than this and the panel cannot host a screening test at 38 cm. */
+	/** Fewer fitted points than this and the panel cannot host a screening test at the protocol distance. */
 	const MIN_GRID_POINTS = DEFAULT_CONFIG.protocol.setup.min_grid_points;
 	let gridTooSmall = $state(false);
 	let sessionCheck = $state<SessionCheckRecord | null>(null);
@@ -413,7 +414,7 @@
 		const tm = thresholdMap(field, { eye: simEye, ageYears, fovealContrast: 0.15 });
 		const bs = expectedBlindSpot(simEye);
 		const persona = PERSONAS[simScenario.persona] ?? PERSONAS.ideal;
-		const allPoints = gridForVariant(simEye, '24-2C');
+		const allPoints = gridForVariant(simEye, '24-2-custom-central');
 		const observer = new SimulatedObserver(
 			{
 				logThresholdByPoint: tm.byPoint,
@@ -500,6 +501,7 @@
 			angleOk: angleOk === true,
 			grossDrawable,
 			startWithGross: repeatOfTestId !== null,
+			gamma: sessionCheck.gammaUsed,
 			seed: randomSeed()
 		});
 
@@ -613,7 +615,7 @@
 		resultEye = eye;
 		resultLevels = screeningLevelsFromPresentations(runner.presentations);
 		resultGross = grossCheckPoints(runner.presentations);
-		resultInterpretation = interpretField({ eye, points: runner.opts.points, results: r.points, clusters: r.clusters, presentations: runner.presentations, abortReason: r.abortReason }).summary;
+		resultInterpretation = interpretField({ eye, points: runner.opts.points, results: r.points, clusters: r.clusters, presentations: runner.presentations, abortReason: r.abortReason, anchorStatus: r.anchorStatus }).summary;
 		const completedAt = new Date().toISOString();
 		const durationS = (new Date(completedAt).getTime() - new Date(sessionStartedAt).getTime()) / 1000;
 		resultDurationS = durationS;
@@ -771,6 +773,7 @@
 			abortReason: result.abortReason,
 			grossField: result.grossField,
 			cF: result.cF,
+			cMaxDevice: C_MAX_DEVICE,
 			anchorStatus: result.anchorStatus,
 			anchorPresentations: result.anchorPresentations,
 			blindSpotXY: result.blindSpotXY,
@@ -838,7 +841,7 @@
 	<section class="wizard-step">
 		<h1>{t('operator.check.title')}</h1>
 
-		{#each [0, 1, 2, 3] as i (i)}
+		{#each [0, 1, 2, 3, 4] as i (i)}
 			<label class="control">
 				<input type="checkbox" data-testid={`check-item-${i + 1}`} bind:checked={checklist[i]} />
 				{t(`operator.check.item${i + 1}`)}
@@ -957,8 +960,12 @@
 			<div class="setup-preview" data-testid="coverage-preview">
 				{#if gridFit && geom}
 					<p><strong>{gridFit.variant}</strong> · {gridFit.points.length} locations · {geom.widthMm.toFixed(0)} × {geom.heightMm.toFixed(0)} mm usable area</p>
-					<p>Stationary fixation offset: {Math.abs(geom.gazeYawDeg).toFixed(1)}° {eye === 'OD' ? 'left' : 'right'} of centre.</p>
-					<p>Position the tested eye 38 cm in front of the centre of the calibrated area. Keep the head still; look at the fixed target.</p>
+					{#if Math.abs(geom.gazeYawDeg) < 1e-6}
+						<p>Fixation centred (same delivered geometry on every panel size).</p>
+					{:else}
+						<p>Stationary fixation offset: {Math.abs(geom.gazeYawDeg).toFixed(1)}° {eye === 'OD' ? 'left' : 'right'} of centre.</p>
+					{/if}
+					<p>Position the tested eye {(DEFAULT_CONFIG.protocol.viewing_distance_mm / 10).toFixed(0)} cm (within ±{(DEFAULT_CONFIG.protocol.setup.viewing_distance_tolerance_mm / 10).toFixed(0)} cm) in front of the centre of the calibrated area. Keep the head still; look at the fixed target.</p>
 					{#if gridFit.omitted.length}<p class="warning">Reduced field. Omitted locations: {gridFit.omitted.join(', ')}. No conclusion about these locations.</p>{/if}
 					{#if !grossDrawable}<p>Full gross check does not fit; a failed demonstration will remain unresolved.</p>{/if}
 				{/if}
@@ -1024,7 +1031,7 @@
 		<section class="wizard-step result-step">
 			<h1>{t('operator.result.title')}</h1>
 			<TierBadge tier={result.tier} testid="result-tier" />
-			<p data-testid="result-action">{actionSentence(result.tier, result.abortReason, result.grossField)}</p>
+			<p data-testid="result-action">{actionSentence(result.tier, result.abortReason, result.grossField, result.anchorStatus)}</p>
 
 			{#if result.abortReason === 'gross_recheck'}
 				<p class="warning">{t('operator.result.gross_recheck')} {result.grossField ? t(`operator.result.gross_field_${result.grossField}`) : ''}</p>

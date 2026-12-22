@@ -36,6 +36,15 @@ describe('field interpretation', () => {
 		expect(interpret('altitudinal_superior', 11).i.summary).toMatch(/superior half|superior hemifield/);
 		expect(interpret('quadrantanopia_superior', 12).i.pattern).toMatch(/quadrantanopic/);
 	});
+	it('a persistently high anchor appends the near-maximum-brightness caveat to a completed field', () => {
+		const run = simulateTest({ field: FIELDS.normal, seed: 1 });
+		const base = { eye: 'OD' as const, points: run.runner.opts.points, results: run.result.points, clusters: run.result.clusters, presentations: run.runner.presentations, abortReason: run.result.abortReason };
+		expect(interpretField({ ...base, anchorStatus: 'ok' }).summary).not.toMatch(/moderate loss is not excluded/);
+		const high = interpretField({ ...base, anchorStatus: 'high' });
+		expect(high.pattern).toBe('normal');
+		expect(high.summary).toMatch(/anchor high on repeat/);
+		expect(high.summary).toMatch(/moderate loss is not excluded/);
+	});
 	it('non-responder is not interpretable', () => {
 		const run = simulateTest({ field: FIELDS.normal, seed: 5, persona: 'non_responder' });
 		const i = interpretField({ eye: 'OD', points: run.runner.opts.points, results: run.result.points, clusters: run.result.clusters, presentations: run.runner.presentations, abortReason: run.result.abortReason });

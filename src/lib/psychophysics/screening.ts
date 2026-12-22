@@ -70,6 +70,18 @@ export function planScreeningLevels(
 	};
 }
 
+/**
+ * Demonstration contrast for a patient of the given age (protocol 4.3, 2026-09-12): a fixed margin above the
+ * hill model's expected threshold at the demonstration pool's outer eccentricity for a reference (normal) fovea,
+ * so older eyes get brighter practice spots; never below `demo.contrast_min`, never above C_max. The
+ * demonstration is a comprehension check, not a sensitivity test, so the margin is generous.
+ */
+export function demoContrast(ageYears: number, cfg: ConfigBundle = DEFAULT_CONFIG): number {
+	const d = cfg.protocol.demo;
+	const logC = Math.log10(d.reference_foveal_contrast) + hillDelta(d.reference_eccentricity_deg, ageYears, cfg) + d.margin_log;
+	return Math.min(cfg.protocol.c_max_device, Math.max(d.contrast_min, Math.pow(10, logC)));
+}
+
 /** Contrast raised by a log step and clamped to the device maximum (used for false-negative checks). */
 export function raiseContrast(contrast: number, logStep: number, cfg: ConfigBundle = DEFAULT_CONFIG): number {
 	return Math.min(cfg.protocol.c_max_device, Math.pow(10, Math.log10(contrast) + logStep));

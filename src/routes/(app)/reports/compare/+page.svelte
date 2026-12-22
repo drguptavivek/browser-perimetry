@@ -75,7 +75,7 @@
 {:else if !sameEye}
 	<p class="message-banner error">{tt('op.compare.eyeMismatch')}</p>
 {:else if ordered}
-	{@const [before, after] = ordered}
+	{const [before, after] = $derived(ordered)}
 	<div class="stack" data-testid="compare-root">
 		<h1>{tt('op.compare.title')}</h1>
 

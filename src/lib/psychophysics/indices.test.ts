@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG } from './config';
 import { computeIndices, contrastToDb, grossCheckPoints, screeningLevelsFromPresentations } from './indices';
 import { simulateTest } from './simulation/harness';
 import { FIELDS } from './fixtures/fields';
 import { gridForEye } from './grid';
 
 describe('field indices', () => {
-	it('dB-equivalent scale: C_max is 0 dB, one log unit is 10 dB', () => {
-		expect(contrastToDb(9)).toBeCloseTo(0, 9);
-		expect(contrastToDb(0.9)).toBeCloseTo(10, 9);
-		expect(contrastToDb(0.09)).toBeCloseTo(20, 9);
+	it('dB-equivalent scale: C_max is 0 dB, one log unit is 10 dB, relative to the ceiling the test was run with', () => {
+		const cMax = DEFAULT_CONFIG.protocol.c_max_device;
+		expect(contrastToDb(cMax)).toBeCloseTo(0, 9);
+		expect(contrastToDb(cMax / 10)).toBeCloseTo(10, 9);
+		expect(contrastToDb(cMax / 100)).toBeCloseTo(20, 9);
+		// A stored test carries its own ceiling (protocol 1.5.0 ran at C_max 9).
+		expect(contrastToDb(9, 9)).toBeCloseTo(0, 9);
+		expect(contrastToDb(0.9, 9)).toBeCloseTo(10, 9);
 	});
 
 	it('recovers each point\'s screening level from the presentations and ignores C_max repeats', () => {

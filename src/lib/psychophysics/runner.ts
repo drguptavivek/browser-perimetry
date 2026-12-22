@@ -51,6 +51,8 @@ export interface RunnerOptions {
 	grossDrawable?: boolean;
 	/** Start an explicit linked gross recheck instead of running the standard demonstration. */
 	startWithGross?: boolean;
+	/** Session display gamma; the anchor staircase presents contrasts the 8-bit panel can actually render. */
+	gamma?: number;
 }
 
 export class TestRunner {
@@ -85,8 +87,8 @@ export class TestRunner {
 		this.cfg = opts.cfg ?? DEFAULT_CONFIG;
 		this.rng = createRng(opts.seed ?? 1);
 		this.cF = this.cfg.protocol.anchor.fallback_c_f;
-		this.demo = new DemoPhase(opts.points, this.cfg, this.rng);
-		this.anchor = new AnchorPhase(this.cfg);
+		this.demo = new DemoPhase(opts.points, opts.ageYears, this.cfg, this.rng);
+		this.anchor = new AnchorPhase(this.cfg, opts.gamma);
 		this.blind = new BlindSpotPhase(opts.eye, this.cfg, this.rng);
 		if (opts.startWithGross) {
 			this.abortReason = 'gross_recheck';

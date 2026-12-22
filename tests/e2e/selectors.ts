@@ -33,15 +33,29 @@ export const testid = {
 	ambientOk: 'ambient-ok',
 	checkDone: 'check-done',
 
+	calibrateDisplay: 'calibrate-display',
+	fullscreenButton: 'fullscreen-button',
+	displayCalibration: 'display-calibration',
+	saveCalibration: 'save-calibration',
+	displayLabel: 'display-label',
+	rulerSlider: 'ruler-slider',
+	calibrationRuler: 'calibration-ruler',
+	savedDisplay: 'saved-display',
+
 	testCanvas: 'test-canvas',
 	testStart: 'test-start',
+	grossRecovery: 'gross-recovery',
 
 	resultTier: 'result-tier',
 	resultNextEye: 'result-next-eye',
 	resultFinish: 'result-finish',
 
 	syncNow: 'sync-now',
-	unsyncedCount: 'unsynced-count'
+	unsyncedCount: 'unsynced-count',
+	syncConflictList: 'sync-conflict-list',
+	syncConflict: 'sync-conflict',
+	syncConflictRetry: 'sync-conflict-retry',
+	syncError: 'sync-error'
 } as const;
 
 /** Builds `[data-testid="..."]`. */

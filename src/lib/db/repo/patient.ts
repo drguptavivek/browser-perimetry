@@ -5,6 +5,7 @@ import type { PatientRepo } from '../repositories';
 import type { Db } from '../client';
 import { schema } from '../client';
 import { chunk, clampLimit, likePattern } from './util';
+import { RepositoryConflictError } from '../errors';
 
 export interface PatientExportRepo extends PatientRepo {
 	byIds(ids: readonly string[]): Promise<PatientRecord[]>;
@@ -59,6 +60,10 @@ export function createPatientRepo(db: Db): PatientExportRepo {
 			return db.transaction((tx) => {
 				const byId = tx.select({ id: schema.patient.id }).from(schema.patient).where(eq(schema.patient.id, p.id)).get();
 				if (byId) {
+					const existing = tx.select({ siteId: schema.patient.siteId, uhid: schema.patient.uhid }).from(schema.patient).where(eq(schema.patient.id, p.id)).get();
+					if (!existing || existing.siteId !== p.siteId || existing.uhid !== p.uhid) {
+						throw new RepositoryConflictError('Patient id is already assigned to another site or UHID');
+					}
 					tx.update(schema.patient)
 						.set({ name: p.name, age: p.age, sex: p.sex, updatedAt: p.updatedAt })
 						.where(eq(schema.patient.id, p.id))

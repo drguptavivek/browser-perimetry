@@ -124,10 +124,10 @@ test.describe('patient scenarios through the real front end', () => {
 			sc.check?.(g);
 			await expect(page.locator(tid(testid.resultTier))).toContainText(g.result!.tier);
 			if (sc.id === 'non-responder') {
-				await page.getByTestId('gross-recovery').click();
+				await page.locator(tid(testid.grossRecovery)).click();
 				await expect(page.locator(tid(testid.resultTier))).toBeHidden();
 				await expect(page.locator(tid(testid.resultTier))).toContainText('RETEST', { timeout: 60_000 });
-				await expect(page.getByTestId('gross-recovery')).toHaveCount(0);
+				await expect(page.locator(tid(testid.grossRecovery))).toHaveCount(0);
 				await expect.poll(async () => {
 					const response = await page.request.get(`/api/tests?patientId=${patientId}`);
 					if (!response.ok()) return false;

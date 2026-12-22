@@ -21,6 +21,8 @@
 	let results = $state<PatientRecord[]>([]);
 	let searched = $state(false);
 	let searching = $state(false);
+	let searchError = $state<string | null>(null);
+	let searchRequest = 0;
 	let canRegister = $state(true);
 	let lastSessionCheck = $state<LastSessionCheck | undefined>(undefined);
 
@@ -39,19 +41,25 @@
 
 	async function runSearch() {
 		const q = query.trim();
+		const requestId = ++searchRequest;
 		searched = true;
+		searchError = null;
 		if (!q) {
 			results = [];
 			return;
 		}
 		searching = true;
 		try {
-			results = await searchPatients(q);
+			const next = await searchPatients(q);
+			if (requestId === searchRequest) results = next;
 		} catch (err) {
 			console.error('searchPatients() failed:', err);
-			results = [];
+			if (requestId === searchRequest) {
+				results = [];
+				searchError = tt('op.home.searchError');
+			}
 		} finally {
-			searching = false;
+			if (requestId === searchRequest) searching = false;
 		}
 	}
 
@@ -86,8 +94,10 @@
 			<BigButton label={tt('op.home.searchButton')} onclick={runSearch} testid="home-search-submit" />
 		</div>
 
-		{#if searched && !searching}
-			{#if results.length === 0}
+			{#if searched && !searching}
+				{#if searchError}
+					<p class="message-banner error" data-testid="home-search-error">{searchError}</p>
+				{:else if results.length === 0}
 				<p class="muted">{tt('op.home.noResults')}</p>
 			{:else}
 				<h3>{tt('op.home.resultsTitle')}</h3>

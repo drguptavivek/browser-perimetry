@@ -25,10 +25,12 @@ ENV NODE_ENV=production \
 COPY package.json ./
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
+COPY --from=build /app/src/lib/db/migrations ./src/lib/db/migrations
+COPY scripts/start.mjs ./scripts/start.mjs
 
 # SQLite file lives on a mounted volume so it survives container recreation.
 RUN mkdir -p /data
 VOLUME ["/data"]
 
 EXPOSE 3000
-CMD ["node", "build"]
+CMD ["node", "scripts/start.mjs"]

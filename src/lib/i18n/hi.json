@@ -26,6 +26,11 @@
     "loading": "लोड हो रहा है..."
   },
   "operator": {
+    "sync": {
+      "conflicts": "सिंक विरोध",
+      "conflictsHint": "अपलोड करने से पहले इन रिकॉर्ड पर ध्यान देना आवश्यक है।",
+      "retry": "फिर से प्रयास करें"
+    },
     "eye": {
       "title": "सत्र सेटअप",
       "subtitle": "डिवाइस जांच से पहले मरीज़ और आँख की पुष्टि करें।",
@@ -35,7 +40,7 @@
       "fixation_standard": "मानक फिक्सेशन लक्ष्य",
       "fixation_large": "बड़ा फिक्सेशन लक्ष्य",
       "checklist_occluder": "दूसरी आँख पर पट्टी लगाई गई है",
-      "checklist_chin_rest": "चिन रेस्ट सही जगह पर और स्थिर है",
+      "checklist_chin_rest": "आँख स्क्रीन से लगभग 35 सेमी दूर (दूरी कार्ड या चिन रेस्ट), स्क्रीन के केंद्र के सामने",
       "test_date_label": "जांच की तारीख",
       "test_date_confirm": "जांच की तारीख की पुष्टि करें",
       "continue": "डिवाइस जांच पर जाएँ"
@@ -44,8 +49,9 @@
       "title": "डिवाइस जांच",
       "item1": "कमरे की रोशनी मंद और स्थिर है",
       "item2": "स्क्रीन साफ़ है और उस पर चमक (glare) नहीं है",
-      "item3": "मरीज़ एक आरामदायक, निश्चित दूरी पर बैठा है",
+      "item3": "मरीज़ की आँख स्क्रीन से लगभग 35 सेमी (3 सेमी के भीतर) दूर, स्क्रीन के केंद्र के सामने है",
       "item4": "कोई तेज़ रोशनी स्क्रीन की ओर सीधे नहीं आ रही",
+      "item5": "मॉनिटर की ब्राइटनेस 100 % पर; ऑटो-ब्राइटनेस, नाइट-लाइट और डायनामिक-कंट्रास्ट मोड बंद",
       "diagonal_label": "स्क्रीन का विकर्ण (इंच में)",
       "diagonal_hint": "यह हर डिवाइस के लिए सेव रहता है; हर सत्र में पुष्टि करें।",
       "diagonal_confirm": "स्क्रीन का आकार पुष्टि करें",
@@ -71,7 +77,7 @@
       "gamma_hint": "बारीक समायोजन के लिए − और + बटन या तीर कुंजियाँ इस्तेमाल करें। वर्ग धारियों से न हल्का दिखे, न गहरा।",
       "gamma_reuse": "इस स्क्रीन का पिछला कैलिब्रेशन उपयोग करें",
       "gamma_reuse_detail": "गामा {gamma}, {date} को मापा गया। केवल तभी उपयोग करें जब स्क्रीन और उसकी सेटिंग्स बदली न हों।",
-      "grid_too_small": "38 सेमी पर पर्याप्त परीक्षण बिंदु नहीं समाते। रूलर कैलिब्रेशन जाँचें या बड़ा डिस्प्ले उपयोग करें।"
+      "grid_too_small": "35 सेमी पर पर्याप्त परीक्षण बिंदु नहीं समाते। रूलर कैलिब्रेशन जाँचें या बड़ा डिस्प्ले उपयोग करें।"
     },
     "run": {
       "start": "शुरू करें",
@@ -103,7 +109,7 @@
       "false_negatives": "गलत-नकारात्मक",
       "anchor_status_label": "एंकर",
       "anchor_status_ok": "ठीक",
-      "anchor_status_high": "उच्च सीमा",
+      "anchor_status_high": "उच्च (दोहराने पर भी)",
       "anchor_status_unreliable": "अविश्वसनीय",
       "anchor_status_floor": "डिवाइस की सीमा पर",
       "range_limited_warning": "इस डिवाइस की अधिकतम कंट्रास्ट सीमा ने कुछ बिंदुओं पर जांच को सीमित किया; परिधीय परिणामों को सावधानी से देखें।",
@@ -144,7 +150,7 @@
       "blind_spot_label": "Blind spot",
       "blind_spot_mapped": "Mapped at ({x}°, {y}°)",
       "blind_spot_not_found": "Not found",
-      "blind_spot_not_found_warning": "Blind-spot probes were all seen: check chin-rest distance (38 cm), the screen diagonal entered, and fixation. Fixation-loss counts are not meaningful for this test.",
+      "blind_spot_not_found_warning": "Blind-spot probes were all seen: check the viewing distance (35 cm), the display calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
       "high_fixation_loss_warning": "Fixation losses exceed 50% — the patient may not have maintained fixation; interpret peripheral results with caution.",
       "unreliable_warning": "This test is flagged unreliable — interpret the field result with caution.",
       "reliable_label": "Reliable",
@@ -168,7 +174,7 @@
       "insufficient_catch_trials": "कैच परीक्षण का प्रमाण उपलब्ध नहीं",
       "not_assessed": "आकलन नहीं हुआ",
       "reduced_warning": "सीमित दृष्टिक्षेत्र: छोड़े गए स्थानों के बारे में निष्कर्ष नहीं निकाला जा सकता।",
-      "anchor_caution": "एंकर सामान्य मापन सीमा के बाहर है। बिंदु दिखने पर भी व्यापक संवेदनशीलता कमी या डिवाइस की सीमा संभव है।",
+      "anchor_caution": "केंद्रीय संवेदनशीलता कम है: दोहराने पर भी एंकर उच्च रहा, इसलिए जाँच डिस्प्ले की लगभग अधिकतम चमक पर हुई। सभी बिंदु दिखने पर भी मध्यम क्षति से इनकार नहीं किया जा सकता; फ़्लोर एंकर का अर्थ है कि आँख कम से कम उतनी संवेदनशील है जितना डिस्प्ले जाँच सकता है।",
       "gross_recheck": "मोटे दृष्टिक्षेत्र की पुनः जाँच: इससे मानक दृष्टिक्षेत्र सामान्य सिद्ध नहीं होता।",
       "priors_warning": "शोध स्क्रीनिंग प्रोटोकॉल। SAP तुलना तक प्रकाश स्तर और निर्णय सीमाएँ अस्थायी हैं।",
       "numeric_observation_key": "S=N स्क्रीनिंग पर देखा; R=N स्क्रीनिंग दोहराव में नहीं देखा लेकिन अधिकतम पर देखा; M0=अधिकतम पर नहीं देखा। N डिवाइस-सापेक्ष कॉन्ट्रास्ट dB है, मापा थ्रेशोल्ड या SAP dB नहीं।",

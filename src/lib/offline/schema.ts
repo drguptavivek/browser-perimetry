@@ -23,6 +23,10 @@ export interface SyncQueueItem {
 	enqueuedAt: string;
 	attempts: number;
 	lastError: string | null;
+	/** Incremented whenever the local entity is changed while a push is in flight. */
+	revision: number;
+	status: 'pending' | 'retry' | 'conflict';
+	nextAttemptAt: string | null;
 }
 
 export interface KeyValue {
@@ -65,6 +69,34 @@ export class PerimetryDb extends Dexie {
 			syncQueue: '++id, entity, entityId, enqueuedAt',
 			kv: 'key',
 			events: '++id, testId, at'
+		});
+		this.version(2).stores({
+			patients: 'id, uhid, name, siteId',
+			tests: 'id, patientId, eye, testDate, syncStatus, completedAt',
+			presentations: '++id, testId, [testId+seq]',
+			pointResults: '++id, testId, [testId+pointId]',
+			spurious: '++id, testId',
+			sessionChecks: 'id, deviceId, timestamp',
+			devices: 'id',
+			credentials: 'userId, username',
+			syncQueue: '++id, [entity+entityId], entity, entityId, enqueuedAt, status, nextAttemptAt',
+			kv: 'key',
+			events: '++id, testId, at'
+		}).upgrade(async (tx) => {
+			const queue = tx.table('syncQueue');
+			await queue.toCollection().modify((item: SyncQueueItem) => {
+				item.revision = item.revision ?? 1;
+				item.status = item.status ?? 'pending';
+				item.nextAttemptAt = item.nextAttemptAt ?? null;
+			});
+			// Legacy saves appended rows. Keep the newest queued state for each current local entity.
+			const latest = new Map<string, SyncQueueItem>();
+			for (const row of await queue.toArray() as SyncQueueItem[]) {
+				const identity = `${row.entity}:${row.entityId}`;
+				const previous = latest.get(identity);
+				if (previous?.id !== undefined) await queue.delete(previous.id);
+				latest.set(identity, row);
+			}
 		});
 	}
 }

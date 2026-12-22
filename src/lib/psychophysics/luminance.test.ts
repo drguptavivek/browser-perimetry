@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cMaxForBackground, decode8, encode, encode8, estimateGamma, gammaFromMatch, stimulusLinear } from './luminance';
+import { DEFAULT_CONFIG } from './config';
+import { cMaxForBackground, decode8, encode, encode8, estimateGamma, gammaFromMatch, realisableContrast, stimulusLinear } from './luminance';
 
 describe('gamma estimation', () => {
 	it('recovers the panel gamma from a brightness match', () => {
@@ -28,15 +29,31 @@ describe('gamma application', () => {
 		expect(encode8(0, 2.2)).toBe(0);
 		expect(decode8(encode8(0.1, 2.2), 2.2)).toBeCloseTo(0.1, 2);
 	});
-	it('background 10 % and C_max = 9 map to max white', () => {
-		expect(cMaxForBackground(0.1)).toBeCloseTo(9, 9);
-		expect(stimulusLinear(9)).toBeCloseTo(1, 9);
-		expect(stimulusLinear(0)).toBeCloseTo(0.1, 9);
-		expect(stimulusLinear(1)).toBeCloseTo(0.2, 9);
+	it('background 5 % and C_max = 19 map to max white (protocol 1.6.0)', () => {
+		expect(DEFAULT_CONFIG.protocol.background_fraction).toBe(0.05);
+		expect(cMaxForBackground(0.05)).toBeCloseTo(19, 9);
+		expect(DEFAULT_CONFIG.protocol.c_max_device).toBe(cMaxForBackground());
+		expect(stimulusLinear(19)).toBeCloseTo(1, 9);
+		expect(stimulusLinear(0)).toBeCloseTo(0.05, 9);
+		expect(stimulusLinear(1)).toBeCloseTo(0.1, 9);
 	});
-	it('dark steps 2..10 % are distinct 8-bit values at gamma 2.2', () => {
-		const vals = [0.02, 0.04, 0.06, 0.08, 0.1].map((l) => encode8(l, 2.2));
+	it('dark steps 1..5 % are distinct 8-bit values at gamma 2.2', () => {
+		const steps = DEFAULT_CONFIG.protocol.device_check.dark_step_linear;
+		expect(steps).toEqual([0.01, 0.02, 0.03, 0.04, 0.05]);
+		expect(Math.max(...steps)).toBeLessThanOrEqual(DEFAULT_CONFIG.protocol.background_fraction);
+		const vals = steps.map((l) => encode8(l, 2.2));
 		expect(new Set(vals).size).toBe(5);
 		expect(vals[4]).toBeGreaterThan(vals[0]);
+	});
+	it('realisable contrast follows 8-bit rounding near the background and is exact enough above C = 0.5', () => {
+		const bg = decode8(encode8(0.05, 2.2), 2.2);
+		for (const c of [0.1, 0.15, 0.2, 0.3, 0.5, 1, 2, 4, 19]) {
+			const r = realisableContrast(c, 2.2, 0.05);
+			const code = encode8(stimulusLinear(c, 0.05), 2.2);
+			expect(r).toBeCloseTo(decode8(code, 2.2) / bg - 1, 9);
+			if (c >= 0.5) expect(Math.abs(Math.log10(r / c))).toBeLessThan(0.05);
+		}
+		expect(Math.abs(Math.log10(realisableContrast(0.1, 2.2, 0.05) / 0.1))).toBeLessThan(0.15);
+		expect(realisableContrast(0.3, NaN, 0.05)).toBe(0.3);
 	});
 });

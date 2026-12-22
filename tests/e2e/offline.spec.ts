@@ -1,6 +1,25 @@
 import { expect, test } from '@playwright/test';
 import { testid, tid } from './selectors';
 
+test.afterEach(async ({ page }, testInfo) => {
+	if (testInfo.status === testInfo.expectedStatus) return;
+	const queue = await page.evaluate(async () => {
+		const request = indexedDB.open('perimetry');
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		try {
+			const read = db.transaction('syncQueue').objectStore('syncQueue').getAll();
+			return await new Promise((resolve, reject) => {
+				read.onsuccess = () => resolve(read.result);
+				read.onerror = () => reject(read.error);
+			});
+		} finally { db.close(); }
+	}).catch(() => 'Queue unavailable');
+	await testInfo.attach('sync-queue', { body: JSON.stringify(queue, null, 2), contentType: 'application/json' });
+});
+
 /**
  * Offline login, offline test capture, and sync (including sync idempotency). Chromium only: this
  * exercises the PWA's cached app shell + Dexie offline store (src/lib/offline/), a single representative
@@ -29,7 +48,7 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 60_000 });
 		await page.reload();
 		await expect(page).toHaveURL('/');
-		await page.goto('/login');
+		await expect.poll(() => page.evaluate(async () => (await caches.match(location.href))?.status)).toBe(200);
 	});
 
 	await test.step('go offline; the stored session keeps the operator signed in, and a fresh offline login also works', async () => {
@@ -54,6 +73,7 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 		await page.locator(tid(testid.patientSex)).selectOption('male');
 		await page.locator(tid(testid.patientDate)).fill(new Date().toISOString().slice(0, 10));
 		await page.locator(tid(testid.patientSave)).click();
+		await page.waitForURL(/\/patients\//);
 
 		await page.locator(tid(testid.startTestOD)).click();
 		await page.waitForURL(/\/test\//);
@@ -68,8 +88,8 @@ test('can log in, run a test, and sync while offline, without duplicating on a s
 
 	await test.step('unsynced count reflects the offline test', async () => {
 		await page.goto('/');
-		const count = Number(await page.locator(tid(testid.unsyncedCount)).textContent());
-		expect(count).toBeGreaterThan(0);
+		// The layout renders the store's initial 0 before the Dexie count resolves; retry rather than read once.
+		await expect(page.locator(tid(testid.unsyncedCount))).toHaveText(/^[1-9]\d*$/, { timeout: 30_000 });
 	});
 
 	await test.step('go online and sync', async () => {

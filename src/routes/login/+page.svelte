@@ -14,6 +14,7 @@
 
 	onMount(async () => {
 		try {
+			if ($syncState.authRequired) return;
 			const existing = await currentUser();
 			if (existing) {
 				await goto('/');
@@ -33,6 +34,7 @@
 		error = null;
 		try {
 			await login(username, password);
+			syncState.update((state) => ({ ...state, authRequired: false, lastError: null }));
 			await goto('/');
 		} catch (err) {
 			console.error('Login failed:', err);

@@ -6,8 +6,9 @@
  * resolved through the repository layer, never as permission.
  */
 import { ulid } from 'ulid';
-import type { DeviceRecord, SyncLogRow, SyncPushRequest, SyncPushResponse } from '../domain';
+import type { DeviceRecord, SyncEntityOutcome, SyncLogRow, SyncPushRequest, SyncPushResponse } from '../domain';
 import type { AppRepos } from '../db';
+import { isPermanentWriteError, RepositoryConflictError } from '../db/errors';
 import { configVersion } from '../psychophysics/config';
 
 /**
@@ -18,21 +19,22 @@ import { configVersion } from '../psychophysics/config';
  * test can run. Returns the device's siteId, or null if it could not be resolved (an essentially
  * empty push from a device the server has never heard of).
  */
-async function touchDevice(repos: AppRepos, payload: SyncPushRequest, now: string): Promise<string | null> {
+async function touchDevice(repos: AppRepos, payload: SyncPushRequest, now: string, authenticatedSiteId?: string): Promise<string | null> {
 	const existing = await repos.devices.byId(payload.deviceId);
 	if (existing) {
+		if (authenticatedSiteId && existing.siteId !== authenticatedSiteId) throw new RepositoryConflictError('Device site mismatch');
 		await repos.devices.upsert({ ...existing, lastSeen: now });
 		return existing.siteId;
 	}
 
 	const technicianId = payload.sessionChecks[0]?.technicianId ?? payload.tests[0]?.test.technicianId ?? null;
-	if (!technicianId) return null;
-	const technician = await repos.users.byId(technicianId);
-	if (!technician) return null;
+	const technician = technicianId ? await repos.users.byId(technicianId) : null;
+	const siteId = authenticatedSiteId ?? technician?.siteId;
+	if (!siteId) return null;
 
 	const device: DeviceRecord = {
 		id: payload.deviceId,
-		siteId: technician.siteId,
+		siteId,
 		label: 'Auto-registered device',
 		diagonalIn: 0,
 		cssWidth: 0,
@@ -48,50 +50,71 @@ async function touchDevice(repos: AppRepos, payload: SyncPushRequest, now: strin
 	return device.siteId;
 }
 
-export async function handleSyncPush(repos: AppRepos, payload: SyncPushRequest, now: Date): Promise<SyncPushResponse> {
+export async function handleSyncPush(repos: AppRepos, payload: SyncPushRequest, now: Date, authenticatedSiteId?: string): Promise<SyncPushResponse> {
 	const nowIso = now.toISOString();
 	const logRows: SyncLogRow[] = [];
 	const accepted: SyncPushResponse['accepted'] = [];
 
-	const siteId = await touchDevice(repos, payload, nowIso);
+	const siteId = await touchDevice(repos, payload, nowIso, authenticatedSiteId);
+	if (!siteId) throw new Error('Cannot determine device site');
 	logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'device', entityId: payload.deviceId, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict: false });
+	accepted.push({ entity: 'device', entityId: payload.deviceId, conflict: false, status: 'accepted' });
+
+	async function writeEntity(entity: SyncEntityOutcome['entity'], entityId: string, write: () => Promise<Partial<SyncEntityOutcome> | void>): Promise<SyncEntityOutcome> {
+		let outcome: SyncEntityOutcome;
+		try {
+			outcome = { entity, entityId, conflict: false, status: 'accepted', ...await write() };
+		} catch (error) {
+			const permanent = isPermanentWriteError(error);
+			outcome = { entity, entityId, conflict: true, status: permanent ? 'conflict' : 'retry',
+				message: permanent ? 'Record could not be accepted. Review its linked records before retrying.' : 'Server could not save this record. A retry is scheduled.' };
+		}
+		accepted.push(outcome);
+		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity, entityId, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict: outcome.conflict });
+		return outcome;
+	}
 
 	// A patient whose (site, UHID) already exists under another id is the same person: the server row wins
 	// and every test in this push that referenced the device's id is re-pointed at it.
 	const patientIdMap = new Map<string, string>();
+	const patientOutcomes = new Map<string, SyncEntityOutcome>();
 	for (const patient of payload.patients) {
-		const { conflict, serverId } = await repos.patients.upsert(patient);
-		if (conflict && serverId && serverId !== patient.id) patientIdMap.set(patient.id, serverId);
-		accepted.push({ entity: 'patient', entityId: patient.id, conflict });
-		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'patient', entityId: patient.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict });
+		const outcome = await writeEntity('patient', patient.id, async () => {
+			const existing = await repos.patients.byId(patient.id);
+			if (patient.siteId !== siteId || (existing && (existing.siteId !== siteId || existing.uhid !== patient.uhid))) throw new RepositoryConflictError('Patient identity mismatch');
+			const { conflict, serverId } = await repos.patients.upsert(patient);
+			if (serverId !== patient.id) patientIdMap.set(patient.id, serverId);
+			return { conflict, serverId };
+		});
+		patientOutcomes.set(patient.id, outcome);
 	}
 
+	const checkOutcomes = new Map<string, SyncEntityOutcome>();
 	for (const check of payload.sessionChecks) {
-		let conflict = false;
-		try {
+		const outcome = await writeEntity('session_check', check.id, async () => {
+			const existing = await repos.sessionChecks.byId(check.id);
+			if (existing && (existing.technicianId !== check.technicianId || existing.deviceId !== check.deviceId)) throw new RepositoryConflictError('Session identity mismatch');
 			await repos.sessionChecks.upsert(check);
-		} catch (err) {
-			console.error(`sync: session check ${check.id} rejected:`, err instanceof Error ? err.message : err);
-			conflict = true;
-		}
-		accepted.push({ entity: 'session_check', entityId: check.id, conflict });
-		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'session_check', entityId: check.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict });
+		});
+		checkOutcomes.set(check.id, outcome);
 	}
 
-	for (const raw of payload.tests) {
+	const testOutcomes = new Map<string, SyncEntityOutcome>();
+	for (const raw of [...payload.tests].sort((a, b) => Number(!!a.test.repeatOfTestId) - Number(!!b.test.repeatOfTestId))) {
 		const mapped = patientIdMap.get(raw.test.patientId);
 		const bundle = mapped ? { ...raw, test: { ...raw.test, patientId: mapped } } : raw;
-		let conflict = false;
-		try {
+		const outcome = await writeEntity('test', bundle.test.id, async () => {
+			const dependencies = [patientOutcomes.get(raw.test.patientId), checkOutcomes.get(raw.test.sessionCheckId), testOutcomes.get(raw.test.repeatOfTestId ?? '')];
+			const failed = dependencies.find((result) => result && result.status !== 'accepted');
+			if (failed) return { status: failed.status, conflict: true, message: 'A linked record must sync before this test can be saved.' };
+			const existing = await repos.tests.byId(bundle.test.id);
+			if (existing && (existing.patientId !== bundle.test.patientId || existing.technicianId !== bundle.test.technicianId || existing.deviceId !== payload.deviceId)) throw new RepositoryConflictError('Test identity mismatch');
+			const patient = await repos.patients.byId(bundle.test.patientId);
+			const check = await repos.sessionChecks.byId(bundle.test.sessionCheckId);
+			if (!patient || patient.siteId !== siteId || !check || check.deviceId !== payload.deviceId || check.technicianId !== bundle.test.technicianId) throw new RepositoryConflictError('Invalid linked record');
 			await repos.tests.insertBundle(bundle);
-		} catch (err) {
-			// A bundle the database refuses (for example a foreign key to a record this server never received)
-			// must not fail the whole push: it is reported as a conflict and the rest of the push proceeds.
-			console.error(`sync: test ${bundle.test.id} rejected:`, err instanceof Error ? err.message : err);
-			conflict = true;
-		}
-		accepted.push({ entity: 'test', entityId: bundle.test.id, conflict });
-		logRows.push({ id: ulid(), deviceId: payload.deviceId, entity: 'test', entityId: bundle.test.id, pushedAt: payload.clientTimeUtc, serverReceivedAt: nowIso, conflict });
+		});
+		testOutcomes.set(bundle.test.id, outcome);
 	}
 
 	await repos.syncLog.append(logRows);

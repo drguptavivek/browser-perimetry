@@ -23,7 +23,7 @@ export function eyeX(eye: Eye, xOdFrame: number): number {
 }
 
 export interface GridOptions {
-	/** Include the central supplement points (grid variant 24-2C). */
+	/** Include the central supplement points (grid variant 24-2-custom-central). */
 	central?: boolean;
 }
 
@@ -48,7 +48,7 @@ export function gridForEye(eye: Eye, grid: GridConfig = DEFAULT_CONFIG.grid, opt
 
 /** Grid for a recorded test, from its stored grid variant. */
 export function gridForVariant(eye: Eye, variant: GridVariant, grid: GridConfig = DEFAULT_CONFIG.grid): EyePoint[] {
-	const central = variant.startsWith('24-2C') || variant.startsWith('24-2-custom-central');
+	const central = variant.startsWith('24-2-custom-central');
 	return gridForEye(eye, grid, { central });
 }
 
@@ -72,8 +72,7 @@ export function fitGridToScreen(
 	const margin = stimulusDiameterDeg / 2;
 	const points = all.filter((p) => fitsOnScreen(geom, p.x, p.y, margin));
 	const omitted = all.filter((p) => !points.includes(p)).map((p) => p.id);
-	// The ten-point extension is deliberately named as a custom protocol. Keep accepting the historical
-	// 24-2C labels when reading old records, but do not imply manufacturer equivalence for new tests.
+	// Named as a custom protocol so it never implies manufacturer 24-2C equivalence.
 	const base = central ? ('24-2-custom-central' as GridVariant) : ('24-2' as GridVariant);
 	return { variant: omitted.length ? (`${base}-reduced` as GridVariant) : base, points, omitted };
 }

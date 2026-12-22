@@ -3,7 +3,14 @@
  * path (server-only, test-only helper — dead-code-eliminated from any client bundle regardless).
  */
 import { ulid } from 'ulid';
-import type { DeviceRecord, PatientRecord, Role, SessionCheckRecord, SiteRecord, TestBundle, TestRecord, UserRecord } from '../../domain';
+import type { DeviceRecord, PatientRecord, Role, SessionCheckRecord, SiteRecord, TestBundle, TestGeometryRecord, TestRecord, UserRecord } from '../../domain';
+
+export const testGeometry: TestGeometryRecord = {
+	projection: 'stationary-eye-ray-plane-v1', calibrationId: 'display-1', displayLabel: 'Clinic display',
+	calibratedAt: '2026-09-11T00:00:00.000Z', referenceLengthMm: 150, pxPerMm: 3,
+	cssWidth: 1440, cssHeight: 900, dpr: 1, boundsPx: { left: 10, top: 10, right: 1430, bottom: 890 },
+	eyeProjectionPx: { x: 720, y: 450 }, fixationPx: { x: 650, y: 450 }, gazeYawDeg: -3.5, grossDrawable: true
+};
 
 export function makeSite(overrides: Partial<SiteRecord> = {}): SiteRecord {
 	return { id: ulid(), name: 'Test Site', code: `SITE-${ulid().slice(-6)}`, ...overrides };
@@ -108,7 +115,8 @@ export function makeTestBundle(
 		priority: false,
 		durationS: 300,
 		appVersion: '1.0.0',
-		configVersion: 'protocol@1.0.0+hov@1.0.0+grid@1.0.0',
+		configVersion: 'protocol@1.5.0+hov@1.1.0+grid@1.1.0',
+		displayGeometry: testGeometry,
 		syncStatus: 'synced',
 		startedAt: now,
 		completedAt: now,

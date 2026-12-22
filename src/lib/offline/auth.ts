@@ -31,6 +31,20 @@ interface StoredSession {
 	expiresAt: string;
 }
 
+function isTransportFailure(error: unknown): boolean {
+	return error instanceof TypeError;
+}
+
+function parseCurrentUserResponse(raw: unknown, fallbackId?: string): AuthUser {
+	if (!raw || typeof raw !== 'object') throw new Error('auth response is malformed');
+	const body = raw as { user?: unknown };
+	if (!body.user || typeof body.user !== 'object') throw new Error('auth response is malformed');
+	const value = body.user as Record<string, unknown>;
+	const userId = typeof value.id === 'string' ? value.id : typeof value.userId === 'string' ? value.userId : fallbackId;
+	if (!userId || typeof value.username !== 'string' || typeof value.role !== 'string' || typeof value.siteId !== 'string') throw new Error('auth response is malformed');
+	return { userId, username: value.username, role: value.role as Role, siteId: value.siteId };
+}
+
 // -- argon2id PHC parsing / verification: pure and testable without Dexie or the network --
 
 export interface ParsedArgon2Hash {
@@ -114,6 +128,24 @@ async function readSession(): Promise<StoredSession | undefined> {
 	return session;
 }
 
+/** Reads the browser's cached session without contacting the server. Sync uses this to scope its
+ * payload; a sync cycle must never turn an offline queue flush into an `/api/auth/me` call. */
+export async function getCachedUser(): Promise<AuthUser | null> {
+	return (await readSession())?.user ?? null;
+}
+
+/** Invalidates the active browser identity after the server rejects its session or authorisation. */
+export async function clearActiveAuth(userId?: string): Promise<void> {
+	const db = offlineDb();
+	await db.transaction('rw', db.credentials, db.kv, async () => {
+		const session = (await db.kv.get(SESSION_KEY))?.value as StoredSession | undefined;
+		const activeId = session?.user.userId;
+		if (!userId || !activeId || activeId === userId) await db.kv.delete(SESSION_KEY);
+		if (userId) await db.credentials.delete(userId);
+		else if (activeId) await db.credentials.delete(activeId);
+	});
+}
+
 // -- login / logout / currentUser --
 
 export interface LoginResult {
@@ -186,21 +218,19 @@ export async function currentUser(): Promise<CurrentUser | null> {
 		try {
 			const res = await fetch('/api/auth/me');
 			if (res.ok) {
-				const body = (await res.json()) as { user: { id?: string; userId?: string; username: string; role: Role; siteId: string } };
-				const userId = body.user.id ?? body.user.userId ?? session?.user.userId;
-				if (!userId) return null;
-				const user: AuthUser = { userId, username: body.user.username, role: body.user.role, siteId: body.user.siteId };
+				const user = parseCurrentUserResponse(await res.json(), session?.user.userId);
 				// A valid server session with no stored one (storage cleared, or a login interrupted before it was
 				// written) is rebuilt locally so offline use keeps working.
-				if (!session) await setSession(user);
+				if (!session || session.user.userId !== user.userId || session.user.siteId !== user.siteId || session.user.role !== user.role) await setSession(user);
 				return { user, offline: false };
 			}
-			if (!session) return null;
-			if (res.status === 401) {
-				await clearSession();
+			if (res.status === 401 || res.status === 403) {
+				if (session) await clearActiveAuth(session.user.userId);
 				return null;
 			}
-		} catch {
+			throw new Error(`auth check failed (${res.status})`);
+		} catch (error) {
+			if (!isTransportFailure(error)) throw error;
 			/* server unreachable despite navigator.onLine; fall back to the cached session */
 		}
 	}

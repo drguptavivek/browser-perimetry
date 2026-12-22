@@ -17,6 +17,11 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const siteId = requestedSiteId && hasRole(user.role, 'supervisor') ? requestedSiteId : user.siteId;
 
 	const repos = getRepos();
+	const id = url.searchParams.get('id');
+	if (id) {
+		const patient = await repos.patients.byId(id);
+		return json(patient?.siteId === siteId ? [patient] : []);
+	}
 	const uhid = url.searchParams.get('uhid');
 	if (uhid) {
 		const patient = await repos.patients.byUhid(siteId, uhid);

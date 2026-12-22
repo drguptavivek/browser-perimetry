@@ -99,7 +99,7 @@ const CONFIDENCES: readonly Confidence[] = ['normal', 'low'];
 const TIERS: readonly Tier[] = ['RED', 'AMBER', 'GREEN', 'RETEST'];
 const ANCHOR_STATUSES: readonly AnchorStatus[] = ['ok', 'high', 'unreliable', 'floor'];
 const BLIND_SPOT_STATUSES: readonly BlindSpotStatus[] = ['mapped', 'not_found'];
-const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced', '24-2C', '24-2C-reduced', '24-2-custom-central', '24-2-custom-central-reduced'];
+const GRID_VARIANTS: readonly GridVariant[] = ['24-2', '24-2-reduced', '24-2-custom-central', '24-2-custom-central-reduced'];
 const ABORT_REASONS: readonly AbortReason[] = ['demo_failed', 'operator', 'fullscreen_lost', 'geometry_changed', 'gross_recheck', 'error'];
 
 const PATIENT_SPEC = {
@@ -136,7 +136,8 @@ const geometryShape = shape<NonNullable<TestRecord['displayGeometry']>>({
 	calibrationId: isNonEmptyString,
 	displayLabel: isNonEmptyString,
 	calibratedAt: isNonEmptyString,
-	referenceLengthMm: (v): v is number => v === DEFAULT_CONFIG.protocol.setup.reference_length_mm,
+	// The record's own reference length, not today's constant: geometry is immutable once delivered.
+	referenceLengthMm: positive,
 	pxPerMm: positive,
 	cssWidth: positive,
 	cssHeight: positive,
@@ -199,9 +200,8 @@ const TEST_SPEC = {
 };
 const testShape = shape<TestRecord>(TEST_SPEC);
 export const isTestRecord: Guard<TestRecord> = (v): v is TestRecord => testShape(v) &&
-	// Explicit legacy allowance: protocol 1.0–1.4 predates saved physical geometry. New and unknown
-	// protocol versions must retain it, including simulation records submitted through the API.
-	(/^protocol@1\.[0-4]\.[0-9]+(?:\+|$)/.test(v.configVersion) || !!v.displayGeometry) &&
+	// Every test, simulated ones included, must carry its physical display geometry.
+	!!v.displayGeometry &&
 	(v.abortReason !== 'gross_recheck' || !!v.repeatOfTestId) && (!v.repeatOfTestId || v.repeatOfTestId !== v.id);
 
 const PRESENTATION_SPEC = {
@@ -295,13 +295,18 @@ export function coerceConfigBundle(input: unknown): ConfigBundle {
 }
 
 export function isSyncPushRequest(v: unknown): v is SyncPushRequest {
-	return shape<SyncPushRequest>({
+	const valid = shape<SyncPushRequest>({
 		deviceId: isNonEmptyString,
 		clientTimeUtc: isNonEmptyString,
 		patients: arrayOf(isPatientRecord, 500),
 		sessionChecks: arrayOf(isSessionCheckRecord, 500),
 		tests: arrayOf(isTestBundle, 200)
 	})(v);
+	if (!valid) return false;
+	const payload = v as SyncPushRequest;
+	// One outcome per identity prevents ambiguous acknowledgements and conflicting duplicate writes.
+	return [payload.patients.map((p) => p.id), payload.sessionChecks.map((c) => c.id), payload.tests.map((b) => b.test.id)]
+		.every((ids) => new Set(ids).size === ids.length);
 }
 
 /**

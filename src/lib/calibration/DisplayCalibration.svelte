@@ -267,7 +267,7 @@
 		<div class="controls">
 			<label>
 				Display name
-				<input data-testid="display-label" type="text" bind:value={label} maxlength="80" placeholder="Clinic laptop" />
+				<input data-testid="display-label" type="text" bind:value={label} maxlength="80" placeholder="Room 2 — Dell P2422H, brightness 100 %" />
 			</label>
 			<button type="button" class="secondary" data-testid="fullscreen-button" onclick={enterFullscreen}>Use fullscreen</button>
 			<button type="button" class="secondary" data-testid="detect-displays" onclick={detectDisplays}>Detect displays</button>

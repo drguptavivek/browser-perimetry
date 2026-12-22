@@ -29,7 +29,7 @@
 	const diffById = $derived(new Map(diffs.map((d) => [d.pointId, d])));
 
 	const pointVms = $derived(
-		gridForVariant(eye, gridVariant ?? '24-2C', DEFAULT_CONFIG.grid).map((gp) => {
+		gridForVariant(eye, gridVariant ?? '24-2-custom-central', DEFAULT_CONFIG.grid).map((gp) => {
 			const kind: PointDiffKind = diffById.get(gp.id)?.kind ?? 'same';
 			return { id: gp.id, x: gp.x, y: -gp.y, kind };
 		})

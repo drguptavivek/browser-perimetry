@@ -18,7 +18,12 @@ async function main() {
 		await seed();
 		console.log('seed complete: site DEMO, users admin/admin123, supervisor/super123, tech/tech123');
 	} finally {
-		await server.close();
+		try {
+			const { closeDb } = await server.ssrLoadModule('/src/lib/db/client.ts');
+			await closeDb();
+		} finally {
+			await server.close();
+		}
 	}
 }
 

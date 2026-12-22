@@ -1,6 +1,6 @@
 # Architecture
 
-Single SvelteKit (Svelte 5 runes, TypeScript) repo. `adapter-node` server, Drizzle + SQLite (Postgres-portable), Dexie offline store, PWA.
+Single SvelteKit (Svelte 5 runes, TypeScript) repo. `adapter-node` server, Drizzle with SQLite or Postgres, Dexie offline store, PWA.
 
 ## Module ownership and boundaries
 
@@ -65,8 +65,21 @@ Server API (`src/routes/api/`), JSON unless noted. All require a session cookie 
 
 - `navigator.storage.persist()` on first load. Unsynced tests > 20 → block starting a new patient (`store.canStartNewPatient()`).
 - Push-only sync of patients, session checks, tests (bundles). Pull: `revokedUserIds`, `configVersion`.
-- After server ack: `syncStatus = 'synced'`; a purge job deletes synced tests older than 30 days from Dexie.
-- Patient lookup by UHID: online `GET /api/patients?uhid=` with fallback to Dexie.
+- Every sync acknowledgement has an explicit `status`: `accepted`, `retry`, or `conflict`. A patient remapped to an existing same-site UHID is accepted with its canonical `serverId`; its historical `conflict` flag is not a rejection.
+- Only acknowledged accepted queue revisions may be removed. Missing or malformed acknowledgements retain their records for retry. Permanent conflicts remain available for operator review and explicit retry.
+- Automatic retries respect backoff. The explicit Sync now command releases only the active operator's transient retry delays, not permanent conflicts. Legacy duplicate queue entries are consolidated during the IndexedDB upgrade.
+- Patient and session-check saves, like test-bundle saves, include their queue write in the same Dexie transaction.
+- After acceptance: `syncStatus = 'synced'`; a purge job deletes synced tests older than 30 days from Dexie. HTTP 401/403 during sync clears the active cached credential and local session.
+- Patient lookup uses the site-scoped server search and local pending records; network failure retains offline search. Authorization failures are surfaced.
+- Cached report/history reads require the linked patient's site to match the active user. A new local patient's history 404 means no server history yet; authorization failures and server errors are not treated as an empty result.
+
+## Database runtime and exports
+
+`DATABASE_URL` selects the runtime: a filesystem path uses SQLite, and `postgres://` or `postgresql://` uses Postgres. Both implementations satisfy `AppRepos`; routes and services continue to call `getRepos()`. Database migrations must complete before repository queries execute. `closeDb()` releases database resources for scripts and tests.
+
+Bundle child rows are inserted in bounded chunks inside one transaction. A failure in a later chunk rolls back the test and all its earlier child rows. Exports use a separate ordered, complete query rather than the ordinary 1,000-test listing limit; CSV and Parquet consume the same selected rows.
+
+`npm start` runs `scripts/start.mjs`, which supplies a 32 MB `BODY_SIZE_LIMIT` default so a legal 20,000-presentation bundle can reach the sync endpoint. An explicit environment value overrides it. Direct `node build` deployments must configure that limit themselves. Docker includes both sets of migration files and uses the same launcher.
 
 ## Test-session data flow
 
@@ -78,6 +91,6 @@ Server API (`src/routes/api/`), JSON unless noted. All require a session cookie 
 ## Conventions
 
 - Svelte 5 runes, `$state`/`$derived`/`$props`. No external UI framework; CSS in `src/app.css` with large targets.
-- `data-testid` on every interactive element used by Playwright (the suite's own subset is in `tests/e2e/selectors.ts`): `login-username`, `login-password`, `login-submit`, `login-sso`, `logout`, `locale-switcher`, `home-search`, `home-register`, `patient-uhid`, `patient-name`, `patient-age`, `patient-sex`, `patient-date`, `patient-save`, `start-test-OD`, `start-test-OS`, `open-report-<testId>`, `check-item-<n>`, `check-diagonal`, `gamma-slider`, `gamma-minus`, `gamma-plus`, `gamma-next`, `gamma-restart`, `gamma-reuse`, `dark-steps-ok`, `angle-ok`, `angle-not-ok`, `ambient-ok`, `check-done`, `grid-too-small`, `test-canvas`, `test-start`, `result-tier`, `result-action`, `result-map-mode`, `result-gross-field`, `result-interpretation`, `result-next-eye`, `result-finish`, `summary-gross`, `reliability-table`, `report-root`, `report-map-mode`, `report-gross-field`, `report-interpretation`, `report-download-pdf`, `compare-root`, `export-entity`, `export-csv`, `export-parquet`, `sync-now`, `unsynced-count`.
+- `data-testid` on every interactive element used by Playwright (the suite's own subset is in `tests/e2e/selectors.ts`): `login-username`, `login-password`, `login-submit`, `login-sso`, `logout`, `locale-switcher`, `home-search`, `home-register`, `patient-uhid`, `patient-name`, `patient-age`, `patient-sex`, `patient-date`, `patient-save`, `start-test-OD`, `start-test-OS`, `open-report-<testId>`, `check-item-<n>`, `check-diagonal`, `gamma-slider`, `gamma-minus`, `gamma-plus`, `gamma-next`, `gamma-restart`, `gamma-reuse`, `dark-steps-ok`, `angle-ok`, `angle-not-ok`, `ambient-ok`, `check-done`, `grid-too-small`, `calibrate-display`, `fullscreen-button`, `display-calibration`, `save-calibration`, `display-label`, `ruler-slider`, `calibration-ruler`, `saved-display`, `gross-recovery`, `test-canvas`, `test-start`, `result-tier`, `result-action`, `result-map-mode`, `result-gross-field`, `result-interpretation`, `result-next-eye`, `result-finish`, `summary-gross`, `reliability-table`, `report-root`, `report-map-mode`, `report-gross-field`, `report-interpretation`, `report-download-pdf`, `compare-root`, `export-entity`, `export-csv`, `export-parquet`, `sync-now`, `unsynced-count`.
 - Time: ISO-8601 UTC strings; ULIDs from `ulid`.
 - App version from `package.json` via `__APP_VERSION__` (vite define).

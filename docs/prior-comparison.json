@@ -1,5 +1,5 @@
 {
-  "configVersion": "protocol@1.5.0+hov@1.1.0+grid@1.1.0",
+  "configVersion": "protocol@1.6.0+hov@1.1.0+grid@1.1.0",
   "runsPerCase": 150,
   "seeds": [
     0,
@@ -16,10 +16,10 @@
       "fn": true,
       "fp": false,
       "counts": {
-        "RED": 41,
-        "AMBER": 45,
-        "GREEN": 25,
-        "RETEST": 39
+        "RED": 42,
+        "AMBER": 43,
+        "GREEN": 17,
+        "RETEST": 48
       }
     },
     {
@@ -28,10 +28,10 @@
       "fn": false,
       "fp": false,
       "counts": {
-        "RED": 50,
-        "AMBER": 67,
-        "GREEN": 25,
-        "RETEST": 8
+        "RED": 60,
+        "AMBER": 69,
+        "GREEN": 17,
+        "RETEST": 4
       }
     },
     {
@@ -40,10 +40,10 @@
       "fn": true,
       "fp": true,
       "counts": {
-        "RED": 40,
+        "RED": 42,
         "AMBER": 42,
-        "GREEN": 25,
-        "RETEST": 43
+        "GREEN": 17,
+        "RETEST": 49
       }
     },
     {
@@ -52,10 +52,10 @@
       "fn": true,
       "fp": false,
       "counts": {
-        "RED": 64,
+        "RED": 15,
         "AMBER": 0,
         "GREEN": 0,
-        "RETEST": 86
+        "RETEST": 135
       }
     },
     {
@@ -64,10 +64,10 @@
       "fn": false,
       "fp": false,
       "counts": {
-        "RED": 64,
+        "RED": 15,
         "AMBER": 0,
         "GREEN": 0,
-        "RETEST": 86
+        "RETEST": 135
       }
     },
     {
@@ -88,10 +88,10 @@
       "fn": true,
       "fp": false,
       "counts": {
-        "RED": 147,
-        "AMBER": 2,
+        "RED": 133,
+        "AMBER": 14,
         "GREEN": 1,
-        "RETEST": 0
+        "RETEST": 2
       }
     },
     {
@@ -100,10 +100,10 @@
       "fn": false,
       "fp": false,
       "counts": {
-        "RED": 147,
-        "AMBER": 2,
+        "RED": 134,
+        "AMBER": 14,
         "GREEN": 1,
-        "RETEST": 0
+        "RETEST": 1
       }
     },
     {
@@ -112,10 +112,10 @@
       "fn": true,
       "fp": true,
       "counts": {
-        "RED": 141,
-        "AMBER": 2,
+        "RED": 129,
+        "AMBER": 13,
         "GREEN": 1,
-        "RETEST": 6
+        "RETEST": 7
       }
     }
   ]

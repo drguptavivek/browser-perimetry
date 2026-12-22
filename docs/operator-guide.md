@@ -7,17 +7,22 @@ stays in sync with what is actually in `docs/ARCHITECTURE.md`'s route map.
 
 ## 1. Room setup
 
+- **Monitor**: a 23.5-inch or larger 16:9 IPS monitor at its native resolution (1920×1080 or more), with
+  the monitor's own **brightness at 100 %**, contrast at its default, and every automatic feature off:
+  eco/adaptive brightness, ambient light sensor, night light or blue-light filter (also the operating
+  system's), HDR and "dynamic contrast". The test background is a dark grey at 5 % of the panel's white; a
+  monitor left at half brightness makes it too dim. Put the monitor model and the brightness setting in the
+  display profile's name so the report records them (`display-label`, §3).
 - **Lighting**: dim, even ambient light — bright enough to read a chart but well below the display's own
-  brightness. No light source (window, overhead fixture) directly behind the patient facing the screen
-  (glare) or directly behind the technician facing the patient (distracting reflection on the panel).
-  Confirm with the device check's ambient-light step (`ambient-ok`, §3) rather than by eye alone.
-- **Seating**: a stable chair for the patient, positioned so the chin rest (or a fixed head-position
-  aid) holds the patient's eye at the display's centre height.
-- **Distance**: the chin rest (or equivalent) is fixed at **38 cm (380 mm)** from the screen — this
-  exact number is a scoring input, not a suggestion (`docs/protocol.md` §1.1); every angle on the report
-  is computed from `d = 380 mm`, so a patient tested materially closer or farther is being scored against
-  the wrong geometry. If a chin rest is not available, use a fixed measured distance marker on the desk
-  and re-check the patient's position before each eye.
+  brightness. No window or lamp reflected in the screen from the patient's seat; lights behind the patient
+  off. The device check's reflection step (`ambient-ok`, §3) shows a black screen for exactly this look.
+- **Seating**: a stable chair for the patient, positioned so the tested eye sits opposite the centre of
+  the screen at its centre height.
+- **Distance**: about **35 cm (350 mm)** from the eye to the screen surface, within 3 cm. Check it with a
+  35 cm card or tape from the screen to the brow at the start of each eye. A chin rest is helpful but not
+  required: a 3 cm error moves the outermost points by up to 2° on a grid spaced 6° apart, which the
+  screening margin absorbs (`docs/protocol.md` §1.1). Head *turn* does not change the geometry — only where
+  the eye sits.
 - **Occluder**: a clean, opaque eye patch or occluder for the eye **not** being tested. Confirm it fully
   blocks vision (no gap at the nasal bridge) before starting — a patient who can see anything with the
   occluded eye may respond to stimuli intended only for the eye under test.
@@ -31,7 +36,7 @@ Explain, in the patient's own language (§7 has the audio scripts), before the d
 
 - They will see small flashes of light on the screen and should press the button every time they see
   one, and **not** press if they are not sure.
-- They should try to keep looking at the stationary mark (left for the right eye, right for the left eye) at all times, even though the
+- They should try to keep looking at the mark in the centre of the screen at all times, even though the
   lights will appear away from where they are looking — that is expected and correct.
 - The test has a practice round first, will pause partway for an optional rest, and will tell them when
   it is finished.
@@ -41,7 +46,10 @@ Explain, in the patient's own language (§7 has the audio scripts), before the d
 
 Each step must **pass** before `check-done` is available. What "pass" looks like:
 
-1. **Display setup**: select a saved display, or calibrate it once with a physical ruler. If using fullscreen, enter fullscreen **before** measuring. Adjust the central line to exactly 15 cm and move all four corner markers until fully visible. Save a recognisable display name. The app reuses this profile across reloads and application users without a per-test confirmation. Use Change display after switching identical monitors if your browser cannot detect the switch. Resizing or changing zoom requires updated calibration. Place the tested eye 380 mm from the screen, opposite the visible rectangle centre; look towards the stationary fixation mark without moving the head.
+0. **Checklist** (`check-item-1` to `check-item-5`): room light dim and stable; screen clean and free of
+   glare; the patient's eye about 35 cm from the screen (within 3 cm) opposite its centre; no light source
+   facing the screen; monitor brightness 100 % with automatic modes off (§1).
+1. **Display setup**: select a saved display, or calibrate it once with a physical ruler. If using fullscreen, enter fullscreen **before** measuring. Adjust the central line to exactly 15 cm and move all four corner markers to the true visible edge of the panel (the app keeps every spot 5 mm inside them; markers set well inboard can drop the outermost row on a 23.5-inch panel — the coverage preview says so before the run). Save a display name that includes the monitor model and its brightness setting. The app reuses this profile across reloads and application users without a per-test confirmation. Use Change display after switching identical monitors if your browser cannot detect the switch. Resizing or changing zoom requires updated calibration. Place the tested eye about 350 mm from the screen, opposite the visible rectangle centre; the fixation mark is at the centre.
 2. **Brightness match** (`gamma-slider`, `gamma-minus`, `gamma-plus`, `gamma-next`): a square of solid
    grey sits in the middle of a field of fine black-and-white stripes. Move the slider until the square
    **disappears into the stripes** — neither lighter nor darker than its surroundings. Judge it from about
@@ -53,17 +61,18 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
    offers to **reuse it** (`gamma-reuse`); accept only if the screen and its settings have not changed
    since — the reuse is recorded on the session check (`gamma_source = reused`).
 3. **Dark steps** (`dark-steps-ok`): five grey bars are shown, each slightly brighter than the last, all
-   quite dark. **Pass**: the technician can see all five as visibly distinct steps, not just 3 or 4
-   blurred together. If two adjacent steps look identical, the panel is crushing near-black detail —
-   check for a display "black level" or "gamma" setting, or try a different panel.
-4. **Viewing angle** (`angle-ok` / `angle-not-ok`): confirm the patient is sitting square to the screen,
-   not turned or tilted. **Pass** (`angle-ok`): patient's face and shoulders are parallel to the screen,
-   chin rest engaged if available. If the patient cannot be positioned squarely (severe neck/spine
-   limitation), mark `angle-not-ok` — the test still runs, but every outer-ring point (≥ 21° from
-   centre) is reported at reduced confidence rather than being treated as a reliable result
-   (`docs/protocol.md` §5.7).
-5. **Ambient light** (`ambient-ok`): confirm room lighting per §1. **Pass**: no glare visible on the
-   panel from the technician's viewing position at roughly the patient's eye height.
+   very dark (1 % to 5 % of white — the brightest one is the test background). **Pass**: the technician can
+   see all five as visibly distinct steps, not just 3 or 4 blurred together. If two adjacent steps look
+   identical, the panel is crushing near-black detail or the room is too bright — check for a display
+   "black level" or "gamma" setting, dim the room, or try a different panel.
+4. **Viewing angle** (`angle-ok` / `angle-not-ok`): confirm the patient is sitting roughly square to the
+   screen with the tested eye opposite its centre. **Pass** (`angle-ok`): patient's face and shoulders are
+   parallel to the screen. If the patient cannot be positioned that way (severe neck/spine limitation),
+   mark `angle-not-ok` — the test still runs, but every outer-ring point (≥ 21° from centre) is reported at
+   reduced confidence rather than being treated as a reliable result (`docs/protocol.md` §5.7).
+5. **Reflections** (`ambient-ok`): with the black field showing, look at the screen from the patient's seat.
+   **Pass**: no window, lamp or ceiling light is visible reflected in the panel. If one is, move or shade it
+   rather than accepting it — the 5 % background is dark enough for a reflection to matter.
 6. **`check-done`**: only available once all of the above are resolved (passed, or explicitly accepted
    as `angle-not-ok`).
 
@@ -71,15 +80,19 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
 
 - Select the eye (`start-test-OD` / `start-test-OS`), confirm near correction and fixation-target size,
   and occlude the fellow eye.
-- **Demonstration**: a short practice round at a bright, easy contrast. If the patient does not respond
+- **Demonstration**: a short practice round at a bright, easy contrast (brighter for older patients, since it
+  is a check of the task, not of sensitivity). If the patient does not respond
   correctly to enough of the practice flashes, it repeats once automatically; if it fails a second time,
   the test ends and reports **RETEST** — this usually means the instructions were not understood (try
   re-explaining, more slowly, in the patient's preferred language) rather than a field defect
   (`docs/protocol.md` §7c covers a specific, important exception: real hemianopia very often fails this
   practice round too, since half the practice flashes fall in a hemifield the patient cannot see at all —
   do not assume a demo failure rules out serious pathology).
-- **Foveal anchor**: a short sequence of central flashes measuring the patient's own baseline. No
-  technician action needed beyond watching that the patient stays engaged.
+- **Foveal anchor**: a short sequence of central flashes measuring the patient's own baseline. The first
+  two flashes are a warm-up that must be seen (a blink there is simply repeated), and if the baseline comes
+  out unusually high the sequence runs a second time. No technician action needed beyond watching that the
+  patient stays engaged; if the report later says "central sensitivity reduced", the baseline was high on
+  both runs (see §8).
 - **Blind-spot mapping**: a handful of bright flashes off to one side. Again no technician action needed.
 - **Main test**: the bulk of the session (`test-canvas`, `test-start`). This is where pauses and the rest
   offer occur (§5).
@@ -201,6 +214,11 @@ clinical speaker before recording or shipping** — it has not been checked by o
 - The summary shows the counts of normal, relative, absolute and untested points and a **provisional unitless weighted defect score**. This is a research heuristic, not a measured threshold, SAP mean deviation, or a proven bound on loss. A test that
   clamped many points to the screen's maximum carries a `range_limited` warning; treat it as a caveat on
   the report, not as a reason to ignore it.
+- **"Central sensitivity reduced"** (anchor high on both runs): the patient needed an unusually bright
+  central spot, so most of the field was screened near the screen's maximum brightness. A GREEN with this
+  note means only that dense loss was not found — moderate loss is not excluded. Note it on the referral
+  or repeat with near correction checked; a persistent high anchor is itself a finding (media opacity,
+  poor near correction, or central loss).
 - `result-next-eye` starts the fellow eye's test; `result-finish` ends the session for this patient.
 
 ## 9. Syncing
@@ -220,7 +238,7 @@ clinical speaker before recording or shipping** — it has not been checked by o
 
 The patient gets two attempts at the demonstration. If both fail, the main test does not run. Instead the
 app runs a short **gross field check** (about 70 seconds): twelve large, very bright spots, each shown twice.
-Nothing changes for you: keep the patient on the chin rest and looking at the diamond.
+Nothing changes for you: keep the patient at the same distance and looking at the diamond.
 
 The result screen then shows one of three messages:
 

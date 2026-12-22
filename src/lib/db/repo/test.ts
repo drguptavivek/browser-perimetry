@@ -4,12 +4,13 @@
  * fetch presentation/point-result rows for many tests without doing it one test at a time. Those
  * extra methods are exposed through `AppRepos` in src/lib/db/index.ts.
  */
-import { and, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import type { PointResultRow, PresentationRow, SpuriousResponseRow, TestBundle, TestRecord } from '../../domain';
 import type { TestFilter, TestRepo } from '../repositories';
 import type { Db } from '../client';
 import { schema } from '../client';
+import { RepositoryConflictError } from '../errors';
 import { chunk, clampLimit } from './util';
 
 type TestRow = typeof schema.test.$inferSelect;
@@ -53,6 +54,7 @@ export interface TestExportRepo extends TestRepo {
 	byIds(ids: readonly string[]): Promise<TestRecord[]>;
 	presentationsForTestIds(ids: readonly string[]): Promise<PresentationRow[]>;
 	pointResultsForTestIds(ids: readonly string[]): Promise<PointResultRow[]>;
+	exportList(filter: TestFilter): Promise<TestRecord[]>;
 }
 
 export function createTestRepo(db: Db): TestExportRepo {
@@ -78,25 +80,31 @@ export function createTestRepo(db: Db): TestExportRepo {
 				if (b.test.repeatOfTestId) {
 					const original = tx.select().from(schema.test).where(eq(schema.test.id, b.test.repeatOfTestId)).get();
 					if (!original || original.repeatOfTestId || original.patientId !== b.test.patientId || original.eye !== b.test.eye || original.testDate !== b.test.testDate || !b.test.abortReason) {
-						throw new Error('Gross recovery must reference an original same-eye, same-date test');
+						throw new RepositoryConflictError('Gross recovery must reference an original same-eye, same-date test');
 					}
 				}
 
 				tx.insert(schema.test).values(testRecordToRow(b.test)).run();
 				if (b.presentations.length) {
-					tx.insert(schema.presentation)
-						.values(b.presentations.map((p) => presentationDomainToRow(b.test.id, p)))
-						.run();
+					for (const rows of chunk(b.presentations, 100)) {
+						tx.insert(schema.presentation)
+							.values(rows.map((p) => presentationDomainToRow(b.test.id, p)))
+							.run();
+					}
 				}
 				if (b.pointResults.length) {
-					tx.insert(schema.pointResult)
-						.values(b.pointResults.map((p) => ({ ...p, testId: b.test.id })))
-						.run();
+					for (const rows of chunk(b.pointResults, 100)) {
+						tx.insert(schema.pointResult)
+							.values(rows.map((p) => ({ ...p, testId: b.test.id })))
+							.run();
+					}
 				}
 				if (b.spurious.length) {
-					tx.insert(schema.spuriousResponse)
-						.values(b.spurious.map((s) => ({ id: ulid(), testId: b.test.id, timestampMs: s.timestampMs, responseSource: s.responseSource })))
-						.run();
+					for (const rows of chunk(b.spurious, 100)) {
+						tx.insert(schema.spuriousResponse)
+							.values(rows.map((s) => ({ id: ulid(), testId: b.test.id, timestampMs: s.timestampMs, responseSource: s.responseSource })))
+							.run();
+					}
 				}
 				return { duplicate: false };
 			});
@@ -148,6 +156,27 @@ export function createTestRepo(db: Db): TestExportRepo {
 			return rows.map((r) => testRowToRecord(r.t));
 		},
 
+		async exportList(filter: TestFilter): Promise<TestRecord[]> {
+			const conditions = [];
+			if (filter.patientId) conditions.push(eq(schema.test.patientId, filter.patientId));
+			if (filter.deviceId) conditions.push(eq(schema.test.deviceId, filter.deviceId));
+			if (filter.from) conditions.push(gte(schema.test.testDate, filter.from));
+			if (filter.to) conditions.push(lte(schema.test.testDate, filter.to));
+			if (!filter.siteId) {
+				const q = db.select().from(schema.test).orderBy(schema.test.testDate, schema.test.id);
+				const rows = conditions.length ? q.where(and(...conditions)).all() : q.all();
+				return rows.map(testRowToRecord);
+			}
+			const rows = db
+				.select({ t: schema.test })
+				.from(schema.test)
+				.innerJoin(schema.patient, eq(schema.test.patientId, schema.patient.id))
+				.where(and(eq(schema.patient.siteId, filter.siteId), ...conditions))
+				.orderBy(schema.test.testDate, schema.test.id)
+				.all();
+			return rows.map((r) => testRowToRecord(r.t));
+		},
+
 		async forPatient(patientId: string): Promise<TestRecord[]> {
 			const rows = db.select().from(schema.test).where(eq(schema.test.patientId, patientId)).all();
 			return rows.map(testRowToRecord);
@@ -175,9 +204,11 @@ export function createTestRepo(db: Db): TestExportRepo {
 			if (ids.length === 0) return [];
 			const out: PresentationRow[] = [];
 			for (const batch of chunk(ids)) {
-				const rows = db.select().from(schema.presentation).where(inArray(schema.presentation.testId, batch)).all();
+				const rows = db.select().from(schema.presentation).where(inArray(schema.presentation.testId, batch)).orderBy(asc(schema.presentation.testId), asc(schema.presentation.seq)).all();
 				out.push(...rows.map(presentationRowToDomain));
 			}
+			const rank = new Map(ids.map((id, index) => [id, index]));
+			out.sort((a, b) => (rank.get(a.testId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.testId) ?? Number.MAX_SAFE_INTEGER) || a.seq - b.seq);
 			return out;
 		},
 
@@ -185,9 +216,11 @@ export function createTestRepo(db: Db): TestExportRepo {
 			if (ids.length === 0) return [];
 			const out: PointResultRow[] = [];
 			for (const batch of chunk(ids)) {
-				const rows = db.select().from(schema.pointResult).where(inArray(schema.pointResult.testId, batch)).all();
+				const rows = db.select().from(schema.pointResult).where(inArray(schema.pointResult.testId, batch)).orderBy(asc(schema.pointResult.testId), asc(schema.pointResult.pointId)).all();
 				out.push(...rows.map(pointResultRowToDomain));
 			}
+			const rank = new Map(ids.map((id, index) => [id, index]));
+			out.sort((a, b) => (rank.get(a.testId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.testId) ?? Number.MAX_SAFE_INTEGER) || a.pointId.localeCompare(b.pointId));
 			return out;
 		}
 	};

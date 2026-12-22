@@ -115,6 +115,32 @@ does not interact with any `check-*` selector for this reason; it goes directly 
 
 ### Protocol 1.5.0 audit checks
 
-`display-setup.spec.ts` checks the centred ruler, fullscreen-unavailable fallback, resize invalidation, persisted calibration after reload, and reuse across application users. The non-responder scenario also checks one linked gross recovery and preservation of both records. `display-recovery.test.ts` checks SQLite round trips, duplicate/chained/cross-eye recovery rejection, and current-versus-legacy API geometry requirements. Presenter unit tests cover interrupted geometry and clipped-trial rejection. These software checks do not validate physical display scale or clinical sensitivity/specificity.
+`display-setup.spec.ts` checks the centred ruler, fullscreen-unavailable fallback, resize invalidation, persisted calibration after reload, and reuse across application users. The non-responder scenario also checks one linked gross recovery and preservation of both records. `display-recovery.test.ts` checks SQLite round trips, duplicate/chained/cross-eye recovery rejection, and that the API rejects any test without display geometry. Presenter unit tests cover interrupted geometry and clipped-trial rejection. These software checks do not validate physical display scale or clinical sensitivity/specificity.
 
 The numeric map uses response codes S/R/M with recorded device-relative levels, not threshold inequalities or SAP dB. `npm run samples` includes an explicitly plain 24-2 example alongside the custom central research examples. `COMPARE_PRIORS=1 npx vitest run src/lib/psychophysics/simulation/prior-comparison.test.ts` regenerates the separate interim-policy comparison at fixed seeds; all attempts remain in its denominator.
+
+## Navigation waits (Firefox)
+
+Firefox commits client-side navigations later than Chromium relative to the `load` event, and the sim page
+navigates again during mount. Two waits keep the specs deterministic on all three engines and must stay:
+`waitForURL(/\/patients\//)` after `patient-save` before touching the patient page, and
+`{ waitUntil: 'commit' }` when opening the `?sim=1` URL (the canvas assertion that follows has its own
+timeout). The `unsynced-count` badge renders the store's initial 0 before the Dexie count resolves, so read
+it with a retrying `expect`, never with a one-shot `textContent()`. Session cookies are `Secure` only on an
+https origin (`ORIGIN`), so the http e2e server works on WebKit too.
+
+## Data durability checks
+
+`bundle-capacity.spec.ts` pushes and reads back 20,000 measured presentations through the production
+HTTP server, and finds a patient registered by another device in a fresh browser. `sync-conflicts.spec.ts`
+checks the manual-retry panel at desktop/mobile sizes and the expired-session/fresh-login transition.
+Start with `npm start`, whose launcher allows a 32 MB request body; direct `node build` uses adapter defaults.
+
+`src/lib/offline/*.test.ts` uses fake IndexedDB to exercise transaction rollback, existing-store upgrades,
+acknowledgement integrity, retries, concurrent saves and ownership boundaries. To exercise PostgreSQL
+repositories, set `DATABASE_URL` to a disposable PostgreSQL database and run
+`npx vitest run src/lib/db/client.test.ts src/lib/db/postgres.test.ts src/lib/server/exports/rows.test.ts`.
+
+September 15 local result: 23/24 focused browser checks passed. Cached WebKit rejects offline `reload()`
+with an internal error, also reproduced in a standalone service worker returning static HTML. The
+offline test is still enabled; no browser download, skip, or weakened assertion was used to hide it.

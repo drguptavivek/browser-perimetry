@@ -26,6 +26,8 @@ test('technician can register a patient, run a simulated OD test, and open its r
 		await page.locator(tid(testid.patientSex)).selectOption('female');
 		await page.locator(tid(testid.patientDate)).fill(new Date().toISOString().slice(0, 10));
 		await page.locator(tid(testid.patientSave)).click();
+		// Wait for the patient page to commit before touching its controls (Firefox fixture race, see tests/README.md).
+		await page.waitForURL(/\/patients\//);
 	});
 
 	let patientId = '';

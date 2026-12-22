@@ -26,6 +26,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const device = await getRepos().devices.byId(payload.deviceId);
 	if (device && device.siteId !== user.siteId) return errorJson(403, 'Device belongs to another site');
 
-	const result = await handleSyncPush(getRepos(), payload, new Date());
+	const result = await handleSyncPush(getRepos(), payload, new Date(), user.siteId);
 	return json(result);
 };

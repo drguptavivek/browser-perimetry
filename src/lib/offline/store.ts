@@ -17,6 +17,7 @@ import type {
 	TestRecord
 } from '../domain';
 import { offlineDb, UNSYNCED_TEST_LIMIT, RETAIN_SYNCED_DAYS, type SyncQueueItem } from './schema';
+import { getCachedUser } from './auth';
 
 const DEVICE_ID_KEY = 'deviceId';
 
@@ -24,34 +25,104 @@ function nowIso(): string {
 	return new Date().toISOString();
 }
 
-export function isOnline(): boolean {
-	return typeof navigator === 'undefined' || navigator.onLine;
+function isPatientRecord(value: unknown): value is PatientRecord {
+	if (!value || typeof value !== 'object') return false;
+	const patient = value as Partial<PatientRecord>;
+	return typeof patient.id === 'string' && typeof patient.siteId === 'string' && typeof patient.uhid === 'string' && typeof patient.name === 'string';
 }
 
-/** Enqueues an entity for the next sync push, unless it's already queued (avoids duplicate pushes). */
-async function enqueue(entity: SyncQueueItem['entity'], entityId: string): Promise<void> {
-	const db = offlineDb();
-	const existing = await db.syncQueue.where({ entity, entityId }).first();
-	if (existing) return;
-	await db.syncQueue.add({ entity, entityId, enqueuedAt: nowIso(), attempts: 0, lastError: null });
+export function isOnline(): boolean {
+	return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+/** Enqueues an entity inside the caller's transaction and advances its revision on repeated saves. */
+async function enqueue(entity: SyncQueueItem['entity'], entityId: string, db = offlineDb()): Promise<void> {
+	const existing = await db.syncQueue.where('[entity+entityId]').equals([entity, entityId]).first();
+	if (existing?.id !== undefined) {
+		await db.syncQueue.update(existing.id, {
+			revision: (existing.revision ?? 1) + 1,
+			status: 'pending',
+			lastError: null,
+			nextAttemptAt: null
+		});
+		return;
+	}
+	await db.syncQueue.add({
+		entity,
+		entityId,
+		enqueuedAt: nowIso(),
+		attempts: 0,
+		lastError: null,
+		revision: 1,
+		status: 'pending',
+		nextAttemptAt: null
+	});
 }
 
 // -- patients --
 
 export async function savePatient(p: PatientRecord): Promise<void> {
-	await offlineDb().patients.put(p);
-	await enqueue('patient', p.id);
+	const db = offlineDb();
+	await db.transaction('rw', db.patients, db.syncQueue, async () => {
+		await db.patients.put(p);
+		await enqueue('patient', p.id, db);
+	});
 }
 
 export async function getPatient(id: string): Promise<PatientRecord | undefined> {
-	return offlineDb().patients.get(id);
+	const user = await getCachedUser();
+	if (!user) return undefined;
+	const local = await offlineDb().patients.get(id);
+	if (local && local.siteId === user.siteId) return local;
+	if (!isOnline()) return undefined;
+	try {
+		const response = await fetch(`/api/patients?id=${encodeURIComponent(id)}`);
+		if (!response.ok) throw new Error(`patient lookup failed (${response.status})`);
+		const body = await response.json();
+		if (!Array.isArray(body) || !body.every(isPatientRecord)) throw new Error('patient lookup response is malformed');
+		const rows = body as PatientRecord[];
+		const remote = rows.find((row) => row.id === id && row.siteId === user.siteId);
+		if (!remote) return undefined;
+		const db = offlineDb();
+		return db.transaction('rw', db.patients, async () => {
+			const current = await db.patients.get(id);
+			if (current) return current.siteId === user.siteId ? current : undefined;
+			await db.patients.put(remote);
+			return remote;
+		});
+	} catch (error) {
+		if (error instanceof TypeError) return undefined;
+		throw error;
+	}
 }
 
 export async function searchPatients(q: string): Promise<PatientRecord[]> {
 	const needle = q.trim().toLowerCase();
 	if (!needle) return [];
+	const user = await getCachedUser();
+	if (!user) return [];
 	const all = await offlineDb().patients.toArray();
-	return all.filter((p) => p.uhid.toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle));
+	const local = all.filter((p) => !!user && p.siteId === user.siteId && (p.uhid.toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle)));
+	if (!isOnline()) return local;
+	try {
+		const response = await fetch(`/api/patients?q=${encodeURIComponent(q)}`);
+		if (!response.ok) throw new Error(`patient search failed (${response.status})`);
+		const body = await response.json();
+		if (!Array.isArray(body) || !body.every(isPatientRecord)) throw new Error('patient search response is malformed');
+		const remote = body as PatientRecord[];
+		const merged = new Map<string, PatientRecord>();
+		for (const patient of remote) if (user && patient.siteId === user.siteId) merged.set(patient.id, patient);
+		// Local rows win because they may contain a newly registered or edited unsynced record.
+		for (const patient of local) {
+			const canonical = await getKv<string>(`patientAlias:${patient.id}`);
+			merged.set(canonical ?? patient.id, patient);
+		}
+		return [...merged.values()];
+	} catch (error) {
+		// Only a transport failure permits the offline fallback. HTTP auth and server errors remain visible.
+		if (error instanceof TypeError) return local;
+		throw error;
+	}
 }
 
 /** Online lookup by UHID first (site-scoped, authoritative), falling back to this device's cache. */
@@ -60,14 +131,21 @@ export async function findPatientByUhid(uhid: string): Promise<PatientRecord | u
 		try {
 			const res = await fetch(`/api/patients?uhid=${encodeURIComponent(uhid)}`);
 			if (res.ok) {
-				const rows = (await res.json()) as PatientRecord[];
+				const body = await res.json();
+				if (!Array.isArray(body) || !body.every(isPatientRecord)) throw new Error('patient lookup response is malformed');
+				const rows = body as PatientRecord[];
 				if (rows.length > 0) return rows[0];
+			} else {
+				throw new Error(`patient lookup failed (${res.status})`);
 			}
-		} catch {
-			/* offline or unreachable; fall through to the local cache */
+		} catch (error) {
+			if (!(error instanceof TypeError)) throw error;
+			/* network failure; fall through to the local cache */
 		}
 	}
-	return offlineDb().patients.where('uhid').equals(uhid).first();
+	const user = await getCachedUser();
+	if (!user) return undefined;
+	return offlineDb().patients.where('uhid').equals(uhid).and((patient) => patient.siteId === user.siteId).first();
 }
 
 // -- session checks --
@@ -81,8 +159,11 @@ export async function latestSessionCheckForDevice(deviceId: string, displayId?: 
 }
 
 export async function saveSessionCheck(c: SessionCheckRecord): Promise<void> {
-	await offlineDb().sessionChecks.put(c);
-	await enqueue('session_check', c.id);
+	const db = offlineDb();
+	await db.transaction('rw', db.sessionChecks, db.syncQueue, async () => {
+		await db.sessionChecks.put(c);
+		await enqueue('session_check', c.id, db);
+	});
 }
 
 // -- tests --
@@ -101,7 +182,7 @@ export async function saveTestBundle(b: TestBundle): Promise<void> {
 		if (b.presentations.length) await db.presentations.bulkAdd(b.presentations);
 		if (b.pointResults.length) await db.pointResults.bulkAdd(b.pointResults);
 		if (b.spurious.length) await db.spurious.bulkAdd(b.spurious);
-		await enqueue('test', b.test.id);
+		await enqueue('test', b.test.id, db);
 	});
 }
 
@@ -120,16 +201,42 @@ async function readLocalBundle(id: string, test: TestRecord): Promise<TestBundle
 	};
 }
 
+function isTestRecord(value: unknown): value is TestRecord {
+	if (!value || typeof value !== 'object') return false;
+	const test = value as Partial<TestRecord>;
+	return typeof test.id === 'string' && typeof test.patientId === 'string' && typeof test.technicianId === 'string' && typeof test.deviceId === 'string';
+}
+
+function isTestBundle(value: unknown): value is TestBundle {
+	return !!value && typeof value === 'object' && isTestRecord((value as { test?: unknown }).test);
+}
+
 /** Local bundle first (this device may have run the test itself); falls back to the server. */
 export async function getTestBundle(id: string): Promise<TestBundle | undefined> {
-	const test = await offlineDb().tests.get(id);
-	if (test) return readLocalBundle(id, test);
+	const user = await getCachedUser();
+	if (!user) return undefined;
+	const db = offlineDb();
+	const test = await db.tests.get(id);
+	if (test) {
+		const patient = await db.patients.get(test.patientId);
+		if (!patient || patient.siteId !== user.siteId) return undefined;
+		return readLocalBundle(id, test);
+	}
 	if (isOnline()) {
 		try {
 			const res = await fetch(`/api/tests/${encodeURIComponent(id)}`);
-			if (res.ok) return (await res.json()) as TestBundle;
-		} catch {
-			/* not found locally and the server is unreachable */
+			if (!res.ok) {
+				if (res.status === 404) return undefined;
+				throw new Error(`test lookup failed (${res.status})`);
+			}
+			const remote = await res.json();
+			if (!isTestBundle(remote)) throw new Error('test lookup response is malformed');
+			const patient = await getPatient(remote.test.patientId);
+			if (!patient || patient.siteId !== user.siteId) return undefined;
+			return remote;
+		} catch (error) {
+			if (error instanceof TypeError) return undefined;
+			throw error;
 		}
 	}
 	return undefined;
@@ -137,17 +244,27 @@ export async function getTestBundle(id: string): Promise<TestBundle | undefined>
 
 /** Merges this device's local tests with the site's online record, deduped by id (local copy wins). */
 export async function listTestsForPatient(patientId: string): Promise<TestRecord[]> {
-	const local = await offlineDb().tests.where('patientId').equals(patientId).toArray();
+	const user = await getCachedUser();
+	if (!user) return [];
+	const canonical = await getKv<string>(`patientAlias:${patientId}`) ?? patientId;
+	const aliases = await offlineDb().kv.filter((row) => row.key.startsWith('patientAlias:') && row.value === canonical).toArray();
+	const ids = [...new Set([patientId, canonical, ...aliases.map((row) => row.key.slice('patientAlias:'.length))])];
+	const db = offlineDb();
+	const patients = await db.patients.bulkGet(ids);
+	const localPatientIds = new Set(patients.filter((patient): patient is PatientRecord => !!patient && patient.siteId === user.siteId).map((patient) => patient.id));
+	const local = (await db.tests.where('patientId').anyOf(ids).toArray()).filter((test) => localPatientIds.has(test.patientId));
 	const byId = new Map(local.map((t) => [t.id, t]));
 	if (isOnline()) {
+		// The endpoint enforces site access even when this device has not cached the patient yet.
 		try {
-			const res = await fetch(`/api/tests?patientId=${encodeURIComponent(patientId)}`);
-			if (res.ok) {
-				const remote = (await res.json()) as TestRecord[];
-				for (const r of remote) if (!byId.has(r.id)) byId.set(r.id, r);
-			}
-		} catch {
-			/* offline or unreachable; local tests are still returned */
+			const res = await fetch(`/api/tests?patientId=${encodeURIComponent(canonical)}`);
+			if (res.status === 404) return [...byId.values()].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+			if (!res.ok) throw new Error(`test list failed (${res.status})`);
+			const body = await res.json();
+			if (!Array.isArray(body) || !body.every(isTestRecord)) throw new Error('test list response is malformed');
+			for (const r of body as TestRecord[]) if (ids.includes(r.patientId) && !byId.has(r.id)) byId.set(r.id, r);
+		} catch (error) {
+			if (!(error instanceof TypeError)) throw error;
 		}
 	}
 	return [...byId.values()].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));

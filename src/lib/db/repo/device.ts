@@ -1,5 +1,5 @@
 /** Drizzle implementation of DeviceRepo. Upsert keeps the row's identity but refreshes profile + lastSeen. */
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { DeviceRecord } from '../../domain';
 import type { DeviceRepo } from '../repositories';
 import type { Db } from '../client';
@@ -38,7 +38,7 @@ export function createDeviceRepo(db: Db): DeviceRepo {
 		},
 
 		async list(siteId?: string): Promise<DeviceRecord[]> {
-			const q = db.select().from(schema.device);
+			const q = db.select().from(schema.device).orderBy(asc(schema.device.createdAt), asc(schema.device.id));
 			return (siteId ? q.where(eq(schema.device.siteId, siteId)) : q).all();
 		}
 	};

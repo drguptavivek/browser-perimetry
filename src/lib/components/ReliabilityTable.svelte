@@ -76,7 +76,7 @@
 		</thead>
 		<tbody>
 			{#each rows as row (row.key)}
-				<tr class:flagged={row.flagged}>
+				<tr class={{ flagged: row.flagged }}>
 					<td>{row.label}</td>
 					<td>{row.count}</td>
 					<td>{row.total}</td>
@@ -85,7 +85,7 @@
 					<td>{row.flagged ? '⚠' : ''}</td>
 				</tr>
 			{/each}
-			<tr class:flagged={pausesFlagged}>
+			<tr class={{ flagged: pausesFlagged }}>
 				<td>Pauses</td>
 				<td colspan="2">{pauses}</td>
 				<td></td>
@@ -94,7 +94,7 @@
 			</tr>
 		</tbody>
 	</table>
-	<p class="reliability-verdict" class:muted={reliable}>
+	<p class={['reliability-verdict', { muted: reliable }]}>
 		{reliable ? tt('op.patient.reliableYes') : tt('op.patient.reliableNo')}
 		{#if !reliable && reasons.length}
 			({reasons.join(', ')})

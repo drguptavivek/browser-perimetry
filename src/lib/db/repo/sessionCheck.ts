@@ -1,5 +1,5 @@
 /** Drizzle implementation of SessionCheckRepo. `list` joins device to support the site-scoped filter. */
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { and, asc, eq, gte, lt } from 'drizzle-orm';
 import type { SessionCheckRecord } from '../../domain';
 import type { SessionCheckRepo } from '../repositories';
 import type { Db } from '../client';
@@ -46,7 +46,7 @@ export function createSessionCheckRepo(db: Db): SessionCheckRepo {
 			if (ltBound) conditions.push(lt(schema.sessionCheck.timestamp, ltBound));
 
 			if (!filter.siteId) {
-				const q = db.select().from(schema.sessionCheck);
+				const q = db.select().from(schema.sessionCheck).orderBy(asc(schema.sessionCheck.timestamp), asc(schema.sessionCheck.id));
 				return (conditions.length ? q.where(and(...conditions)) : q).all();
 			}
 			const rows = db
@@ -54,6 +54,7 @@ export function createSessionCheckRepo(db: Db): SessionCheckRepo {
 				.from(schema.sessionCheck)
 				.innerJoin(schema.device, eq(schema.sessionCheck.deviceId, schema.device.id))
 				.where(and(eq(schema.device.siteId, filter.siteId), ...conditions))
+				.orderBy(asc(schema.sessionCheck.timestamp), asc(schema.sessionCheck.id))
 				.all();
 			return rows.map((r) => r.sc);
 		}

@@ -1,59 +1,112 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CONFIG, type ConfigBundle } from './config';
 import { createStaircase, staircaseContrast, staircaseResult, staircaseStep } from './staircase';
 
-function run(responses: boolean[]) {
-	let s = createStaircase();
+const A = DEFAULT_CONFIG.protocol.anchor;
+const L2 = Math.log10(2);
+const lv = (k: number) => L2 - 0.15 * k; // fine lattice below the start contrast: k = 2 -> 1.0, 4 -> 0.5, 6 -> 0.25, 5 -> 0.355
+
+function run(responses: boolean[], cfg: ConfigBundle = DEFAULT_CONFIG) {
+	let s = createStaircase(cfg);
 	const shown: number[] = [];
 	for (const seen of responses) {
 		if (s.done) break;
-		shown.push(staircaseContrast(s));
-		s = staircaseStep(s, seen);
+		shown.push(Math.log10(staircaseContrast(s)));
+		s = staircaseStep(s, seen, cfg);
 	}
 	return { s, shown };
 }
 
-describe('foveal staircase', () => {
-	it('starts at C = 2, steps down 0.3 log until a miss, then up 0.15 until seen; C_f = mean of the two reversals', () => {
-		const { s, shown } = run([true, true, true, false, false, true]);
-		expect(shown[0]).toBeCloseTo(2.0, 9);
-		expect(Math.log10(shown[1])).toBeCloseTo(Math.log10(2) - 0.3, 9);
-		expect(Math.log10(shown[3])).toBeCloseTo(Math.log10(2) - 0.9, 9); // first miss here -> reversal 1
-		expect(Math.log10(shown[4])).toBeCloseTo(Math.log10(2) - 0.75, 9); // step up 0.15
-		expect(Math.log10(shown[5])).toBeCloseTo(Math.log10(2) - 0.6, 9); // seen -> reversal 2
+describe('foveal staircase (protocol 1.6.0 bracket estimator)', () => {
+	it('config: two warm-ups, bracket confirmed twice, at most 24 presentations', () => {
+		expect(A.estimator).toBe('bracket');
+		expect(A.warmup_presentations).toBe(2);
+		expect(A.bracket_confirmations).toBe(2);
+		expect(A.max_presentations).toBe(24);
+	});
+
+	it('warm-up at C = 2 twice, coarse descent to the first miss, then fine steps until a level is seen twice one step above a level missed twice', () => {
+		// seen, seen (warm-up) | 1.0 seen | 0.5 seen | 0.25 miss | 0.355 seen | 0.25 miss (x2) | 0.355 seen (x2) -> bracket
+		const { s, shown } = run([true, true, true, true, false, true, false, true]);
+		expect(shown.slice(0, 2)).toEqual([L2, L2]);
+		expect(shown[2]).toBeCloseTo(lv(2), 9);
+		expect(shown[3]).toBeCloseTo(lv(4), 9);
+		expect(shown[4]).toBeCloseTo(lv(6), 9); // first miss: fine steps from here
+		expect(shown[5]).toBeCloseTo(lv(5), 9);
+		expect(shown[6]).toBeCloseTo(lv(6), 9);
+		expect(shown[7]).toBeCloseTo(lv(5), 9);
 		expect(s.done).toBe(true);
+		expect(s.bracket).toEqual({ lower: expect.closeTo(lv(6), 9), upper: expect.closeTo(lv(5), 9) });
 		const r = staircaseResult(s);
 		expect(r.status).toBe('ok');
-		expect(Math.log10(r.cF)).toBeCloseTo((Math.log10(2) - 0.9 + Math.log10(2) - 0.6) / 2, 9);
-		expect(r.presentations).toBe(6);
+		expect(r.presentations).toBe(8);
+		expect(Math.log10(r.cF)).toBeCloseTo((lv(5) + lv(6)) / 2, 9);
 	});
 
-	it('marks C_f > 1.5 as high', () => {
-		// miss immediately at 2.0, then seen at 2.0 * 10^0.15 -> mean log = log10(2)+0.075 -> 2.38
-		const { s } = run([false, true]);
+	it('a single lapse (miss at a level normally seen) delays the bracket but does not move it', () => {
+		// ... 0.25 miss | 0.355 MISS (lapse) | 0.5 seen (now seen twice, but 0.3 above the missed level) | 0.355 seen | 0.25 miss (x2) | 0.355 seen (x2)
+		const { s } = run([true, true, true, true, false, false, true, true, false, true]);
+		expect(s.done).toBe(true);
+		expect(staircaseResult(s).presentations).toBe(10);
+		expect(Math.log10(staircaseResult(s).cF)).toBeCloseTo((lv(5) + lv(6)) / 2, 9);
+	});
+
+	it('a single stray press (seen at a level normally missed) does not move it either', () => {
+		// ... 0.25 miss | 0.355 seen | 0.25 SEEN (stray) | 0.178 miss | 0.25 miss (x2) | 0.355 seen (x2)
+		const { s } = run([true, true, true, true, false, true, true, false, false, true]);
+		expect(s.done).toBe(true);
+		expect(Math.log10(staircaseResult(s).cF)).toBeCloseTo((lv(5) + lv(6)) / 2, 9);
+	});
+
+	it('a miss on the first presentation is re-presented, not counted', () => {
+		const { s, shown } = run([false, true, true, true, true, false, true, false, true]);
+		expect(shown.slice(0, 3)).toEqual([L2, L2, L2]);
+		expect(shown[3]).toBeCloseTo(lv(2), 9);
+		expect(s.tallies.find((t) => Math.abs(t.logC - L2) < 1e-9)).toBeUndefined(); // warm-up responses are not tallied
+		const r = staircaseResult(s);
+		expect(r.status).toBe('ok');
+		expect(r.cF).toBeLessThan(1);
+	});
+
+	it('two warm-up misses mean the start contrast is genuinely unseen: the staircase ascends and reports high', () => {
+		// miss, miss at 2.0 | 2.82 miss | 3.98 seen | 2.82 miss (x2) | 3.98 seen (x2) -> bracket around 3.35
+		const { s, shown } = run([false, false, false, true, false, true]);
+		expect(shown[2]).toBeCloseTo(L2 + 0.15, 9);
+		expect(shown[3]).toBeCloseTo(L2 + 0.3, 9);
 		const r = staircaseResult(s);
 		expect(r.status).toBe('high');
-		expect(r.cF).toBeGreaterThan(1.5);
+		expect(Math.log10(r.cF)).toBeCloseTo(L2 + 0.225, 9);
 	});
 
-	it('does not exceed the device maximum while stepping up', () => {
-		const { s, shown } = run([false, false, false, false, false, false, false, false, false, false, false, false, false, false]);
-		expect(Math.max(...shown)).toBeLessThanOrEqual(9 + 1e-9);
-		expect(staircaseResult(s).status).toBe('unreliable');
-	});
-
-	it('fails to converge after 14 presentations -> unreliable with fallback C_f = 0.25', () => {
-		// Alternate responses around the floor so reversals never complete: miss everything then see everything.
+	it('records the presented (quantised) contrast, so C_f is computed from what was shown', () => {
 		let s = createStaircase();
-		const seq = [true, true, true, false, false, false, false, false, false, false, false, false, false, false];
-		for (const seen of seq) s = staircaseStep(s, seen);
+		const presented = (nominal: number) => nominal + Math.log10(1.05); // pretend the panel shows 5 % more
+		for (const seen of [true, true, true, true, false, true, false, true]) s = staircaseStep(s, seen, DEFAULT_CONFIG, presented(s.logC));
 		expect(s.done).toBe(true);
-		expect(staircaseResult(s)).toMatchObject({ status: 'unreliable', cF: 0.25, presentations: 14 });
+		expect(Math.log10(staircaseResult(s).cF)).toBeCloseTo((lv(5) + lv(6)) / 2 + Math.log10(1.05), 9);
 	});
 
-	it('seen at the device minimum contrast -> floor with C_f = C_min', () => {
-		const { s } = run([true, true, true, true, true, true, true]);
+	it('never exceeds the device maximum; missed twice at the ceiling -> high with C_f = C_max', () => {
+		const { s, shown } = run(new Array(A.max_presentations).fill(false));
+		expect(Math.max(...shown)).toBeLessThanOrEqual(Math.log10(DEFAULT_CONFIG.protocol.c_max_device) + 1e-9);
+		const r = staircaseResult(s);
+		expect(r.status).toBe('high');
+		expect(r.cF).toBe(DEFAULT_CONFIG.protocol.c_max_device);
+		expect(r.presentations).toBeLessThan(A.max_presentations);
+	});
+
+	it('no bracket within max_presentations -> unreliable with the fallback C_f', () => {
+		const cfg: ConfigBundle = { ...DEFAULT_CONFIG, protocol: { ...DEFAULT_CONFIG.protocol, anchor: { ...A, bracket_confirmations: 4, max_presentations: 8 } } };
+		const { s } = run([true, true, true, true, false, true, false, true, false, true], cfg);
+		expect(s.done).toBe(true);
+		expect(staircaseResult(s, cfg)).toMatchObject({ status: 'unreliable', cF: A.fallback_c_f, presentations: 8 });
+	});
+
+	it('seen twice at the device minimum contrast -> floor with C_f = C_min', () => {
+		const { s } = run(new Array(12).fill(true));
 		const r = staircaseResult(s);
 		expect(r.status).toBe('floor');
-		expect(r.cF).toBeCloseTo(0.1, 9);
+		expect(r.cF).toBeCloseTo(DEFAULT_CONFIG.protocol.c_min, 9);
+		expect(r.presentations).toBe(8); // 2 warm-ups, 1.0, 0.5, 0.25, 0.126, 0.1, 0.1
 	});
 });

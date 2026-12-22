@@ -5,7 +5,7 @@
 	 * locale switcher, sync status, unsynced count, sync-now). `+layout.ts` sets `ssr = false`
 	 * because `currentUser()` reads Dexie, which only exists in the browser.
 	 */
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { currentUser, logout } from '$lib/offline/auth';
 	import { startAutoSync, syncNow, syncState } from '$lib/offline/sync';
@@ -14,6 +14,7 @@
 	import { setUserContext, type UserContext } from '$lib/components/context';
 	import Toast from '$lib/components/Toast.svelte';
 	import { showToast } from '$lib/components/toastStore.svelte';
+	import SyncConflicts from '$lib/components/SyncConflicts.svelte';
 
 	let { children } = $props();
 
@@ -21,6 +22,7 @@
 	setUserContext(session);
 
 	let checking = $state(true);
+	let stopAutoSync: (() => void) | null = null;
 
 	const LOCALES: { value: Locale; label: string }[] = [
 		{ value: 'en', label: 'English' },
@@ -37,7 +39,8 @@
 			}
 			session.user = result.user;
 			session.offline = result.offline;
-			startAutoSync();
+			syncState.update((state) => ({ ...state, authRequired: false, lastError: null }));
+			stopAutoSync = startAutoSync();
 		} catch (err) {
 			// A transient failure (Dexie not ready, a request that threw) must not log the operator out: the
 			// stored session, if any, keeps the app usable and the server re-checks on the next API call.
@@ -46,12 +49,21 @@
 			if (stored) {
 				session.user = stored.user;
 				session.offline = stored.offline;
+				syncState.update((state) => ({ ...state, authRequired: false, lastError: null }));
 			} else {
 				await goto('/login');
 			}
 		} finally {
 			checking = false;
 		}
+	});
+
+	$effect(() => {
+		if (!checking && session.user && $syncState.authRequired) void goto('/login');
+	});
+
+	onDestroy(() => {
+		stopAutoSync?.();
 	});
 
 	async function handleLogout() {
@@ -61,7 +73,7 @@
 
 	async function handleSyncNow() {
 		try {
-			await syncNow();
+			await syncNow({ retryNow: true });
 		} catch (err) {
 			console.error('Manual sync failed:', err);
 			showToast(tt('op.sync.error', { message: String(err) }), 'error');
@@ -88,7 +100,7 @@
 			</select>
 
 			<div class="sync-status">
-				<span class="dot" class:online={$syncState.online}></span>
+				<span class={['dot', { online: $syncState.online }]}></span>
 				{$syncState.online ? tt('op.sync.online') : tt('op.sync.offline')}
 				<span data-testid="unsynced-count">{$syncState.unsynced}</span>
 			</div>
@@ -96,7 +108,7 @@
 			<button
 				class="secondary"
 				data-testid="sync-now"
-				disabled={!$syncState.online || $syncState.syncing}
+				disabled={$syncState.syncing}
 				onclick={handleSyncNow}
 			>
 				{$syncState.syncing ? tt('op.sync.syncing') : tt('op.sync.now')}
@@ -110,13 +122,14 @@
 
 		<main class="app-main">
 			{@render children()}
+			<SyncConflicts />
 		</main>
 
 		<Toast />
 	</div>
 {/if}
 
-<style>
+	<style>
 	.sr-only {
 		position: absolute;
 		width: 1px;

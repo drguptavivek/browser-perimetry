@@ -58,6 +58,19 @@ export function stimulusLinear(contrast: number, background = BACKGROUND_FRACTIO
 	return Math.min(1, background * (1 + contrast));
 }
 
+/**
+ * The Weber contrast an 8-bit panel of the given gamma actually shows for a requested contrast: both the
+ * background and the stimulus are rounded to a drive value first. Near the background the rounding is
+ * coarse (a few percent of contrast per code value), which is why the anchor staircase records this value
+ * rather than the nominal one.
+ */
+export function realisableContrast(contrast: number, gamma: number, background = BACKGROUND_FRACTION): number {
+	if (!Number.isFinite(gamma) || gamma <= 0 || !(background > 0)) return contrast;
+	const bg = decode8(encode8(background, gamma), gamma);
+	const stim = decode8(encode8(stimulusLinear(contrast, background), gamma), gamma);
+	return Math.max(0, stim / bg - 1);
+}
+
 /** The largest Weber contrast the panel can produce: (1 / background) - 1. */
 export function cMaxForBackground(background = BACKGROUND_FRACTION): number {
 	return 1 / background - 1;

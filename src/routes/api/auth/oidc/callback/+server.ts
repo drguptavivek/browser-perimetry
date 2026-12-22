@@ -6,7 +6,6 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { dev } from '$app/environment';
 import { getRepos } from '$lib/db';
 import { completeOidcCallback, provisionOidcUser } from '$lib/server/auth/oidc';
 import { createUserSession, SESSION_COOKIE, sessionCookieOptions } from '$lib/server/auth/session';
@@ -55,6 +54,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	if (!user || !user.active) return errorJson(403, 'OIDC sign-in is not permitted for this account');
 
 	const session = await createUserSession(repos, user.id);
-	cookies.set(SESSION_COOKIE, session.id, sessionCookieOptions(!dev));
+	cookies.set(SESSION_COOKIE, session.id, sessionCookieOptions(url.protocol === 'https:'));
 	redirect(302, '/');
 };

@@ -99,6 +99,7 @@
 			abortReason: test.abortReason,
 			grossField: test.grossField,
 			cF: test.cF,
+			cMaxDevice: test.cMaxDevice,
 			anchorStatus: test.anchorStatus,
 			anchorPresentations: test.anchorPresentations,
 			blindSpotXY: test.blindSpotXy,
@@ -116,7 +117,7 @@
 		if (!b) return '';
 		const points = gridForVariant(b.test.eye, b.test.gridVariant).filter((p) => !b.test.omittedPoints.includes(p.id));
 		const results = b.pointResults;
-		return interpretField({ eye: b.test.eye, points, results, clusters: findClusters(results, points), presentations: b.presentations, abortReason: b.test.abortReason }).summary;
+		return interpretField({ eye: b.test.eye, points, results, clusters: findClusters(results, points), presentations: b.presentations, abortReason: b.test.abortReason, anchorStatus: b.test.anchorStatus }).summary;
 	});
 </script>
 
@@ -129,7 +130,7 @@
 {:else if notFound || !bundle}
 	<p class="message-banner error">{tt('op.report.notFound')}</p>
 {:else}
-	{@const test = bundle.test}
+	{const test = $derived(bundle.test)}
 	<div class="stack" data-testid="report-root">
 		<header class="report-header">
 			<div>
@@ -144,8 +145,7 @@
 			<div class="row no-print">
 				<button class="secondary" onclick={handlePrint}>{tt('op.report.print')}</button>
 				<a
-					class="secondary button-link"
-					class:disabled={!$syncState.online}
+					class={['secondary', 'button-link', { disabled: !$syncState.online }]}
 					aria-disabled={!$syncState.online}
 					tabindex={$syncState.online ? 0 : -1}
 					href="/api/reports/{test.id}.pdf"

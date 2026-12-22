@@ -3,6 +3,10 @@
 This is the manual sign-off matrix for platform/browser combinations this tool is expected to run on in
 the field, plus what the automated Playwright suite already covers so sign-off effort isn't duplicated.
 
+## Display requirement (protocol 1.6.0)
+
+Target hardware is a 23.5-inch or larger 16:9 IPS monitor at its native resolution (1920×1080 or more), brightness 100 %, automatic brightness / night-light / dynamic-contrast modes off, viewed from about 35 cm (±3 cm) with fixation centred. The full 54-point 24-2 fits on every such panel with the 5 mm inner margin; a 22-inch panel runs a labelled 46-point reduced field; laptops and tablets are not target hardware for the primary protocol (they run reduced fields and are listed below only for completeness). See `docs/protocol.md` §1 and `docs/operator-guide.md` §1.
+
 ## What the automated Playwright matrix covers, and what it cannot
 
 `playwright.config.ts` runs three **browser engines** — Chromium, Firefox, WebKit — against a

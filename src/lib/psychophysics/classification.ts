@@ -321,7 +321,9 @@ export function analyseGrossField(presentations: readonly GrossRowLike[], cfg: C
 
 /**
  * Central-10-degree rule (Traynis 2014; Hood 2013): two or more non-normal points inside `central_deg` in one
- * hemifield are significant even without a cluster or three scattered points elsewhere.
+ * hemifield are significant even without a cluster or three scattered points elsewhere. It applies to every
+ * tested point inside the radius, so on the plain 24-2 it covers the twelve standard points inside 10 degrees
+ * (six per hemifield) as well as the custom central supplement (owner decision 2026-09-12, protocol 1.6.0).
  */
 export function centralHemifieldDefect(results: readonly PointResult[], points: readonly EyePoint[] | undefined, cfg: ConfigBundle = DEFAULT_CONFIG): boolean {
 	const c = cfg.protocol.central_supplement;
@@ -402,7 +404,7 @@ export const TIER_ACTION: Record<Tier, string> = {
 };
 
 /** Action sentence, with the gross-field wording when the demonstration failed. */
-export function actionSentence(tier: Tier, abortReason: AbortReason | null, grossField: GrossFieldStatus | null): string {
+export function actionSentence(tier: Tier, abortReason: AbortReason | null, grossField: GrossFieldStatus | null, anchorStatus?: AnchorStatus | null): string {
 	if (abortReason === 'demo_failed') {
 		if (grossField === 'severe_loss' && tier === 'RED') return 'Refer within 2 weeks (severe loss suspected; demonstration not completed)';
 		if (grossField === 'severe_loss') return 'Gross loss pattern is unreliable. Repeat assessment';
@@ -413,6 +415,9 @@ export function actionSentence(tier: Tier, abortReason: AbortReason | null, gros
 		return 'Gross field recheck did not establish a normal standard field. Repeat test';
 	}
 	if (abortReason) return `Test not completed (${abortReason.replace('_', ' ')}). Repeat test`;
+	// A persistently high anchor (high on the repeat as well) means the field was screened near the panel's
+	// maximum: a GREEN then says only that dense loss was not found.
+	if (tier === 'GREEN' && anchorStatus === 'high') return `${TIER_ACTION[tier]} (central sensitivity reduced; screened near maximum brightness, moderate loss not excluded)`;
 	return TIER_ACTION[tier];
 }
 

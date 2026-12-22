@@ -4,7 +4,6 @@
  * one, so re-running never duplicates data. Invoked via `node scripts/seed.mjs`.
  */
 import { ulid } from 'ulid';
-import { getDb } from '../db/client';
 import { getRepos } from '../db';
 import { hashPassword } from './auth/local';
 import type { Role, SiteRecord, UserRecord } from '../domain';
@@ -58,7 +57,7 @@ async function ensureDemoDevice(repos: ReturnType<typeof getRepos>, siteId: stri
 }
 
 export async function seed(): Promise<void> {
-	const repos = getRepos(getDb());
+	const repos = getRepos();
 	const site = await ensureSite(repos);
 	await ensureUser(repos, 'admin', 'admin123', 'admin', site.id);
 	await ensureUser(repos, 'supervisor', 'super123', 'supervisor', site.id);

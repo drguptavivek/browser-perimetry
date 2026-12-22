@@ -6,7 +6,11 @@
  */
 import { DEFAULT_CONFIG, type ConfigBundle } from './config';
 import { analyseGrossField, countablePoints, type GrossRegion, type GrossRowLike } from './classification';
-import type { Cluster, Eye, EyePoint, PointResult } from './types';
+import type { AnchorStatus, Cluster, Eye, EyePoint, PointResult } from './types';
+
+/** Appended when the anchor stayed high on its repeat: the field was screened near the panel's maximum. */
+const ANCHOR_HIGH_CAVEAT =
+	'Central sensitivity was reduced (anchor high on repeat), so most locations were screened near the display maximum: moderate loss is not excluded by this result.';
 
 export interface Interpretation {
 	/** One or two short sentences for the report. */
@@ -79,10 +83,12 @@ export function interpretField(
 		clusters: readonly Cluster[];
 		presentations: readonly GrossRowLike[];
 		abortReason: string | null;
+		/** Final anchor status; `high` adds the near-maximum-brightness caveat. */
+		anchorStatus?: AnchorStatus | null;
 	},
 	cfg: ConfigBundle = DEFAULT_CONFIG
 ): Interpretation {
-	const { eye, points, results, clusters, presentations, abortReason } = args;
+	const { eye, points, results, clusters, presentations, abortReason, anchorStatus } = args;
 	if (abortReason === 'demo_failed' || abortReason === 'gross_recheck') {
 		const intro = abortReason === 'gross_recheck' ? 'The linked gross recovery check found: ' : GROSS_INTRO;
 		const g = analyseGrossField(presentations, cfg);
@@ -95,7 +101,13 @@ export function interpretField(
 		return { pattern: 'not_interpretable', summary: intro + `no usable pattern (${g.seen} of ${g.total} spots consistently seen). Profound loss cannot be excluded. Arrange formal assessment if unresolved after recovery.` };
 	}
 	if (abortReason) return { pattern: 'not_interpretable', summary: 'The test was not completed, so the field cannot be interpreted.' };
+	const base = interpretTested(eye, points, results, clusters, cfg);
+	if (anchorStatus === 'high' && base.pattern !== 'not_interpretable') return { ...base, summary: `${base.summary} ${ANCHOR_HIGH_CAVEAT}` };
+	return base;
+}
 
+/** Pattern description for a completed main test. */
+function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonly PointResult[], clusters: readonly Cluster[], cfg: ConfigBundle): Interpretation {
 	const byId = new Map(points.map((p) => [p.id, p]));
 	const counted = countablePoints(results, cfg);
 	const defects = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').map((r) => byId.get(r.pointId)!).filter(Boolean);

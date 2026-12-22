@@ -70,7 +70,8 @@ describe('geometry', () => {
 	it('converts visual angle to pixels with d*tan(theta) per axis, independently', () => {
 		const g = computeGeometry(fhd(23.8));
 		const p = degToPx(g, 10, -10);
-		const mm = 380 * Math.tan((10 * Math.PI) / 180);
+		const mm = g.viewingDistanceMm * Math.tan((10 * Math.PI) / 180);
+		expect(g.viewingDistanceMm).toBe(350); // protocol 1.6.0
 		expect(p.x - g.centerPx.x).toBeCloseTo(mm * g.pxPerMm, 6);
 		expect(p.y - g.centerPx.y).toBeCloseTo(mm * g.pxPerMm, 6); // +y up -> screen y down
 		// Not radial: offset at (10, 10) is d*tan(10) on each axis, not d*tan(14.1) along the diagonal.
@@ -96,8 +97,8 @@ describe('geometry', () => {
 	it('renders the stimulus at a constant pixel size at all eccentricities', () => {
 		const g = computeGeometry(fhd(23.8));
 		const d = angularDiameterPx(g, 0.43);
-		expect(d).toBeCloseTo(2 * 380 * Math.tan((0.215 * Math.PI) / 180) * g.pxPerMm, 6);
-		expect(d).toBeGreaterThan(9); // ~10.4 px on a 23.8" FHD panel
+		expect(d).toBeCloseTo(2 * g.viewingDistanceMm * Math.tan((0.215 * Math.PI) / 180) * g.pxPerMm, 6);
+		expect(d).toBeGreaterThan(9); // ~9.6 px on a 23.8" FHD panel at 350 mm (2.63 mm)
 	});
 
 	it('grid has 54 points with the right rows and nasal extension', () => {
@@ -123,11 +124,12 @@ describe('geometry', () => {
 
 describe('screen-fit rule', () => {
 	it.each([
-		[22, '24-2-reduced', 8],
+		[21.5, '24-2-reduced', 8],
+		[22, '24-2', 0],
 		[23.8, '24-2', 0],
 		[24, '24-2', 0],
 		[27, '24-2', 0]
-	])('%s inch 16:9 panel -> %s with %i omitted', (diag, variant, omitted) => {
+	])('%s inch 16:9 panel at 350 mm -> %s with %i omitted', (diag, variant, omitted) => {
 		const fit = fitGridToScreen('OD', computeGeometry(fhd(diag)), 0.43, DEFAULT_CONFIG.grid, false);
 		expect(fit.variant).toBe(variant);
 		expect(fit.omitted).toHaveLength(omitted);
@@ -147,14 +149,14 @@ describe('screen-fit rule', () => {
 	});
 
 	it('the stimulus radius counts towards fitting', () => {
-		// 23.8" FHD half-height is 21.3 deg; a 21 deg point with a 0.43 deg spot fits, with a 1 deg spot it would not.
-		const g = computeGeometry(fhd(23.8));
+		// 22" FHD half-height is 137 mm: at 350 mm a 21 deg point with a 0.43 deg spot needs 135.7 mm and fits; a 1 deg spot needs 137.5 mm and does not.
+		const g = computeGeometry(fhd(22));
 		expect(fitGridToScreen('OD', g, 0.43, DEFAULT_CONFIG.grid, false).variant).toBe('24-2');
 		expect(fitGridToScreen('OD', g, 1.0, DEFAULT_CONFIG.grid, false).variant).toBe('24-2-reduced');
 	});
 });
 
-describe('central supplement (24-2C-style)', () => {
+describe('central supplement (24-2-custom-central)', () => {
 	it('adds ten points inside 10 degrees, five per hemifield, with unique ids', () => {
 		const all = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
 		expect(all).toHaveLength(64);
@@ -168,17 +170,16 @@ describe('central supplement (24-2C-style)', () => {
 		for (const p of sup) expect(main.some((m) => m.x === p.x && m.y === p.y)).toBe(false);
 	});
 	it('mirrors for the left eye and is selected by grid variant', () => {
-		const od = gridForVariant('OD', '24-2C').find((p) => p.id === 'C01')!;
-		const os = gridForVariant('OS', '24-2C').find((p) => p.id === 'C01')!;
+		const od = gridForVariant('OD', '24-2-custom-central').find((p) => p.id === 'C01')!;
+		const os = gridForVariant('OS', '24-2-custom-central').find((p) => p.id === 'C01')!;
 		expect(od.x).toBe(-7);
 		expect(os.x).toBe(7);
 		expect(gridForVariant('OD', '24-2')).toHaveLength(54);
-		expect(gridForVariant('OD', '24-2C-reduced')).toHaveLength(64);
 		expect(gridForVariant('OD', '24-2-custom-central')).toHaveLength(64);
 		expect(gridForVariant('OD', '24-2-custom-central-reduced')).toHaveLength(64);
 	});
 	it('fits every panel (central points are never omitted) and names the variant', () => {
-		const fit = fitGridToScreen('OD', computeGeometry(fhd(22)), 0.43, DEFAULT_CONFIG.grid, true);
+		const fit = fitGridToScreen('OD', computeGeometry(fhd(21.5)), 0.43, DEFAULT_CONFIG.grid, true);
 		expect(fit.variant).toBe('24-2-custom-central-reduced');
 		expect(fit.omitted.every((id) => !id.startsWith('C'))).toBe(true);
 		expect(fitGridToScreen('OD', computeGeometry(fhd(24)), 0.43, DEFAULT_CONFIG.grid, true).variant).toBe('24-2-custom-central');

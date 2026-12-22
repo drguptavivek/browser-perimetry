@@ -139,8 +139,7 @@
 
 		<!-- blind spot -->
 		<ellipse
-			class="pm-blindspot"
-			class:not-found={blindSpotStatus === 'not_found'}
+			class={['pm-blindspot', { 'not-found': blindSpotStatus === 'not_found' }]}
 			cx={bsSvg.x}
 			cy={bsSvg.y}
 			rx="2.75"
@@ -166,8 +165,7 @@
 				<circle class="pm-untested" cx={p.x} cy={p.y} r={R_UNTESTED * p.scale} style="fill:{p.color}" />
 			{:else if p.classification === 'normal'}
 				<circle
-					class="pm-normal"
-					class:pm-low={p.confidence === 'low'}
+					class={['pm-normal', { 'pm-low': p.confidence === 'low' }]}
 					cx={p.x}
 					cy={p.y}
 					r={R_NORMAL * p.scale}

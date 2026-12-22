@@ -228,7 +228,7 @@
 					</thead>
 					<tbody>
 						{#each cfWithOutliers as row (row.deviceId)}
-							<tr class:flagged={row.outlier}>
+							<tr class={{ flagged: row.outlier }}>
 								<td>{row.label}</td>
 								<td>{row.siteId}</td>
 								<td>{row.meanCf.toFixed(3)}</td>

@@ -87,7 +87,11 @@ describe('persona x field matrix', () => {
 		for (const field of focal) {
 			// The demonstration gate (kept as written) costs up to ~12 % RETEST on arcuate-type fields.
 			expect(detected(cell(field, 'ideal')), `${field}/ideal`).toBeGreaterThanOrEqual(0.85);
-			expect(detected(cell(field, 'typical')), `${field}/typical`).toBeGreaterThanOrEqual(0.75);
+			// temporal_wedge is a 0.9-1.1 log loss on the 21 degree ring. Under protocol 1.6.0 (5 % background, C_max 19)
+			// that ring is screened at the intended +0.6 log margin instead of at the old ceiling, and the typical
+			// persona's lapse-inflated anchor (+0.3 log) puts those points at the edge of detection: ~72 % instead of
+			// 94 % (decision log 2026-09-12). The other focal fixtures are unchanged.
+			expect(detected(cell(field, 'typical')), `${field}/typical`).toBeGreaterThanOrEqual(field === 'temporal_wedge' ? 0.65 : 0.75);
 		}
 	});
 

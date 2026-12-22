@@ -19,6 +19,9 @@ export const OP: Record<string, string> = {
 	'op.sync.lastSync': 'Last sync: {time}',
 	'op.sync.never': 'Never synced',
 	'op.sync.error': 'Sync error: {message}',
+	'op.sync.conflicts': 'Sync conflicts',
+	'op.sync.conflictsHint': 'These records need attention before they can be uploaded.',
+	'op.sync.retry': 'Retry',
 	'op.locale.label': 'Language',
 
 	'op.login.title': 'Sign in',
@@ -38,6 +41,7 @@ export const OP: Record<string, string> = {
 	'op.home.deviceCheck': 'Device check',
 	'op.home.deviceCheckNotDone': 'Not done this session',
 	'op.home.noResults': 'No matching patients',
+	'op.home.searchError': 'Could not search patients. Check the connection and try again.',
 	'op.home.resultsTitle': 'Results',
 
 	'op.patient.newTitle': 'Register patient',
