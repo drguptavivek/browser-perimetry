@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diffPoints, summarizeDiffs } from './compare';
-import type { PointResult } from '$lib/psychophysics/types';
+import type { PointResult } from '#lib/psychophysics/types.js';
 
 function pr(pointId: string, classification: PointResult['classification']): PointResult {
 	return { pointId, classification, confidence: 'normal', presentationsCount: 1 };

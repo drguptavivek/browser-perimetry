@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Builds signed-in download links to `/api/exports/[entity].csv|.parquet` per ARCHITECTURE.md. */
-	import { tt } from '$lib/components/opStrings';
+	import { t as tt } from '#lib/i18n/index.js';
 
 	type Entity = 'test' | 'point_result' | 'presentation' | 'session_check' | 'device';
 	const ENTITIES: Entity[] = ['test', 'point_result', 'presentation', 'session_check', 'device'];
@@ -33,20 +33,20 @@
 				<label for="export-entity">{tt('op.exports.entity')}</label>
 				<select id="export-entity" data-testid="export-entity" bind:value={entity}>
 					{#each ENTITIES as e (e)}
-						<option value={e}>{e}</option>
+						<option value={e}>{tt(`op.exports.entity_${e}`)}</option>
 					{/each}
 				</select>
 			</div>
 			<div class="field">
-				<label for="export-site">{tt('op.exports.site')}</label>
+				<label for="export-site">{tt('op.dashboard.site')}</label>
 				<input id="export-site" type="text" bind:value={siteId} />
 			</div>
 			<div class="field">
-				<label for="export-from">{tt('op.exports.from')}</label>
+				<label for="export-from">{tt('op.dashboard.from')}</label>
 				<input id="export-from" type="date" bind:value={from} />
 			</div>
 			<div class="field">
-				<label for="export-to">{tt('op.exports.to')}</label>
+				<label for="export-to">{tt('op.dashboard.to')}</label>
 				<input id="export-to" type="date" bind:value={to} />
 			</div>
 		</div>

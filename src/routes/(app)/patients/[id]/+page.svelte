@@ -5,12 +5,12 @@
 	 */
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { getPatient, listTestsForPatient } from '$lib/offline/store';
-	import { tt } from '$lib/components/opStrings';
-	import BigButton from '$lib/components/BigButton.svelte';
-	import TierBadge from '$lib/components/TierBadge.svelte';
-	import type { PatientRecord, SyncStatus, TestRecord } from '$lib/domain';
-	import type { Eye } from '$lib/psychophysics/types';
+	import { getPatient, listTestsForPatient } from '#lib/offline/store.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import BigButton from '#lib/components/BigButton.svelte';
+	import TierBadge from '#lib/components/TierBadge.svelte';
+	import type { PatientRecord, SyncStatus, TestRecord } from '#lib/domain.js';
+	import type { Eye } from '#lib/psychophysics/types.js';
 
 	let patient = $state<PatientRecord | undefined>(undefined);
 	let tests = $state<TestRecord[]>([]);
@@ -82,7 +82,7 @@
 </svelte:head>
 
 {#if loading}
-	<p>{tt('op.common.loading')}</p>
+	<p>{tt('common.loading')}</p>
 {:else if !patient}
 	<p class="message-banner error">{tt('op.patient.notFound')}</p>
 {:else}
@@ -90,7 +90,7 @@
 		<section class="card">
 			<h1>{patient.name}</h1>
 			<p class="muted">
-				{tt('op.patient.uhid')}: {patient.uhid} &middot; {patient.age} yr &middot; {patient.sex}
+				{tt('op.patient.uhid')}: {patient.uhid} &middot; {tt('op.patient.ageYears', { age: patient.age })} &middot; {tt(`op.patient.sex_${patient.sex}`)}
 			</p>
 			<div class="row">
 				<BigButton label={tt('op.patient.startTestOD')} onclick={() => startTest('OD')} testid="start-test-OD" />
@@ -100,7 +100,7 @@
 
 		{#each EYES as eye (eye)}
 			<section class="card">
-				<h2>{eye === 'OD' ? tt('op.patient.eyeOD') : tt('op.patient.eyeOS')}</h2>
+				<h2>{eye === 'OD' ? tt('operator.eye.eye_od') : tt('operator.eye.eye_os')}</h2>
 				{#if testsByEye[eye].length === 0}
 					<p class="muted">{tt('op.patient.testsEmpty')}</p>
 				{:else}
@@ -108,10 +108,10 @@
 						<thead>
 							<tr>
 								<th></th>
-								<th>Date</th>
-								<th>Tier</th>
-								<th>Reliable</th>
-								<th>Sync</th>
+								<th>{tt('op.patient.colDate')}</th>
+								<th>{tt('op.patient.colTier')}</th>
+								<th>{tt('op.patient.colReliable')}</th>
+								<th>{tt('op.patient.colSync')}</th>
 								<th></th>
 							</tr>
 						</thead>
@@ -121,7 +121,7 @@
 									<td>
 										<input
 											type="checkbox"
-											aria-label="Select test {t.testDate} for compare"
+											aria-label={tt('op.patient.selectForCompare', { date: t.testDate })}
 											checked={selected.has(t.id)}
 											onchange={() => toggleSelect(t.id)}
 										/>

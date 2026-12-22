@@ -57,7 +57,7 @@ behaviour is representative of a real session.
 | `behaviour=<name>` | Front-end driver producing real key events: `none`, `constant_tapper`, `rhythmic`, `late`, `irritated`, `double_press`, `half_only`. See docs/simulation-model.md section 6. | `scenarios.spec.ts` |
 | `fast=1` | ISI 80 ms and response windows scaled by 400/1500 (stimulus duration unchanged). Not for the timing test. | `scenarios.spec.ts`, `workflow.spec.ts` may use it |
 | `eye=OD|OS` | Eye to test; the eye step is auto-completed in sim mode. | all sim-mode tests |
-| `seed=<n>` | Observer RNG seed for a reproducible scenario (the runner's own seed stays random, as in production). Defaults to 42. | `scenarios.spec.ts` |
+| `seed=<n>` | Fixes both the simulated observer and the runner's trial order, for a reproducible scenario. Without it the observer uses 42 and the trial order stays random, as in production. | `scenarios.spec.ts` |
 
 The earlier `presentations=<n>` idea was dropped: a full 24-2C run already presents 130-170 stimuli, and
 `timing.spec.ts` now samples one complete run per eye (>= 120 stimulus presentations) instead of looping.

@@ -1,10 +1,9 @@
 /** GET /api/dashboard/summary?siteId=&from=&to= — supervisor-only (enforced in hooks.server.ts). */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { buildDashboardSummary } from '$lib/server/dashboard';
-import { resolveSiteScope } from '$lib/server/auth/scope';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { buildDashboardSummary } from '#lib/server/dashboard.js';
+import { resolveSiteScope } from '#lib/server/auth/scope.js';
+import { errorJson } from '#lib/server/http.js';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const scope = resolveSiteScope(url, locals.user!);
@@ -14,5 +13,5 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const to = url.searchParams.get('to') ?? undefined;
 
 	const summary = await buildDashboardSummary(getRepos(), { siteId: scope.siteId, from, to });
-	return json(summary);
+	return Response.json(summary);
 };

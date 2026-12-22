@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
+	import { t } from '#lib/i18n/index.js';
+	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
 	import { currentDisplayFingerprint, detectDisplayFingerprint, newDisplayProfileId } from './profiles';
 	import type { CalibrationBoundsPx, DisplayCalibration } from './types';
 
@@ -91,8 +92,8 @@
 		if (viewport.cssWidth > 0 && (next.cssWidth !== viewport.cssWidth || next.cssHeight !== viewport.cssHeight || next.dpr !== viewport.dpr || next.scale !== viewport.scale)) {
 			geometryChanged = true;
 			validationMessage = next.scale !== 1
-				? 'Browser zoom or touch zoom must be 100%. Reset zoom, then check the line and corners again.'
-				: 'The viewport changed. Check the line and corners again before saving.';
+				? t('operator.calibration.zoom_changed')
+				: t('operator.calibration.viewport_changed');
 		}
 		viewport = next;
 		bounds = clampBounds(bounds.right > 0 ? bounds : initialBounds(next), next);
@@ -127,9 +128,9 @@
 			if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
 				await document.documentElement.requestFullscreen();
 			}
-			fullscreenMessage = document.fullscreenElement ? 'Fullscreen active.' : 'Fullscreen is unavailable; calibrating this visible viewport.';
+			fullscreenMessage = document.fullscreenElement ? t('operator.calibration.fullscreen_active') : t('operator.calibration.fullscreen_unavailable');
 		} catch {
-			fullscreenMessage = 'Fullscreen was unavailable; calibrating this visible viewport.';
+			fullscreenMessage = t('operator.calibration.fullscreen_unavailable');
 		}
 		refreshViewport();
 	}
@@ -137,8 +138,8 @@
 	async function detectDisplays(): Promise<void> {
 		const detected = await detectDisplayFingerprint();
 		detectionMessage = detected.screenId
-			? 'Display hint detected. It will be used with the measured screen dimensions.'
-			: 'This browser does not expose a display hint. Use the named profile and visible dimensions.';
+			? t('operator.calibration.hint_detected')
+			: t('operator.calibration.hint_unavailable');
 	}
 
 	function setLineWidth(value: number): void {
@@ -240,10 +241,10 @@
 			viewport.scale === 1;
 		if (!valid) {
 			validationMessage = label.trim().length === 0
-				? 'Enter a name for this display.'
+				? t('operator.calibration.name_required')
 				: viewport.scale !== 1
-					? 'Reset browser or touch zoom to 100% before saving.'
-					: 'Adjust the calibration line and visible corners before saving.';
+					? t('operator.calibration.zoom_reset')
+					: t('operator.calibration.adjust_first');
 			return;
 		}
 		validationMessage = '';
@@ -262,42 +263,42 @@
 
 <div class="calibration" role="dialog" aria-modal="true" aria-labelledby="calibration-title" data-testid="display-calibration">
 	<section class="calibration-panel top-panel" data-testid="calibration-top-panel">
-		<h1 id="calibration-title">Display calibration</h1>
-		<p>Operator setup: use a physical ruler. This overlay records the usable visible area for this display.</p>
+		<h1 id="calibration-title">{t('operator.calibration.title')}</h1>
+		<p>{t('operator.calibration.intro')}</p>
 		<div class="controls">
 			<label>
-				Display name
-				<input data-testid="display-label" type="text" bind:value={label} maxlength="80" placeholder="Room 2 — Dell P2422H, brightness 100 %" />
+				{t('operator.calibration.name')}
+				<input data-testid="display-label" type="text" bind:value={label} maxlength="80" placeholder={t('operator.calibration.name_example')} />
 			</label>
-			<button type="button" class="secondary" data-testid="fullscreen-button" onclick={enterFullscreen}>Use fullscreen</button>
-			<button type="button" class="secondary" data-testid="detect-displays" onclick={detectDisplays}>Detect displays</button>
+			<button type="button" class="secondary" data-testid="fullscreen-button" onclick={enterFullscreen}>{t('operator.calibration.use_fullscreen')}</button>
+			<button type="button" class="secondary" data-testid="detect-displays" onclick={detectDisplays}>{t('operator.calibration.detect')}</button>
 		</div>
 		{#if fullscreenMessage}<p class="status" role="status">{fullscreenMessage}</p>{/if}
 		{#if detectionMessage}<p class="status" role="status">{detectionMessage}</p>{/if}
 	</section>
 
 	<section class="calibration-panel bottom-panel" data-testid="calibration-bottom-panel">
-		<p class="instruction">Adjust the centred 15 cm line until it matches the ruler. Use the slider, fine buttons, or drag either endpoint.</p>
-		<div class="line-controls" aria-label="15 centimetre calibration line">
-			<button type="button" class="secondary fine" onclick={() => setLineWidth(linePx - 1)} aria-label="Shorten calibration line by one pixel">−</button>
-			<input data-testid="ruler-slider" type="range" min={MIN_LINE_PX} max={maxLinePx} step="1" value={linePx} oninput={(event) => setLineWidth(Number(event.currentTarget.value))} aria-label="Calibration line length in pixels" />
-			<button type="button" class="secondary fine" onclick={() => setLineWidth(linePx + 1)} aria-label="Lengthen calibration line by one pixel">+</button>
-			<span>{Math.round(linePx)} px for 150 mm</span>
+		<p class="instruction">{t('operator.calibration.line_instruction')}</p>
+		<div class="line-controls" aria-label={t('operator.calibration.line_group')}>
+			<button type="button" class="secondary fine" onclick={() => setLineWidth(linePx - 1)} aria-label={t('operator.calibration.shorten')}>−</button>
+			<input data-testid="ruler-slider" type="range" min={MIN_LINE_PX} max={maxLinePx} step="1" value={linePx} oninput={(event) => setLineWidth(Number(event.currentTarget.value))} aria-label={t('operator.calibration.line_length')} />
+			<button type="button" class="secondary fine" onclick={() => setLineWidth(linePx + 1)} aria-label={t('operator.calibration.lengthen')}>+</button>
+			<span>{t('operator.calibration.line_px', { px: Math.round(linePx) })}</span>
 		</div>
-		<p class="instruction">Move each corner until its marker is fully visible at the usable screen edge. The rectangle remains axis aligned. Arrow keys move the focused marker; hold Shift for 10 px.</p>
-		<p class="preview">Usable area: {physicalWidthCm.toFixed(1)} × {physicalHeightCm.toFixed(1)} cm ({Math.round(boundWidth)} × {Math.round(boundHeight)} CSS px)</p>
+		<p class="instruction">{t('operator.calibration.corner_instruction')}</p>
+		<p class="preview">{t('operator.calibration.usable_area', { w: physicalWidthCm.toFixed(1), h: physicalHeightCm.toFixed(1), pw: Math.round(boundWidth), ph: Math.round(boundHeight) })}</p>
 		{#if validationMessage}<p class="error" role="alert">{validationMessage}</p>{/if}
 		<div class="actions">
-			<button type="button" class="secondary" data-testid="cancel-calibration" onclick={oncancel}>Cancel</button>
-			<button type="button" data-testid="save-calibration" onclick={complete} disabled={geometryChanged || viewport.cssWidth <= 0}>Save calibration</button>
+			<button type="button" class="secondary" data-testid="cancel-calibration" onclick={oncancel}>{t('common.cancel')}</button>
+			<button type="button" data-testid="save-calibration" onclick={complete} disabled={geometryChanged || viewport.cssWidth <= 0}>{t('operator.calibration.save')}</button>
 		</div>
 	</section>
 
-	<div class="calibration-stage" aria-label="Calibration markers">
+	<div class="calibration-stage" aria-label={t('operator.calibration.markers')}>
 		<div class="ruler-line" data-testid="calibration-ruler" style={`width:${linePx}px`}>
-			<button type="button" class="line-handle left" onpointerdown={beginLineDrag} onpointermove={updateLineFromPointer} onpointerup={endLineDrag} onpointercancel={endLineDrag} aria-label="Drag left endpoint"></button>
-			<div class="line-label">15 cm</div>
-			<button type="button" class="line-handle right" onpointerdown={beginLineDrag} onpointermove={updateLineFromPointer} onpointerup={endLineDrag} onpointercancel={endLineDrag} aria-label="Drag right endpoint"></button>
+			<button type="button" class="line-handle left" onpointerdown={beginLineDrag} onpointermove={updateLineFromPointer} onpointerup={endLineDrag} onpointercancel={endLineDrag} aria-label={t('operator.calibration.drag_left')}></button>
+			<div class="line-label">{t('operator.calibration.line_label')}</div>
+			<button type="button" class="line-handle right" onpointerdown={beginLineDrag} onpointermove={updateLineFromPointer} onpointerup={endLineDrag} onpointercancel={endLineDrag} aria-label={t('operator.calibration.drag_right')}></button>
 		</div>
 		<div class="bounds-rectangle" style={`left:${bounds.left}px;top:${bounds.top}px;width:${boundWidth}px;height:${boundHeight}px`}></div>
 		{#each [
@@ -310,7 +311,7 @@
 				type="button"
 				class="corner-marker {corner}"
 				style={`left:${x}px;top:${y}px`}
-				aria-label={`Move ${corner} corner`}
+				aria-label={t(`operator.calibration.corner_${corner}`)}
 				onpointerdown={(event) => beginCornerDrag(event, corner as Corner)}
 				onkeydown={(event) => handleCornerKey(event, corner as Corner)}
 			></button>

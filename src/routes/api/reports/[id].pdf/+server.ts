@@ -1,9 +1,9 @@
 /** GET /api/reports/[id].pdf — server-rendered patient report (site-scoped, same rule as /api/tests/[id]). */
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { testAccess } from '$lib/server/auth/scope';
-import { renderReportPdf } from '$lib/server/report/pdf';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { testAccess } from '#lib/server/auth/scope.js';
+import { renderReportPdf } from '#lib/server/report/pdf.js';
+import { errorJson } from '#lib/server/http.js';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	const repos = getRepos();

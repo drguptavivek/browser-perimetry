@@ -387,18 +387,6 @@ th {
 	font-size: 0.95rem;
 }
 
-/* Keypad */
-
-.keypad {
-	display: grid;
-	grid-template-columns: repeat(3, var(--target));
-	gap: var(--space-2);
-}
-
-.keypad button {
-	padding: 0;
-}
-
 /* Toast */
 
 .toast-stack {

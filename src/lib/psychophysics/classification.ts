@@ -3,6 +3,8 @@
  * Everything is derived from raw presentation rows plus test metadata so the server can reprocess
  * any test under a different config version without touching the original result.
  */
+import en from '../i18n/en.json';
+import { englishText, type Message } from './messages';
 import type { ConfigBundle } from './config';
 import { DEFAULT_CONFIG } from './config';
 import { blindSpotAdjacentIds, hemifieldOf, neighbourIds } from './grid';
@@ -396,29 +398,26 @@ export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG)
 	return 'GREEN';
 }
 
-export const TIER_ACTION: Record<Tier, string> = {
-	RED: 'Refer within 2 weeks',
-	AMBER: 'Routine referral',
-	GREEN: 'No field-based priority',
-	RETEST: 'Repeat test'
-};
+export const TIER_ACTION: Record<Tier, string> = en.clinical.action;
 
-/** Action sentence, with the gross-field wording when the demonstration failed. */
-export function actionSentence(tier: Tier, abortReason: AbortReason | null, grossField: GrossFieldStatus | null, anchorStatus?: AnchorStatus | null): string {
+/** Action sentence as a translation key, with the gross-field wording when the demonstration failed. */
+export function actionMessage(tier: Tier, abortReason: AbortReason | null, grossField: GrossFieldStatus | null, anchorStatus?: AnchorStatus | null): Message {
+	const severe = grossField === 'severe_loss';
 	if (abortReason === 'demo_failed') {
-		if (grossField === 'severe_loss' && tier === 'RED') return 'Refer within 2 weeks (severe loss suspected; demonstration not completed)';
-		if (grossField === 'severe_loss') return 'Gross loss pattern is unreliable. Repeat assessment';
-		return 'Repeat demonstration once today; if it fails again, treat as possible severe loss and refer for formal perimetry';
+		if (severe && tier === 'RED') return { key: 'clinical.action_detail.demo_severe' };
+		return { key: severe ? 'clinical.action_detail.demo_unreliable' : 'clinical.action_detail.demo_repeat' };
 	}
-	if (abortReason === 'gross_recheck') {
-		if (tier === 'RED') return 'Refer within 2 weeks (severe loss suspected; gross recheck)';
-		return 'Gross field recheck did not establish a normal standard field. Repeat test';
-	}
-	if (abortReason) return `Test not completed (${abortReason.replace('_', ' ')}). Repeat test`;
+	if (abortReason === 'gross_recheck') return { key: tier === 'RED' ? 'clinical.action_detail.recheck_severe' : 'clinical.action_detail.recheck_repeat' };
+	if (abortReason) return { key: 'clinical.action_detail.not_completed', terms: { reason: abortReason } };
 	// A persistently high anchor (high on the repeat as well) means the field was screened near the panel's
 	// maximum: a GREEN then says only that dense loss was not found.
-	if (tier === 'GREEN' && anchorStatus === 'high') return `${TIER_ACTION[tier]} (central sensitivity reduced; screened near maximum brightness, moderate loss not excluded)`;
-	return TIER_ACTION[tier];
+	if (tier === 'GREEN' && anchorStatus === 'high') return { key: 'clinical.action_detail.green_anchor_high' };
+	return { key: `clinical.action.${tier}` };
+}
+
+/** English action sentence (PDF report). */
+export function actionSentence(...args: Parameters<typeof actionMessage>): string {
+	return englishText([actionMessage(...args)]);
 }
 
 export interface ComputedResult {

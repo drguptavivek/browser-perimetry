@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { sveltekit } from '@sveltejs/kit/vite';
-import { SvelteKitPWA } from '@vite-pwa/sveltekit';
+import adapter from '@sveltejs/adapter-node';
+import { withPwa } from '@vite-pwa/sveltekit';
 import { defineConfig } from 'vite';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string };
 
+/** Offline navigation to a page never opened online: every route is client-only, so the home shell can render it. */
+const offlineShell = { handlerDidError: async () => caches.match('/', { cacheName: 'pages' }) };
+
 export default defineConfig({
 	plugins: [
-		sveltekit(),
-		SvelteKitPWA({
+		// Absolute asset URLs let the cached '/' shell stand in for any route while offline (see handlerDidError).
+		withPwa({ adapter: adapter({ out: 'build' }), paths: { relative: false } }, {
 			registerType: 'autoUpdate',
 			manifest: {
 				name: 'Perimetry Screening',
@@ -24,7 +27,9 @@ export default defineConfig({
 					{ src: '/icons/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
 				]
 			},
-			workbox: {
+			generateSW: {
+				// No page is prerendered, so the integration's default prerendered glob matches nothing.
+				globStrict: false,
 				// adapter-node serves the HTML shell dynamically, so there is no static fallback page to precache.
 				// Navigations are cached at runtime instead: once a page has been loaded online through the
 				// service worker, a reload while offline is served from that cache (the app itself is client-only).
@@ -39,7 +44,7 @@ export default defineConfig({
 					{
 						urlPattern: ({ request }) => request.mode === 'navigate',
 						handler: 'NetworkFirst',
-						options: { cacheName: 'pages', networkTimeoutSeconds: 4, expiration: { maxEntries: 50 } }
+						options: { cacheName: 'pages', networkTimeoutSeconds: 4, expiration: { maxEntries: 50 }, plugins: [offlineShell] }
 					}
 				]
 			}

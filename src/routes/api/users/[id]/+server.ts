@@ -3,14 +3,13 @@
  * the deactivation/revocation path: `/api/sync` starts reporting the id in `revokedUserIds` for
  * every device at that site on its next push.
  */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import type { Role } from '$lib/domain';
-import { getRepos } from '$lib/db';
-import { hashPassword } from '$lib/server/auth/local';
-import { toPublicUser } from '$lib/server/auth/publicUser';
-import { isBoolean, isNonEmptyString, isObject, isOneOf, optional } from '$lib/server/validation';
-import { errorJson } from '$lib/server/http';
+import type { Role } from '#lib/domain.js';
+import { getRepos } from '#lib/db/index.js';
+import { hashPassword } from '#lib/server/auth/local.js';
+import { toPublicUser } from '#lib/server/auth/publicUser.js';
+import { isBoolean, isNonEmptyString, isObject, isOneOf, optional } from '#lib/server/validation.js';
+import { errorJson } from '#lib/server/http.js';
 
 const ROLES: readonly Role[] = ['technician', 'supervisor', 'admin'];
 
@@ -40,5 +39,5 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
 	});
 
 	const updated = await repos.users.byId(params.id);
-	return json({ user: toPublicUser(updated!) });
+	return Response.json({ user: toPublicUser(updated!) });
 };

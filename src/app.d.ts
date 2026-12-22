@@ -1,6 +1,6 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
-import type { UserRecord } from '$lib/domain';
+import type { UserRecord } from '#lib/domain.js';
 
 declare global {
 	namespace App {

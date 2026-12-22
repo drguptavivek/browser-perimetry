@@ -196,4 +196,6 @@ point_result OK / presentation OK / session_check OK
 | M9 large bundles | fixed | chunked child inserts inside one transaction; 20,000-presentation round trips and later-chunk rollback tested on SQLite and PostgreSQL; production HTTP limit raised to 32 MB |
 | M20 online patient search | fixed | site-scoped server search/detail merged with local records; selected remote patients cached without enqueue; cross-site cached reports denied |
 | Export truncation/order (follow-up review) | fixed | uncapped export-specific test selection, deterministic ordering for tests, children, session checks and devices; more than 1,000 matching tests verified |
-| M2, M17, M19, remaining LOW | open | byte-deterministic PDF, remaining stale-async loaders, operator localisation and historical LOW items remain outside the six-finding hardening pass |
+| M19 | closed locally | 2026-12-22: every operator string is in `en`/`hi`/`mr` and `t()` follows the locale switcher live; blind back-translation in `docs/translation-review.md`. Clinical read of the Hindi and Marathi text still pending; the PDF stays English |
+| L19 (`Keypad.svelte`) | closed locally | unused component deleted 2026-12-22 |
+| M2, M17, remaining LOW | open | byte-deterministic PDF, remaining stale-async loaders and historical LOW items remain outside the six-finding hardening pass |

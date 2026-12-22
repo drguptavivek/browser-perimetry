@@ -15,39 +15,40 @@
 	import { page } from '$app/state';
 	import { ulid } from 'ulid';
 
-	import { createFullscreenController, type FullscreenController } from '$lib/canvas/fullscreen';
-	import { CanvasPresenter, type PresenterState } from '$lib/canvas/presenter';
-	import { measureRefreshHz } from '$lib/canvas/timing';
-	import { t } from '$lib/i18n';
-	import { speak } from '$lib/i18n/audio';
-	import { currentUser } from '$lib/offline/auth';
-	import { getDevice, getKv, latestSessionCheckForDevice, setKv, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '$lib/offline/store';
-	import { syncNow } from '$lib/offline/sync';
+	import { createFullscreenController, type FullscreenController } from '#lib/canvas/fullscreen.js';
+	import { CanvasPresenter, type PresenterState } from '#lib/canvas/presenter.js';
+	import { measureRefreshHz } from '#lib/canvas/timing.js';
+	import { t, tMessages } from '#lib/i18n/index.js';
+	import type { Message } from '#lib/i18n/format.js';
+	import { speak } from '#lib/i18n/audio.js';
+	import { currentUser } from '#lib/offline/auth.js';
+	import { getDevice, getKv, latestSessionCheckForDevice, setKv, getPatient, listTestsForPatient, saveDevice, saveSessionCheck, saveTestBundle } from '#lib/offline/store.js';
+	import { syncNow } from '#lib/offline/sync.js';
 
-	import { actionSentence } from '$lib/psychophysics/classification';
-	import { interpretField } from '$lib/psychophysics/interpretation';
-	import { computeGeometry, computeCalibratedGeometry, type ScreenGeometry } from '$lib/psychophysics/geometry';
-	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
-	import { hillDelta } from '$lib/psychophysics/screening';
-	import { planDisplayGeometry } from '$lib/psychophysics/setup';
-	import DisplayCalibrationEditor from '$lib/calibration/DisplayCalibration.svelte';
-	import { currentDisplayFingerprint, refreshDisplayFingerprint, findMatchingProfile, loadDisplayProfiles, sameDisplay, saveDisplayProfile } from '$lib/calibration/profiles';
-	import type { DisplayCalibration } from '$lib/calibration/types';
-	import { expectedBlindSpot, fitGridToScreen, gridForVariant, type GridFit } from '$lib/psychophysics/grid';
-	import { grossCheckPoints, screeningLevelsFromPresentations, type GrossCheckPoint, type PointLevel } from '$lib/psychophysics/indices';
-	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '$lib/psychophysics/luminance';
-	import { createRng, randomSeed } from '$lib/psychophysics/rng';
-	import { TestRunner } from '$lib/psychophysics/runner';
-	import { FIELDS, thresholdMap } from '$lib/psychophysics/fixtures/fields';
-	import { SimulatedObserver } from '$lib/psychophysics/simulation/observer';
-	import { PERSONAS, type PersonaName } from '$lib/psychophysics/simulation/personas';
-	import GammaPatch from '$lib/canvas/GammaPatch.svelte';
-	import { randomNoiseField, type FieldName } from '$lib/psychophysics/fixtures/fields';
-	import FieldSummary, { type FieldSummaryResult } from '$lib/components/FieldSummary.svelte';
-	import MapLegend from '$lib/components/MapLegend.svelte';
-	import PointMap from '$lib/components/PointMap.svelte';
-	import TierBadge from '$lib/components/TierBadge.svelte';
-	import type { Eye, TestResult, Trial } from '$lib/psychophysics/types';
+	import { actionMessage } from '#lib/psychophysics/classification.js';
+	import { interpretField } from '#lib/psychophysics/interpretation.js';
+	import { computeGeometry, computeCalibratedGeometry, type ScreenGeometry } from '#lib/psychophysics/geometry.js';
+	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
+	import { hillDelta } from '#lib/psychophysics/screening.js';
+	import { planDisplayGeometry } from '#lib/psychophysics/setup.js';
+	import DisplayCalibrationEditor from '#lib/calibration/DisplayCalibration.svelte';
+	import { currentDisplayFingerprint, refreshDisplayFingerprint, findMatchingProfile, loadDisplayProfiles, sameDisplay, saveDisplayProfile } from '#lib/calibration/profiles.js';
+	import type { DisplayCalibration } from '#lib/calibration/types.js';
+	import { expectedBlindSpot, fitGridToScreen, gridForVariant, type GridFit } from '#lib/psychophysics/grid.js';
+	import { grossCheckPoints, screeningLevelsFromPresentations, type GrossCheckPoint, type PointLevel } from '#lib/psychophysics/indices.js';
+	import { BACKGROUND_FRACTION, C_MAX_DEVICE, encode8, estimateGamma, type GammaEstimate } from '#lib/psychophysics/luminance.js';
+	import { createRng, randomSeed } from '#lib/psychophysics/rng.js';
+	import { TestRunner } from '#lib/psychophysics/runner.js';
+	import { FIELDS, thresholdMap } from '#lib/psychophysics/fixtures/fields.js';
+	import { SimulatedObserver } from '#lib/psychophysics/simulation/observer.js';
+	import { PERSONAS, type PersonaName } from '#lib/psychophysics/simulation/personas.js';
+	import GammaPatch from '#lib/canvas/GammaPatch.svelte';
+	import { randomNoiseField, type FieldName } from '#lib/psychophysics/fixtures/fields.js';
+	import FieldSummary, { type FieldSummaryResult } from '#lib/components/FieldSummary.svelte';
+	import MapLegend from '#lib/components/MapLegend.svelte';
+	import PointMap from '#lib/components/PointMap.svelte';
+	import TierBadge from '#lib/components/TierBadge.svelte';
+	import type { Eye, TestResult, Trial } from '#lib/psychophysics/types.js';
 
 	import type {
 		DeviceRecord,
@@ -59,7 +60,7 @@
 		SpuriousResponseRow,
 		TestBundle,
 		TestRecord
-	} from '$lib/domain';
+	} from '#lib/domain.js';
 
 	import type { PageData } from './$types';
 
@@ -91,9 +92,9 @@
 	const say = (key: string): Promise<void> => (simFast ? Promise.resolve() : speak(key));
 
 	function goStep(next: Step): void {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('step', next);
-		void goto(`${url.pathname}${url.search}`, { keepFocus: true, noScroll: true });
+		void goto(`${url.pathname}${url.search}`, { reset: false });
 	}
 
 	// -- patient + operator --
@@ -269,7 +270,7 @@
 			gammaResult = null; gammaStage = '50'; gammaSource = 'measured';
 			gammaAttempt = 1; gammaBlocked = false;
 			if (step === 'run') { sessionCheck = null; goStep('check'); }
-		} catch (error) { setupError = error instanceof Error ? error.message : 'Could not save calibration'; }
+		} catch (error) { setupError = error instanceof Error ? error.message : t('operator.session.calibration_save_failed'); }
 	}
 
 	async function chooseDisplay(id: string): Promise<void> {
@@ -294,12 +295,12 @@
 			centred = computeCalibratedGeometry({ cssWidth: window.innerWidth, cssHeight: window.innerHeight, dpr: window.devicePixelRatio || 1, pxPerMm: density, boundsPx: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } });
 		} else {
 			if (!calibration || !sameDisplay(calibration, currentDisplayFingerprint())) {
-				setupError = 'The display setup changed. Calibrate or select this display.';
+				setupError = t('operator.session.display_changed');
 				return false;
 			}
 			const v = calibration.viewport;
 			if (live && (v.cssWidth !== window.innerWidth || v.cssHeight !== window.innerHeight || v.dpr !== window.devicePixelRatio || (window.visualViewport?.scale ?? 1) !== 1)) {
-				setupError = 'The usable screen area or zoom changed. Update this display calibration.';
+				setupError = t('operator.session.area_changed');
 				return false;
 			}
 			centred = computeCalibratedGeometry({ ...v, pxPerMm: calibration.pxPerMm, boundsPx: calibration.boundsPx });
@@ -308,7 +309,7 @@
 		geom = plan.geom; gridFit = plan.fit; grossDrawable = plan.grossDrawable;
 		gridTooSmall = gridFit.points.length < MIN_GRID_POINTS;
 		if (gridTooSmall) { setupError = t('operator.check.grid_too_small'); return false; }
-		if (repeatOfTestId && !grossDrawable) { setupError = 'The full gross-check grid does not fit this display. Use a larger display for recovery.'; return false; }
+		if (repeatOfTestId && !grossDrawable) { setupError = t('operator.session.gross_grid_too_small'); return false; }
 		return true;
 	}
 
@@ -382,7 +383,7 @@
 	 * step's dB-equivalent numbers mode and `FieldSummary`'s deviation index (see `indices.ts`). */
 	let resultLevels = $state<Map<string, PointLevel>>(new Map());
 	let resultGross = $state<GrossCheckPoint[]>([]);
-	let resultInterpretation = $state('');
+	let resultInterpretation = $state<Message[]>([]);
 	let resultDurationS = $state<number | undefined>(undefined);
 	let mapMode = $state<'symbols' | 'numbers'>('symbols');
 
@@ -502,7 +503,8 @@
 			grossDrawable,
 			startWithGross: repeatOfTestId !== null,
 			gamma: sessionCheck.gammaUsed,
-			seed: randomSeed()
+			// An explicit sim seed fixes the trial order too; +1 keeps it from sharing the observer's random stream.
+			seed: simMode && page.url.searchParams.has('seed') ? simScenario.seed + 1 : randomSeed()
 		});
 
 		const sim = simMode ? setupSimulation(runner, eye, patient.age) : null;
@@ -615,7 +617,7 @@
 		resultEye = eye;
 		resultLevels = screeningLevelsFromPresentations(runner.presentations);
 		resultGross = grossCheckPoints(runner.presentations);
-		resultInterpretation = interpretField({ eye, points: runner.opts.points, results: r.points, clusters: r.clusters, presentations: runner.presentations, abortReason: r.abortReason, anchorStatus: r.anchorStatus }).summary;
+		resultInterpretation = interpretField({ eye, points: runner.opts.points, results: r.points, clusters: r.clusters, presentations: runner.presentations, abortReason: r.abortReason, anchorStatus: r.anchorStatus }).messages;
 		const completedAt = new Date().toISOString();
 		const durationS = (new Date(completedAt).getTime() - new Date(sessionStartedAt).getTime()) / 1000;
 		resultDurationS = durationS;
@@ -695,7 +697,7 @@
 		const bundle: TestBundle = { test, presentations, pointResults, spurious };
 		// Geometry is reactive page state; IndexedDB requires plain structured-cloneable values.
 		try { await saveTestBundle($state.snapshot(bundle)); } catch (error) {
-			saveError = error instanceof Error ? error.message : 'Unable to save the test';
+			saveError = error instanceof Error ? error.message : t('operator.session.save_failed');
 			finishing = false;
 			return;
 		}
@@ -786,37 +788,37 @@
 
 </script>
 
-{#if saveError}<div class="save-error" role="alert">Test not saved: {saveError}<button type="button" onclick={() => void finishTest()}>Retry saving</button></div>{/if}
+{#if saveError}<div class="save-error" role="alert">{t('operator.session.not_saved', { message: saveError })}<button type="button" onclick={() => void finishTest()}>{t('operator.session.retry_saving')}</button></div>{/if}
 {#if editingCalibration}
 	<DisplayCalibrationEditor initial={editingProfile} oncomplete={(profile) => void acceptCalibration(profile)} oncancel={() => (editingCalibration = false)} />
 {/if}
 {#if loadingPatient}
 	<p class="wizard-status">{t('common.loading')}</p>
 {:else if !patient}
-	<p class="wizard-status">Patient not found.</p>
+	<p class="wizard-status">{t('op.patient.notFound')}</p>
 {:else if step === 'eye'}
 	<section class="wizard-step">
 		<h1>{t('operator.eye.title')}</h1>
 		<p>{t('operator.eye.subtitle')}</p>
-		<p class="patient-summary">{patient.name} &middot; UHID {patient.uhid} &middot; {patient.age}y</p>
+		<p class="patient-summary">{patient.name} &middot; {t('op.patient.uhid')} {patient.uhid} &middot; {t('op.patient.ageYears', { age: patient.age })}</p>
 
 		<label class="control"><input type="checkbox" bind:checked={nearCorrection} /> {t('operator.eye.near_correction')}</label>
 
 		<fieldset>
-			<legend>Eye</legend>
+			<legend>{t('operator.session.eye')}</legend>
 			<label class="control"><input type="radio" name="eye" value="OD" bind:group={eye} /> {t('operator.eye.eye_od')}</label>
 			<label class="control"><input type="radio" name="eye" value="OS" bind:group={eye} /> {t('operator.eye.eye_os')}</label>
 		</fieldset>
 
-		<label class="control field">Test protocol
+		<label class="control field">{t('operator.session.protocol')}
 			<select data-testid="test-pattern" bind:value={selectedPattern}>
-				<option value="24-2">24-2 — primary protocol</option>
-				<option value="24-2-custom-central">24-2 + custom central points — additional research protocol</option>
+				<option value="24-2">{t('operator.session.protocol_primary')}</option>
+				<option value="24-2-custom-central">{t('operator.session.protocol_central')}</option>
 			</select>
 		</label>
-		<p class="hint">The additional central grid is provisional and is not the manufacturer's 24-2C pattern.</p>
+		<p class="hint">{t('operator.session.central_note')}</p>
 		<fieldset>
-			<legend>Fixation</legend>
+			<legend>{t('operator.session.fixation')}</legend>
 			<label class="control"
 				><input type="radio" name="fixation" value="standard" bind:group={fixationTarget} /> {t('operator.eye.fixation_standard')}</label
 			>
@@ -849,16 +851,16 @@
 		{/each}
 
 		<div class="check-block" data-testid="display-setup">
-			<h2>Display calibration</h2>
+			<h2>{t('operator.calibration.title')}</h2>
 			{#if calibration}
-				<p data-testid="saved-display">{calibration.label} · calibrated {calibration.calibratedAt.slice(0, 10)}. Reused automatically.</p>
-			{:else if setupReady}<p>Calibrate this display once using a ruler and the visible screen corners.</p>{/if}
+				<p data-testid="saved-display">{t('operator.session.saved_display_status', { label: calibration.label, date: calibration.calibratedAt.slice(0, 10) })}</p>
+			{:else if setupReady}<p>{t('operator.session.calibrate_once')}</p>{/if}
 			{#if displayProfiles.length}
-				<label>Saved display <select data-testid="display-profile" value={calibration?.id ?? ''} onchange={(e) => void chooseDisplay(e.currentTarget.value)}><option value="" disabled>Select display</option>{#each displayProfiles as profile (profile.id)}<option value={profile.id}>{profile.label}</option>{/each}</select></label>
+				<label>{t('operator.session.saved_display')} <select data-testid="display-profile" value={calibration?.id ?? ''} onchange={(e) => void chooseDisplay(e.currentTarget.value)}><option value="" disabled>{t('operator.session.select_display')}</option>{#each displayProfiles as profile (profile.id)}<option value={profile.id}>{profile.label}</option>{/each}</select></label>
 			{/if}
-			<button type="button" data-testid="calibrate-display" onclick={() => { editingProfile = calibration; editingCalibration = true; }}>{calibration ? 'Update calibration' : 'Calibrate display'}</button>
-			<button type="button" data-testid="change-display" onclick={() => { editingProfile = null; editingCalibration = true; }}>Add / change display</button>
-			<p class="hint">Use the same browser profile to share calibration across technician logins. If your browser cannot detect a monitor switch, use Change display.</p>
+			<button type="button" data-testid="calibrate-display" onclick={() => { editingProfile = calibration; editingCalibration = true; }}>{calibration ? t('operator.session.update_calibration') : t('operator.session.calibrate_display')}</button>
+			<button type="button" data-testid="change-display" onclick={() => { editingProfile = null; editingCalibration = true; }}>{t('operator.session.change_display')}</button>
+			<p class="hint">{t('operator.session.profile_note')}</p>
 			{#if setupError}<p class="error" role="alert">{setupError}</p>{/if}
 		</div>
 
@@ -890,9 +892,9 @@
 						/>
 					</label>
 					<div class="gamma-fine">
-						<button type="button" data-testid="gamma-minus" onclick={() => nudgeGamma(-0.002)} aria-label="darker">−</button>
+						<button type="button" data-testid="gamma-minus" onclick={() => nudgeGamma(-0.002)} aria-label={t('operator.session.darker')}>−</button>
 						<span>{currentGrey.toFixed(3)}</span>
-						<button type="button" data-testid="gamma-plus" onclick={() => nudgeGamma(0.002)} aria-label="lighter">+</button>
+						<button type="button" data-testid="gamma-plus" onclick={() => nudgeGamma(0.002)} aria-label={t('operator.session.lighter')}>+</button>
 					</div>
 					<p class="hint">{t('operator.check.gamma_hint')}</p>
 					{#if gammaResult?.rejection}
@@ -959,18 +961,18 @@
 		{#if !started}
 			<div class="setup-preview" data-testid="coverage-preview">
 				{#if gridFit && geom}
-					<p><strong>{gridFit.variant}</strong> · {gridFit.points.length} locations · {geom.widthMm.toFixed(0)} × {geom.heightMm.toFixed(0)} mm usable area</p>
+					<p><strong>{gridFit.variant}</strong> · {t('operator.session.coverage', { count: gridFit.points.length, w: geom.widthMm.toFixed(0), h: geom.heightMm.toFixed(0) })}</p>
 					{#if Math.abs(geom.gazeYawDeg) < 1e-6}
-						<p>Fixation centred (same delivered geometry on every panel size).</p>
+						<p>{t('operator.session.fixation_centred')}</p>
 					{:else}
-						<p>Stationary fixation offset: {Math.abs(geom.gazeYawDeg).toFixed(1)}° {eye === 'OD' ? 'left' : 'right'} of centre.</p>
+						<p>{t(eye === 'OD' ? 'operator.session.fixation_offset_left' : 'operator.session.fixation_offset_right', { degrees: Math.abs(geom.gazeYawDeg).toFixed(1) })}</p>
 					{/if}
-					<p>Position the tested eye {(DEFAULT_CONFIG.protocol.viewing_distance_mm / 10).toFixed(0)} cm (within ±{(DEFAULT_CONFIG.protocol.setup.viewing_distance_tolerance_mm / 10).toFixed(0)} cm) in front of the centre of the calibrated area. Keep the head still; look at the fixed target.</p>
-					{#if gridFit.omitted.length}<p class="warning">Reduced field. Omitted locations: {gridFit.omitted.join(', ')}. No conclusion about these locations.</p>{/if}
-					{#if !grossDrawable}<p>Full gross check does not fit; a failed demonstration will remain unresolved.</p>{/if}
+					<p>{t('operator.session.position_eye', { cm: (DEFAULT_CONFIG.protocol.viewing_distance_mm / 10).toFixed(0), tolerance: (DEFAULT_CONFIG.protocol.setup.viewing_distance_tolerance_mm / 10).toFixed(0) })}</p>
+					{#if gridFit.omitted.length}<p class="warning">{t('operator.session.reduced_field', { locations: gridFit.omitted.join(', ') })}</p>{/if}
+					{#if !grossDrawable}<p>{t('operator.session.gross_not_drawable')}</p>{/if}
 				{/if}
-				{#if repeatOfTestId}<p>Gross recovery: re-explain the task, check positioning and allow a rest before starting. Large stimuli cannot establish a normal standard field.</p>{/if}
-				{#if setupError}<p class="error" role="alert">{setupError}</p><button type="button" onclick={() => { started = false; goStep('check'); }}>Update display setup</button>{/if}
+				{#if repeatOfTestId}<p>{t('operator.session.recovery_intro')}</p>{/if}
+				{#if setupError}<p class="error" role="alert">{setupError}</p><button type="button" onclick={() => { started = false; goStep('check'); }}>{t('operator.session.update_setup')}</button>{/if}
 			</div>
 			<button type="button" class="overlay-button" data-testid="test-start" onclick={startTest}>
 				{t('operator.run.start')}
@@ -1031,7 +1033,7 @@
 		<section class="wizard-step result-step">
 			<h1>{t('operator.result.title')}</h1>
 			<TierBadge tier={result.tier} testid="result-tier" />
-			<p data-testid="result-action">{actionSentence(result.tier, result.abortReason, result.grossField, result.anchorStatus)}</p>
+			<p data-testid="result-action">{tMessages([actionMessage(result.tier, result.abortReason, result.grossField, result.anchorStatus)])}</p>
 
 			{#if result.abortReason === 'gross_recheck'}
 				<p class="warning">{t('operator.result.gross_recheck')} {result.grossField ? t(`operator.result.gross_field_${result.grossField}`) : ''}</p>
@@ -1069,21 +1071,21 @@
 				testid="result-point-map"
 			/>
 			<MapLegend gross={resultGross.length > 0} />
-			<p class="interpretation" data-testid="result-interpretation">{resultInterpretation}</p>
+			<p class="interpretation" data-testid="result-interpretation">{tMessages(resultInterpretation)}</p>
 
 			{#if resultSummaryWithGross}<FieldSummary result={resultSummaryWithGross} levels={resultLevels} durationS={resultDurationS} configVersion={result.configVersion} />{/if}
 
 			{#if !repeatOfTestId && !recoveryUsed && grossDrawable && (result.tier === 'RETEST' || result.tier === 'RED' || result.rangeLimited || result.anchorStatus === 'high')}
-				<button type="button" data-testid="gross-recovery" onclick={() => void startGrossRecovery()}>Rest, re-instruct and run one gross recovery check</button>
+				<button type="button" data-testid="gross-recovery" onclick={() => void startGrossRecovery()}>{t('operator.session.recovery_start')}</button>
 			{/if}
-			{#if repeatOfTestId}<p>Recovery attempt complete. Interpret alongside the original test; absent responses throughout remain unresolved and cannot exclude profound loss.</p>{/if}
+			{#if repeatOfTestId}<p>{t('operator.session.recovery_done')}</p>{/if}
 			<div class="actions">
 				<button type="button" data-testid="result-next-eye" onclick={continueOtherEye}>{t('operator.result.next_eye')}</button>
 				<button type="button" class="primary" data-testid="result-finish" onclick={() => goto('/')}>{t('operator.result.finish')}</button>
 			</div>
 		</section>
 	{:else}
-		<p class="wizard-status">No result to show for this session.</p>
+		<p class="wizard-status">{t('operator.session.no_result')}</p>
 	{/if}
 {/if}
 

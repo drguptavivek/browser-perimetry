@@ -6,11 +6,11 @@
 	 */
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { canStartNewPatient, getKv, searchPatients } from '$lib/offline/store';
-	import { tt } from '$lib/components/opStrings';
-	import BigButton from '$lib/components/BigButton.svelte';
-	import PatientCard from '$lib/components/PatientCard.svelte';
-	import type { PatientRecord } from '$lib/domain';
+	import { canStartNewPatient, getKv, searchPatients } from '#lib/offline/store.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import BigButton from '#lib/components/BigButton.svelte';
+	import PatientCard from '#lib/components/PatientCard.svelte';
+	import type { PatientRecord } from '#lib/domain.js';
 
 	interface LastSessionCheck {
 		timestamp?: string;

@@ -3,8 +3,8 @@
 	 * Fixation-loss / false-positive / false-negative counts with the same thresholds
 	 * `assessReliability()` uses, so a technician can see *why* a test was flagged unreliable.
 	 */
-	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
-	import { tt } from './opStrings';
+	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
+	import { t as tt } from '#lib/i18n/index.js';
 
 	let {
 		counts,
@@ -67,10 +67,10 @@
 		<thead>
 			<tr>
 				<th></th>
-				<th>Count</th>
-				<th>Total</th>
+				<th>{tt('op.reliability.count')}</th>
+				<th>{tt('op.reliability.total')}</th>
 				<th>%</th>
-				<th>Threshold</th>
+				<th>{tt('op.reliability.threshold')}</th>
 				<th></th>
 			</tr>
 		</thead>
@@ -80,13 +80,13 @@
 					<td>{row.label}</td>
 					<td>{row.count}</td>
 					<td>{row.total}</td>
-					<td>{row.total > 0 ? `${(fraction(row.count, row.total) * 100).toFixed(0)}%` : 'Not assessed'}</td>
+					<td>{row.total > 0 ? `${(fraction(row.count, row.total) * 100).toFixed(0)}%` : tt('operator.result.not_assessed')}</td>
 					<td>&le;{(row.threshold * 100).toFixed(0)}%</td>
 					<td>{row.flagged ? '⚠' : ''}</td>
 				</tr>
 			{/each}
 			<tr class={{ flagged: pausesFlagged }}>
-				<td>Pauses</td>
+				<td>{tt('op.reliability.pauses')}</td>
 				<td colspan="2">{pauses}</td>
 				<td></td>
 				<td>&lt;{maxPauses}</td>

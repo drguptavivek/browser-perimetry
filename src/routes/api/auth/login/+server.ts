@@ -4,14 +4,13 @@
  * §Auth model. Errors are deliberately generic ("Invalid credentials") regardless of whether the
  * username, password, or account status was the problem.
  */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { verifyPassword } from '$lib/server/auth/local';
-import { createUserSession, SESSION_COOKIE, sessionCookieOptions } from '$lib/server/auth/session';
-import { toPublicUser } from '$lib/server/auth/publicUser';
-import { errorJson } from '$lib/server/http';
-import { isObject, isNonEmptyString } from '$lib/server/validation';
+import { getRepos } from '#lib/db/index.js';
+import { verifyPassword } from '#lib/server/auth/local.js';
+import { createUserSession, SESSION_COOKIE, sessionCookieOptions } from '#lib/server/auth/session.js';
+import { toPublicUser } from '#lib/server/auth/publicUser.js';
+import { errorJson } from '#lib/server/http.js';
+import { isObject, isNonEmptyString } from '#lib/server/validation.js';
 
 export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	const body: unknown = await request.json().catch(() => null);
@@ -32,5 +31,5 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	// WebKit e2e run out at login.
 	cookies.set(SESSION_COOKIE, session.id, sessionCookieOptions(url.protocol === 'https:'));
 
-	return json({ user: toPublicUser(user), credentialCache: { passwordHash: user.passwordHash } });
+	return Response.json({ user: toPublicUser(user), credentialCache: { passwordHash: user.passwordHash } });
 };

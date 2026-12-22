@@ -1,9 +1,9 @@
 # Handoff
 
-**Next-session starting point:** public `main` is `57630c6`; the working tree carries the uncommitted
+**Next-session starting point:** public `main` is `57630c6`; the local branch `kit3-localisation` carries the unpushed
 **protocol 1.6.0** change described in section 11 (target hardware, 350 mm, 5 % background, FN +0.3 log,
 anchor rules, centred fixation) plus the CI fixes, section 12's data-durability/runtime hardening and
-section 13's dependency update. Section 10 records publication and the failed remote CI run; section 13 is
+section 13's dependency update. Section 10 records publication and the failed remote CI run; section 14 is
 the latest engineering state and lists what is waiting on the owner.
 Sections 1–8 are historical baseline notes, with section 6 reconciled against the latest fixes.
 
@@ -129,7 +129,8 @@ Audit numbers refer to `docs/glm_adit.md`; keep its disposition table current wh
 6. **`.env.example`** could not be written by the automated session (permission rule on `.env*`). The
    intended content is in section 7; create the file by hand.
 7. **Recorded audio** for the patient instructions under `static/audio/<locale>/<key>.mp3`; the app
-   falls back to speech synthesis today. Hindi and Marathi strings need a clinical read.
+   falls back to speech synthesis today. Hindi and Marathi strings, now covering the operator
+   screens too, need a clinical read: `docs/translation-review.md`.
 8. **Validation** (`docs/validation-plan.md`): the normative study that replaces the placeholder hill
    table, the agreement study against Humphrey, and the manual platform sign-off in
    `docs/platform-matrix.md`, none of which has started.
@@ -173,10 +174,8 @@ PUBLIC_APP_NAME=Perimetry
 
 ## 8. Gotchas
 
-- **Playwright browsers are never downloaded.** `@playwright/test` is pinned to exactly 1.60.0, which
-  needs chromium-1223, firefox-1522 and webkit-2287. On 2026-12-22 those builds were no longer in
-  `~/Library/Caches/ms-playwright`; only `chromium_headless_shell-1187` was. Plain `npm run test:e2e`
-  therefore does not start on this machine. Section 13 has the Chromium workaround.
+- **Playwright** is pinned to exactly 1.66.1. Its three browser builds are in `~/Library/Caches/ms-playwright`
+  (the owner approved the download on 2026-12-22). Ask before downloading others.
 - **Full screen** must come from a real click and may neither succeed nor fail inside embedded browsers.
   The start button races the request against a 1.5 s timeout and offers retry or continue.
 - **Geometry** comes from the saved 150 mm ruler and visible-corner calibration; stimuli are rendered for 350 mm (±30 mm tolerance documented in `docs/protocol.md` §1.1), fixation is centred, and nothing is drawn within 5 mm of the calibrated edge. A viewport, zoom, DPR or detected display change stops acquisition; it never silently rescales. Use Change display when the browser cannot distinguish identical monitors.
@@ -416,6 +415,7 @@ Known environment limitation: cached Playwright WebKit fails an offline navigati
 `WebKit encountered an internal error`. The same failure was reproduced in a standalone HTTP page
 whose service worker directly returns static HTML, with no application code or database. The offline
 test remains enabled; this is not represented as a passing WebKit offline/platform sign-off.
+*Resolved 2026-12-22, see section 14: the offline spec passes in WebKit.*
 
 No commit or push was made, so remote CI was not rerun. Docker execution was unavailable locally.
 Operator localisation, recorded audio, real-eye repeatability and clinical/platform sign-off remain separate.
@@ -461,14 +461,52 @@ config that imports `playwright.config.ts` and overrides:
 This pairs Playwright 1.60.0 with an older Chromium than it was built for, so it does not replace a run on the
 matching builds.
 
+Both owner decisions from this section (SvelteKit 3, Playwright browsers) were taken the same day; see section 14.
+
+## 14. SvelteKit 3, Playwright 1.66.1, Hindi and Marathi operator screens (2026-12-22)
+
+### Changed
+
+- **SvelteKit 3.6**, adapter-node 6, `@vite-pwa/sveltekit` 2. `svelte.config.js` is gone; the configuration is in
+  `vite.config.ts` through `withPwa`. Imports use `#lib/....js` instead of `$lib`. Node 22.17 or later is needed.
+- **Playwright 1.66.1** with matching Chromium, Firefox and WebKit builds.
+- **Every operator string** is in `en.json`, `hi.json` and `mr.json`. `t()` is reactive, so the language switcher
+  changes the open screen at once. The engine returns its action and interpretation sentences as translation keys
+  plus values (`actionMessage()`, `Interpretation.messages`); English text comes from `en.json` through
+  `psychophysics/messages.ts` and is unchanged. No protocol constant or classification rule changed.
+- **Back-translation** of all strings by separate blind AI translators, compared with the English and corrected:
+  `docs/translation-review.md`. This is not the clinical read; `_meta.reviewed` is still `false`.
+- **Offline bug fixed.** Opening a page offline that had never been opened online failed in Chromium and WebKit. The
+  service worker now answers with the cached home shell, and asset URLs are absolute so that shell works at any depth.
+- `randomisation.spec.ts`: catch-trial rate bounds widened to about three standard errors, because the old ones
+  failed by chance. The strict check stays in `scheduler.test.ts`.
+- Removed: unused `Keypad.svelte`, `opStrings.ts` and 18 unused strings.
+
+### Stays in English
+
+The PDF report, and raw error text from the server or the browser.
+
+### Verification
+
+Run on 2026-12-23 against the final build.
+
+| Check | Result |
+|---|---|
+| `npm run check` | 1027 files, 0 errors, 0 warnings |
+| `npm test` | 276 passed, 4 skipped |
+| End to end, Chromium, Firefox and WebKit (without `samples` and headed `timing`) | 45 passed, 30 skipped, 0 failed |
+| `npm run samples` | passed |
+| Simulated test in Hindi and in Marathi, screenshots of the result screen looked at | complete, no page errors |
+
+The run before this one had one failure: `hemianopia-typical` ended RETEST where the test accepts only RED. The
+page fixed the simulated patient by the URL seed but drew the trial order at random, and
+`docs/simulation-report.md` gives RETEST in 9 % of such runs. An explicit `seed=` in sim mode now fixes the trial
+order as well, so the scenario suite repeats exactly. Production runs stay random.
+
+Not run: the PostgreSQL tests, headed `timing`, remote CI.
+
 ### Open
 
-1. **Owner decision: SvelteKit 2 to 3.** The build still prints `{@const}` deprecation warnings from the
-   `root.svelte` that SvelteKit 2 generates. `npm audit` reports 12 vulnerabilities (1 high, 9 moderate, 2 low)
-   and flags SvelteKit up to 3.1.0; the latest is 3.6.0. The upgrade is untested. The app is not deployed, so
-   backward compatibility is not a constraint.
-2. **Owner decision: Playwright browsers.** Either restore the 1.60.0 builds, or allow the download for 1.66.1
-   and take that bump. Until then Firefox and WebKit cannot be tested on this machine.
-3. Deprecated transitive packages remain: `glob` 11 through `@vite-pwa/sveltekit`, and two `@esbuild-kit`
-   packages through `drizzle-kit`.
-4. The commit and the remote CI run are still pending, as in section 11.
+1. Clinical read of the Hindi and Marathi text, then set `_meta.reviewed`.
+2. Push and the remote CI run.
+3. `npm audit` reports 4 moderate findings, all through `drizzle-kit`, a development tool.

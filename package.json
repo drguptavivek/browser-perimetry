@@ -3,6 +3,9 @@
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
@@ -24,14 +27,14 @@
 		"samples": "WRITE_SAMPLES=1 vitest run src/lib/server/samples.test.ts && playwright test --project=chromium tests/e2e/samples.spec.ts"
 	},
 	"devDependencies": {
-		"@playwright/test": "1.60.0",
-		"@sveltejs/adapter-node": "^5.5.8",
-		"@sveltejs/kit": "^2.70.4",
+		"@playwright/test": "1.66.1",
+		"@sveltejs/adapter-node": "^6.0.8",
+		"@sveltejs/kit": "^3.6.0",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/pdfkit": "^0.17.7",
 		"@types/pg": "^8.23.1",
-		"@vite-pwa/sveltekit": "^1.1.0",
+		"@vite-pwa/sveltekit": "^2.0.6",
 		"@vitest/coverage-v8": "^5.1.2",
 		"drizzle-kit": "^0.31.11",
 		"fake-indexeddb": "^6.2.5",

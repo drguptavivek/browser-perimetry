@@ -1,9 +1,8 @@
 /** GET /api/tests/[id] — a single test's full bundle, site-scoped. 404 (not 403) when out of scope, to avoid confirming existence. */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { testAccess } from '$lib/server/auth/scope';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { testAccess } from '#lib/server/auth/scope.js';
+import { errorJson } from '#lib/server/http.js';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	const repos = getRepos();
@@ -12,5 +11,5 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 
 	const bundle = await repos.tests.bundle(params.id);
 	if (!bundle) return errorJson(404, 'Not found');
-	return json(bundle);
+	return Response.json(bundle);
 };

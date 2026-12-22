@@ -4,12 +4,12 @@
  * CSRF origin check runs first for any mutating `/api/**` request. The nightly backup scheduler is
  * started once here, at server boot, when `BACKUP_ENABLED=1`.
  */
-import type { Handle } from '@sveltejs/kit';
-import { getRepos } from '$lib/db';
-import { SESSION_COOKIE, resolveUserFromSessionCookie } from '$lib/server/auth/session';
-import { isAuthorized } from '$lib/server/auth/accessControl';
-import { isMutating, originMismatch } from '$lib/server/csrf';
-import { scheduleNightlyBackup } from '$lib/server/backup';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { getRepos } from '#lib/db/index.js';
+import { SESSION_COOKIE, resolveUserFromSessionCookie } from '#lib/server/auth/session.js';
+import { isAuthorized } from '#lib/server/auth/accessControl.js';
+import { isMutating, originMismatch } from '#lib/server/csrf.js';
+import { scheduleNightlyBackup } from '#lib/server/backup.js';
 
 scheduleNightlyBackup();
 

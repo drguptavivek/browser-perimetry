@@ -6,11 +6,11 @@
 	 * most direct reading of the doc (`POST` with the new user's fields, `PATCH` with `{ id, ... }`)
 	 * and reports failures rather than guessing silently.
 	 */
-	import { getUserContext } from '$lib/components/context';
-	import { tt } from '$lib/components/opStrings';
-	import { showToast } from '$lib/components/toastStore.svelte';
-	import BigButton from '$lib/components/BigButton.svelte';
-	import type { Role, UserRecord } from '$lib/domain';
+	import { getUserContext } from '#lib/components/context.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import { showToast } from '#lib/components/toastStore.svelte.js';
+	import BigButton from '#lib/components/BigButton.svelte';
+	import type { Role, UserRecord } from '#lib/domain.js';
 
 	const { user } = getUserContext();
 	const authorized = user?.role === 'admin';
@@ -37,7 +37,7 @@
 			users = (await res.json()) as UserRecord[];
 		} catch (err) {
 			console.error('Failed to load users:', err);
-			loadError = 'Could not load users';
+			loadError = tt('op.users.loadError');
 		} finally {
 			loading = false;
 		}
@@ -49,7 +49,7 @@
 
 	async function handleCreate() {
 		if (!newUsername.trim() || !newPassword) {
-			createError = 'Username and password are required';
+			createError = tt('op.users.required');
 			return;
 		}
 		creating = true;
@@ -102,7 +102,7 @@
 			});
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			resetDrafts = { ...resetDrafts, [u.id]: '' };
-			showToast('Password reset', 'success');
+			showToast(tt('op.users.passwordReset'), 'success');
 		} catch (err) {
 			console.error('Failed to reset password:', err);
 			showToast(tt('op.users.saveError'), 'error');
@@ -124,23 +124,23 @@
 			<h2>{tt('op.users.create')}</h2>
 			<div class="form-grid">
 				<div class="field">
-					<label for="user-username">{tt('op.users.username')}</label>
+					<label for="user-username">{tt('op.login.username')}</label>
 					<input id="user-username" type="text" bind:value={newUsername} />
 				</div>
 				<div class="field">
-					<label for="user-password">{tt('op.users.password')}</label>
+					<label for="user-password">{tt('op.login.password')}</label>
 					<input id="user-password" type="password" bind:value={newPassword} />
 				</div>
 				<div class="field">
 					<label for="user-role">{tt('op.users.role')}</label>
 					<select id="user-role" bind:value={newRole}>
-						<option value="technician">technician</option>
-						<option value="supervisor">supervisor</option>
-						<option value="admin">admin</option>
+						<option value="technician">{tt('op.users.role_technician')}</option>
+						<option value="supervisor">{tt('op.users.role_supervisor')}</option>
+						<option value="admin">{tt('op.users.role_admin')}</option>
 					</select>
 				</div>
 				<div class="field">
-					<label for="user-site">{tt('op.users.site')}</label>
+					<label for="user-site">{tt('op.dashboard.site')}</label>
 					<input id="user-site" type="text" bind:value={newSiteId} />
 				</div>
 			</div>
@@ -152,16 +152,16 @@
 
 		<section class="card">
 			{#if loading}
-				<p>{tt('op.common.loading')}</p>
+				<p>{tt('common.loading')}</p>
 			{:else if loadError}
 				<p class="message-banner error">{loadError}</p>
 			{:else}
 				<table>
 					<thead>
 						<tr>
-							<th>{tt('op.users.username')}</th>
+							<th>{tt('op.login.username')}</th>
 							<th>{tt('op.users.role')}</th>
-							<th>{tt('op.users.site')}</th>
+							<th>{tt('op.dashboard.site')}</th>
 							<th>{tt('op.users.active')}</th>
 							<th>{tt('op.users.resetPassword')}</th>
 						</tr>
@@ -170,7 +170,7 @@
 						{#each users as u (u.id)}
 							<tr>
 								<td>{u.username}</td>
-								<td>{u.role}</td>
+								<td>{tt(`op.users.role_${u.role}`)}</td>
 								<td>{u.siteId}</td>
 								<td>
 									<button class="secondary" onclick={() => toggleActive(u)}>
@@ -180,7 +180,7 @@
 								<td class="row">
 									<input
 										type="password"
-										placeholder={tt('op.users.password')}
+										placeholder={tt('op.login.password')}
 										value={resetDrafts[u.id] ?? ''}
 										oninput={(e) => (resetDrafts = { ...resetDrafts, [u.id]: (e.currentTarget as HTMLInputElement).value })}
 									/>

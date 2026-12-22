@@ -8,11 +8,11 @@
 	 */
 	import { ulid } from 'ulid';
 	import { goto } from '$app/navigation';
-	import { findPatientByUhid, savePatient } from '$lib/offline/store';
-	import { getUserContext } from '$lib/components/context';
-	import { tt } from '$lib/components/opStrings';
-	import BigButton from '$lib/components/BigButton.svelte';
-	import type { PatientRecord, Sex } from '$lib/domain';
+	import { findPatientByUhid, savePatient } from '#lib/offline/store.js';
+	import { getUserContext } from '#lib/components/context.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import BigButton from '#lib/components/BigButton.svelte';
+	import type { PatientRecord, Sex } from '#lib/domain.js';
 
 	const { user } = getUserContext();
 
@@ -67,12 +67,12 @@
 	}
 
 	function validate(): string | null {
-		if (!uhid.trim()) return 'UHID is required';
-		if (!name.trim()) return 'Name is required';
+		if (!uhid.trim()) return tt('op.patient.errUhid');
+		if (!name.trim()) return tt('op.patient.errName');
 		if (age === null || !Number.isInteger(age) || age < 0 || age > 120) {
-			return 'Age must be a whole number between 0 and 120';
+			return tt('op.patient.errAge');
 		}
-		if (!sex) return 'Sex is required';
+		if (!sex) return tt('op.patient.errSex');
 		return null;
 	}
 
@@ -155,9 +155,9 @@
 			<label for="patient-sex">{tt('op.patient.sex')}</label>
 			<select id="patient-sex" data-testid="patient-sex" bind:value={sex} required>
 				<option value="" disabled>{tt('op.patient.sex')}</option>
-				<option value="male">{tt('op.patient.sexMale')}</option>
-				<option value="female">{tt('op.patient.sexFemale')}</option>
-				<option value="other">{tt('op.patient.sexOther')}</option>
+				<option value="male">{tt('op.patient.sex_male')}</option>
+				<option value="female">{tt('op.patient.sex_female')}</option>
+				<option value="other">{tt('op.patient.sex_other')}</option>
 			</select>
 		</div>
 

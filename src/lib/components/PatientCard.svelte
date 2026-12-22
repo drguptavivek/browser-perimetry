@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Compact patient summary used in search results and lists. Renders as a link when `href` is given. */
-	import type { PatientRecord } from '$lib/domain';
+	import { t as tt } from '#lib/i18n/index.js';
+	import type { PatientRecord } from '#lib/domain.js';
 
 	let {
 		patient,
@@ -16,7 +17,7 @@
 {#snippet body()}
 	<div class="patient-card-uhid">{patient.uhid}</div>
 	<div class="patient-card-name">{patient.name}</div>
-	<div class="patient-card-meta muted">{patient.age} yr &middot; {patient.sex}</div>
+	<div class="patient-card-meta muted">{tt('op.patient.ageYears', { age: patient.age })} &middot; {tt(`op.patient.sex_${patient.sex}`)}</div>
 {/snippet}
 
 {#if href}

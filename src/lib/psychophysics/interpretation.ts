@@ -6,13 +6,15 @@
  */
 import { DEFAULT_CONFIG, type ConfigBundle } from './config';
 import { analyseGrossField, countablePoints, type GrossRegion, type GrossRowLike } from './classification';
+import { englishText, type Message } from './messages';
 import type { AnchorStatus, Cluster, Eye, EyePoint, PointResult } from './types';
 
-/** Appended when the anchor stayed high on its repeat: the field was screened near the panel's maximum. */
-const ANCHOR_HIGH_CAVEAT =
-	'Central sensitivity was reduced (anchor high on repeat), so most locations were screened near the display maximum: moderate loss is not excluded by this result.';
+/** Pattern plus its sentences as translation keys; `interpretField` adds the English `summary`. */
+type Draft = Omit<Interpretation, 'summary'>;
 
 export interface Interpretation {
+	/** The summary as translatable sentences (`clinical.*` keys), for the UI's current language. */
+	messages: Message[];
 	/** One or two short sentences for the report. */
 	summary: string;
 	/** Machine-readable pattern label. */
@@ -42,17 +44,17 @@ const side = (eye: Eye, screenSide: 'left' | 'right'): 'nasal' | 'temporal' => {
 	return (screenSide === 'right') === temporalOnRight ? 'temporal' : 'nasal';
 };
 
-function describeGrossRegion(region: GrossRegion, eye: Eye): Interpretation {
+function describeGrossRegion(region: GrossRegion, eye: Eye): Draft {
 	switch (region) {
 		case 'left_half':
 		case 'right_half': {
 			const s = side(eye, region === 'left_half' ? 'left' : 'right');
-			return { pattern: 'gross_hemianopic', summary: `Repeated misses in the ${s} half, with consistent responses in the ${s === 'nasal' ? 'temporal' : 'nasal'} half: a pattern suggestive of hemianopic loss.` };
+			return { pattern: 'gross_hemianopic', messages: [{ key: 'clinical.interpret.gross_hemianopic', terms: { missed: s, seen: s === 'nasal' ? 'temporal' : 'nasal' } }] };
 		}
 		case 'upper_half':
 		case 'lower_half': {
 			const v = region === 'upper_half' ? 'superior' : 'inferior';
-			return { pattern: 'gross_altitudinal', summary: `Repeated misses in the ${v} half, with consistent responses in the ${v === 'superior' ? 'inferior' : 'superior'} half: a pattern suggestive of altitudinal loss.` };
+			return { pattern: 'gross_altitudinal', messages: [{ key: 'clinical.interpret.gross_altitudinal', terms: { missed: v, seen: v === 'superior' ? 'inferior' : 'superior' } }] };
 		}
 		case 'quadrant_UL':
 		case 'quadrant_UR':
@@ -60,22 +62,25 @@ function describeGrossRegion(region: GrossRegion, eye: Eye): Interpretation {
 		case 'quadrant_LR': {
 			const v = region.endsWith('UL') || region.endsWith('UR') ? 'superior' : 'inferior';
 			const h = side(eye, region.endsWith('L') ? 'left' : 'right');
-			return { pattern: 'gross_quadrantanopic', summary: `The ${v} ${h} quadrant was repeatedly missed with consistent responses elsewhere: a quadrantanopic pattern.` };
+			return { pattern: 'gross_quadrantanopic', messages: [{ key: 'clinical.interpret.gross_quadrantanopic', terms: { v, h } }] };
 		}
 		case 'outer_ring':
-			return { pattern: 'gross_peripheral', summary: 'The outer points were not seen while the central field was: a pattern consistent with peripheral constriction.' };
+			return { pattern: 'gross_peripheral', messages: [{ key: 'clinical.interpret.gross_peripheral' }] };
 		case 'central_island_only':
-			return { pattern: 'gross_central_island', summary: 'Only the central few degrees were seen: a pattern consistent with severe constriction to a central island.' };
+			return { pattern: 'gross_central_island', messages: [{ key: 'clinical.interpret.gross_central_island' }] };
 	}
 }
-
-const GROSS_INTRO = 'The demonstration failed, so the main test did not run; the gross field check (large maximum-contrast spots) found: ';
 
 /**
  * Interpretation for a completed or a gross-check-only test. `points` must be the eye's grid (for
  * eccentricity and hemifield), `results` the point results, `clusters` from findClusters.
  */
-export function interpretField(
+export function interpretField(...input: Parameters<typeof draftInterpretation>): Interpretation {
+	const draft = draftInterpretation(...input);
+	return { ...draft, summary: englishText(draft.messages) };
+}
+
+function draftInterpretation(
 	args: {
 		eye: Eye;
 		points: readonly EyePoint[];
@@ -87,33 +92,34 @@ export function interpretField(
 		anchorStatus?: AnchorStatus | null;
 	},
 	cfg: ConfigBundle = DEFAULT_CONFIG
-): Interpretation {
+): Draft {
 	const { eye, points, results, clusters, presentations, abortReason, anchorStatus } = args;
 	if (abortReason === 'demo_failed' || abortReason === 'gross_recheck') {
-		const intro = abortReason === 'gross_recheck' ? 'The linked gross recovery check found: ' : GROSS_INTRO;
+		const intro: Message = { key: abortReason === 'gross_recheck' ? 'clinical.interpret.intro_recheck' : 'clinical.interpret.intro_gross' };
 		const g = analyseGrossField(presentations, cfg);
-		if (!g) return { pattern: 'not_interpretable', summary: 'No complete gross field evidence was recorded; the assessment remains unresolved.' };
+		if (!g) return { pattern: 'not_interpretable', messages: [{ key: 'clinical.interpret.no_gross_evidence' }] };
+		const params = { seen: g.seen, total: g.total };
 		if (g.status === 'severe_loss' && g.region) {
 			const d = describeGrossRegion(g.region, eye);
-			return { pattern: d.pattern, summary: intro + d.summary.charAt(0).toLowerCase() + d.summary.slice(1) + ` (${g.seen} of ${g.total} spots consistently seen.)` };
+			return { pattern: d.pattern, messages: [intro, ...d.messages, { key: 'clinical.interpret.gross_counts', params }] };
 		}
-		if (g.status === 'task_not_understood') return { pattern: 'not_interpretable', summary: intro + `${g.seen} of ${g.total} large spots consistently seen. This demonstrates responses to coarse stimuli, not a normal standard field; the original assessment remains unresolved.` };
-		return { pattern: 'not_interpretable', summary: intro + `no usable pattern (${g.seen} of ${g.total} spots consistently seen). Profound loss cannot be excluded. Arrange formal assessment if unresolved after recovery.` };
+		if (g.status === 'task_not_understood') return { pattern: 'not_interpretable', messages: [intro, { key: 'clinical.interpret.gross_task', params }] };
+		return { pattern: 'not_interpretable', messages: [intro, { key: 'clinical.interpret.gross_no_pattern', params }] };
 	}
-	if (abortReason) return { pattern: 'not_interpretable', summary: 'The test was not completed, so the field cannot be interpreted.' };
+	if (abortReason) return { pattern: 'not_interpretable', messages: [{ key: 'clinical.interpret.not_completed' }] };
 	const base = interpretTested(eye, points, results, clusters, cfg);
-	if (anchorStatus === 'high' && base.pattern !== 'not_interpretable') return { ...base, summary: `${base.summary} ${ANCHOR_HIGH_CAVEAT}` };
+	if (anchorStatus === 'high' && base.pattern !== 'not_interpretable') return { ...base, messages: [...base.messages, { key: 'clinical.interpret.anchor_high' }] };
 	return base;
 }
 
 /** Pattern description for a completed main test. */
-function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonly PointResult[], clusters: readonly Cluster[], cfg: ConfigBundle): Interpretation {
+function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonly PointResult[], clusters: readonly Cluster[], cfg: ConfigBundle): Draft {
 	const byId = new Map(points.map((p) => [p.id, p]));
 	const counted = countablePoints(results, cfg);
 	const defects = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').map((r) => byId.get(r.pointId)!).filter(Boolean);
 	const tested = counted.filter((r) => r.classification !== 'untested').length;
-	if (tested === 0) return { pattern: 'not_interpretable', summary: 'No points were tested.' };
-	if (defects.length === 0) return { pattern: 'normal', summary: 'All tested points were seen at their screening level: no field defect detected at screening sensitivity.' };
+	if (tested === 0) return { pattern: 'not_interpretable', messages: [{ key: 'clinical.interpret.none_tested' }] };
+	if (defects.length === 0) return { pattern: 'normal', messages: [{ key: 'clinical.interpret.normal' }] };
 
 	const n = defects.length;
 	const left = defects.filter((p) => p.x < 0).length;
@@ -135,7 +141,7 @@ function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonl
 	const absoluteFrac = counted.filter((r) => r.classification === 'absolute').length / n;
 	if (n >= 6 && Math.min(left, right) <= 1 && upper > 0 && lower > 0 && density((p) => (right > left ? p.x > 0 : p.x < 0)) >= 0.6) {
 		const s = side(eye, right > left ? 'right' : 'left');
-		return { pattern: 'hemianopic', summary: `${n} defective points confined to the ${s} hemifield, above and below the horizontal meridian: a pattern consistent with a hemianopia respecting the vertical meridian.` };
+		return { pattern: 'hemianopic', messages: [{ key: 'clinical.interpret.hemianopic', params: { n }, terms: { s } }] };
 	}
 	if (n >= 5 && Math.min(left, right) <= 1 && (upper === 0 || lower === 0)) {
 		const qx = right > left ? 1 : -1;
@@ -143,19 +149,19 @@ function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonl
 		if (density((p) => Math.sign(p.x) === qx && Math.sign(p.y) === qy) >= 0.7 && absoluteFrac >= 0.5) {
 			const v = upper > lower ? 'superior' : 'inferior';
 			const s = side(eye, right > left ? 'right' : 'left');
-			return { pattern: 'quadrantanopic', summary: `${n} defective points filling the ${v} ${s} quadrant: a quadrantanopic pattern.` };
+			return { pattern: 'quadrantanopic', messages: [{ key: 'clinical.interpret.quadrantanopic', params: { n }, terms: { v, s } }] };
 		}
 	}
 	if (n >= 6 && (upper === 0 || lower === 0) && left > 0 && right > 0 && density((p) => (upper > lower ? p.y > 0 : p.y < 0)) >= 0.6) {
 		const v = upper > lower ? 'superior' : 'inferior';
-		return { pattern: 'altitudinal', summary: `${n} defective points confined to the ${v} hemifield across nasal and temporal field: an altitudinal pattern respecting the horizontal meridian.` };
+		return { pattern: 'altitudinal', messages: [{ key: 'clinical.interpret.altitudinal', params: { n }, terms: { v } }] };
 	}
 	if (frac(peripheral) >= 0.8 && n >= 6 && central === 0) {
-		return { pattern: 'peripheral', summary: `${n} defective points, all in the far periphery with the central field spared: a pattern consistent with peripheral constriction (or with the device's contrast limit at the edge; check the range-limited flag).` };
+		return { pattern: 'peripheral', messages: [{ key: 'clinical.interpret.peripheral', params: { n } }] };
 	}
 	const normalCentral = counted.filter((r) => r.classification === 'normal' && (byId.get(r.pointId)?.eccentricity ?? 99) <= 6).length;
 	if (n >= 20 && normalCentral >= 3 && central <= 2) {
-		return { pattern: 'central_island', summary: `Loss across most of the field with the central few degrees spared: a pattern consistent with severe constriction to a central island.` };
+		return { pattern: 'central_island', messages: [{ key: 'clinical.interpret.central_island' }] };
 	}
 	if (largest && largest.pointIds.length >= 3) {
 		const members = largest.pointIds.map((id) => byId.get(id)!).filter(Boolean);
@@ -164,13 +170,15 @@ function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonl
 		const nearMeridian = members.filter((p) => Math.abs(p.y) <= 9).length;
 		const inCentre = members.filter((p) => p.eccentricity <= 10).length;
 		if (inCentre === members.length) {
-			return { pattern: 'paracentral', summary: `A cluster of ${members.length} defective points within 10 degrees in the ${hemi} field: a paracentral defect; central loss of this kind is significant even when small.` };
+			return { pattern: 'paracentral', messages: [{ key: 'clinical.interpret.paracentral', params: { n: members.length }, terms: { v: hemi } }] };
 		}
 		if (nasalCount === members.length && nearMeridian === members.length && members.every((p) => p.eccentricity >= 15)) {
-			return { pattern: 'nasal_step', summary: `A cluster of ${members.length} defective points in the ${hemi} nasal periphery along the horizontal meridian: a pattern consistent with a nasal step.` };
+			return { pattern: 'nasal_step', messages: [{ key: 'clinical.interpret.nasal_step', params: { n: members.length }, terms: { v: hemi } }] };
 		}
-		return { pattern: 'arcuate', summary: `A cluster of ${members.length} defective points in the ${hemi} ${nasalCount >= members.length / 2 ? 'nasal' : 'temporal'} field${clusters.length > 1 ? ` (plus ${clusters.length - 1} more cluster${clusters.length > 2 ? 's' : ''})` : ''}: a pattern consistent with arcuate (nerve-fibre-bundle) loss.` };
+		const others = clusters.length - 1;
+		const key = `clinical.interpret.arcuate${others === 0 ? '' : others === 1 ? '_plus_one' : '_plus_many'}`;
+		return { pattern: 'arcuate', messages: [{ key, params: { n: members.length, others }, terms: { v: hemi, s: nasalCount >= members.length / 2 ? 'nasal' : 'temporal' } }] };
 	}
-	if (n >= 6) return { pattern: 'diffuse', summary: `${n} defective points spread across the field without a connected cluster: a diffuse or scattered pattern.` };
-	return { pattern: 'scattered', summary: `${n} isolated defective point${n > 1 ? 's' : ''} (${central} within 10 degrees) without a connected cluster.` };
+	if (n >= 6) return { pattern: 'diffuse', messages: [{ key: 'clinical.interpret.diffuse', params: { n } }] };
+	return { pattern: 'scattered', messages: [{ key: n > 1 ? 'clinical.interpret.scattered' : 'clinical.interpret.scattered_one', params: { n, central } }] };
 }

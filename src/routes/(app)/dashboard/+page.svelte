@@ -9,11 +9,11 @@
 	 * docs/ARCHITECTURE.md and every field is read defensively (`?? []`) so the page degrades
 	 * gracefully rather than throwing once the real endpoint lands.
 	 */
-	import { syncState } from '$lib/offline/sync';
-	import { getUserContext } from '$lib/components/context';
-	import { tt } from '$lib/components/opStrings';
-	import BigButton from '$lib/components/BigButton.svelte';
-	import type { Tier } from '$lib/psychophysics/types';
+	import { syncState } from '#lib/offline/sync.js';
+	import { getUserContext } from '#lib/components/context.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import BigButton from '#lib/components/BigButton.svelte';
+	import type { Tier } from '#lib/psychophysics/types.js';
 
 	interface VolumeRow {
 		siteId: string;
@@ -220,9 +220,9 @@
 				<table>
 					<thead>
 						<tr>
-							<th>Device</th>
-							<th>Site</th>
-							<th>Mean C_f</th>
+							<th>{tt('op.dashboard.device')}</th>
+							<th>{tt('op.dashboard.site')}</th>
+							<th>{tt('op.dashboard.meanCfColumn')}</th>
 							<th></th>
 						</tr>
 					</thead>
@@ -244,9 +244,9 @@
 				<table>
 					<thead>
 						<tr>
-							<th>Device</th>
-							<th>Mean frame interval (ms)</th>
-							<th>Max frame interval (ms)</th>
+							<th>{tt('op.dashboard.device')}</th>
+							<th>{tt('op.dashboard.meanFrame')}</th>
+							<th>{tt('op.dashboard.maxFrame')}</th>
 						</tr>
 					</thead>
 					<tbody>

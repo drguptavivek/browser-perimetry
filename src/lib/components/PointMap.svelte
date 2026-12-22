@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { GrossCheckPoint } from '$lib/psychophysics/indices';
+	import type { GrossCheckPoint } from '#lib/psychophysics/indices.js';
 	/**
 	 * Visual-field-layout SVG of one eye's 24-2 grid. For OD, temporal is screen-right; `gridForEye`
 	 * already mirrors OS so the same viewBox works for both eyes without special-casing here.
@@ -14,11 +14,11 @@
 	 * at 60% size so adjacent symbols never overlap. The two points adjacent to the blind spot render
 	 * in grey (`excludedFromCounts`) to show they are reported but not counted (see `countablePoints()`).
 	 */
-	import { blindSpotAdjacentIds, expectedBlindSpot, gridForVariant, isSupplementPoint } from '$lib/psychophysics/grid';
-	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
-	import type { BlindSpotStatus, Confidence, Eye, GridVariant, PointClassification } from '$lib/psychophysics/types';
-	import type { PointLevel } from '$lib/psychophysics/indices';
-	import { t } from '$lib/i18n';
+	import { blindSpotAdjacentIds, expectedBlindSpot, gridForVariant, isSupplementPoint } from '#lib/psychophysics/grid.js';
+	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
+	import type { BlindSpotStatus, Confidence, Eye, GridVariant, PointClassification } from '#lib/psychophysics/types.js';
+	import type { PointLevel } from '#lib/psychophysics/indices.js';
+	import { t } from '#lib/i18n/index.js';
 	import MapLegend from './MapLegend.svelte';
 
 	interface PointMapResult {
@@ -104,8 +104,8 @@
 	const bsSvg = $derived({ x: bs.x, y: -bs.y });
 	const temporalSide = $derived(eye === 'OD' ? 1 : -1);
 
-	const eyeLabel = $derived(eye === 'OD' ? 'right eye (OD)' : 'left eye (OS)');
-	const variantLabel = $derived((gridVariant ?? '').endsWith('-reduced') ? ', reduced grid' : '');
+	const eyeLabel = $derived(t(eye === 'OD' ? 'operator.eye.eye_od' : 'operator.eye.eye_os'));
+	const variantLabel = $derived((gridVariant ?? '').endsWith('-reduced') ? t('op.map.reducedSuffix') : '');
 
 	function label(p: { classification: PointClassification; level?: PointLevel }): string {
 		if (p.classification === 'untested') return '·';
@@ -125,7 +125,7 @@
 		aria-labelledby="pointmap-title-{eye}"
 		data-testid={testid}
 	>
-		<title id="pointmap-title-{eye}">Visual field map, {eyeLabel}{variantLabel}</title>
+		<title id="pointmap-title-{eye}">{t('op.map.title', { eye: eyeLabel })}{variantLabel}</title>
 
 		<!-- meridians -->
 		<line class="pm-meridian" x1="-33" y1="0" x2="33" y2="0" />

@@ -5,9 +5,9 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { buildOidcStartUrl, oidcConfigured, resolveRedirectUri } from '$lib/server/auth/oidc';
-import { errorJson } from '$lib/server/http';
-import { OIDC_FLOW_COOKIE, oidcFlowCookieOptions } from '$lib/server/auth/oidcFlowCookie';
+import { buildOidcStartUrl, oidcConfigured, resolveRedirectUri } from '#lib/server/auth/oidc.js';
+import { errorJson } from '#lib/server/http.js';
+import { OIDC_FLOW_COOKIE, oidcFlowCookieOptions } from '#lib/server/auth/oidcFlowCookie.js';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
 	if (!oidcConfigured()) return errorJson(501, 'OIDC is not configured');
@@ -16,5 +16,5 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	const { url: authUrl, state, codeVerifier } = await buildOidcStartUrl(redirectUri);
 	cookies.set(OIDC_FLOW_COOKIE, JSON.stringify({ state, codeVerifier }), oidcFlowCookieOptions(url.protocol === 'https:'));
 
-	redirect(302, authUrl);
+	redirect(302, authUrl, { external: true });
 };

@@ -1,23 +1,22 @@
 <script lang="ts">
-	import { t } from '$lib/i18n';
+	import { t, tMessages } from '#lib/i18n/index.js';
 	/**
 	 * Full-screen report for one test: reads the bundle from the offline store first (works for
 	 * locally-run tests with no connection) and falls back to the server for tests run elsewhere.
 	 */
 	import { page } from '$app/state';
-	import { getPatient, getTestBundle } from '$lib/offline/store';
-	import { syncState } from '$lib/offline/sync';
-	import { tt } from '$lib/components/opStrings';
-	import PointMap from '$lib/components/PointMap.svelte';
-	import MapLegend from '$lib/components/MapLegend.svelte';
-	import FieldSummary, { type FieldSummaryResult } from '$lib/components/FieldSummary.svelte';
-	import ReliabilityTable from '$lib/components/ReliabilityTable.svelte';
-	import TierBadge from '$lib/components/TierBadge.svelte';
-	import { assessTestReliability, findClusters } from '$lib/psychophysics/classification';
-	import { gridForVariant } from '$lib/psychophysics/grid';
-	import { grossCheckPoints, screeningLevelsFromPresentations } from '$lib/psychophysics/indices';
-	import { interpretField } from '$lib/psychophysics/interpretation';
-	import type { PatientRecord, TestBundle } from '$lib/domain';
+	import { getPatient, getTestBundle } from '#lib/offline/store.js';
+	import { syncState } from '#lib/offline/sync.js';
+	import PointMap from '#lib/components/PointMap.svelte';
+	import MapLegend from '#lib/components/MapLegend.svelte';
+	import FieldSummary, { type FieldSummaryResult } from '#lib/components/FieldSummary.svelte';
+	import ReliabilityTable from '#lib/components/ReliabilityTable.svelte';
+	import TierBadge from '#lib/components/TierBadge.svelte';
+	import { assessTestReliability, findClusters } from '#lib/psychophysics/classification.js';
+	import { gridForVariant } from '#lib/psychophysics/grid.js';
+	import { grossCheckPoints, screeningLevelsFromPresentations } from '#lib/psychophysics/indices.js';
+	import { interpretField } from '#lib/psychophysics/interpretation.js';
+	import type { PatientRecord, TestBundle } from '#lib/domain.js';
 
 	let bundle = $state<TestBundle | null>(null);
 	let patient = $state<PatientRecord | undefined>(undefined);
@@ -114,36 +113,36 @@
 	const grossPoints = $derived(bundle ? grossCheckPoints(bundle.presentations) : []);
 	const interpretation = $derived.by(() => {
 		const b = bundle;
-		if (!b) return '';
+		if (!b) return [];
 		const points = gridForVariant(b.test.eye, b.test.gridVariant).filter((p) => !b.test.omittedPoints.includes(p.id));
 		const results = b.pointResults;
-		return interpretField({ eye: b.test.eye, points, results, clusters: findClusters(results, points), presentations: b.presentations, abortReason: b.test.abortReason, anchorStatus: b.test.anchorStatus }).summary;
+		return interpretField({ eye: b.test.eye, points, results, clusters: findClusters(results, points), presentations: b.presentations, abortReason: b.test.abortReason, anchorStatus: b.test.anchorStatus }).messages;
 	});
 </script>
 
 <svelte:head>
-	<title>{tt('op.report.title')} — {tt('op.appName')}</title>
+	<title>{t('op.report.title')} — {t('op.appName')}</title>
 </svelte:head>
 
 {#if loading}
-	<p>{tt('op.report.loading')}</p>
+	<p>{t('op.report.loading')}</p>
 {:else if notFound || !bundle}
-	<p class="message-banner error">{tt('op.report.notFound')}</p>
+	<p class="message-banner error">{t('op.report.notFound')}</p>
 {:else}
 	{const test = $derived(bundle.test)}
 	<div class="stack" data-testid="report-root">
 		<header class="report-header">
 			<div>
-				<h1>{tt('op.report.title')}</h1>
+				<h1>{t('op.report.title')}</h1>
 				{#if patient}
 					<p class="muted">
-						{patient.name} &middot; {tt('op.patient.uhid')}: {patient.uhid} &middot; {patient.age} yr &middot; {patient.sex}
+						{patient.name} &middot; {t('op.patient.uhid')}: {patient.uhid} &middot; {t('op.patient.ageYears', { age: patient.age })} &middot; {t(`op.patient.sex_${patient.sex}`)}
 					</p>
 				{/if}
 				<p class="muted">{test.eye} &middot; {test.testDate}</p>
 			</div>
 			<div class="row no-print">
-				<button class="secondary" onclick={handlePrint}>{tt('op.report.print')}</button>
+				<button class="secondary" onclick={handlePrint}>{t('op.report.print')}</button>
 				<a
 					class={['secondary', 'button-link', { disabled: !$syncState.online }]}
 					aria-disabled={!$syncState.online}
@@ -152,8 +151,8 @@
 					data-testid="report-download-pdf"
 					onclick={handlePdfClick}
 				>
-					{tt('op.report.downloadPdf')}
-					{#if !$syncState.online}<span class="muted">({tt('op.report.pdfOfflineHint')})</span>{/if}
+					{t('op.report.downloadPdf')}
+					{#if !$syncState.online}<span class="muted">({t('op.report.pdfOfflineHint')})</span>{/if}
 				</a>
 			</div>
 		</header>
@@ -174,7 +173,7 @@
 					data-testid="report-map-mode"
 					onclick={() => (mapMode = mapMode === 'symbols' ? 'numbers' : 'symbols')}
 				>
-					{mapMode === 'symbols' ? tt('op.report.mapModeToggleNumbers') : tt('op.report.mapModeToggleSymbols')}
+					{mapMode === 'symbols' ? t('operator.result.map_mode_toggle_numbers') : t('operator.result.map_mode_toggle_symbols')}
 				</button>
 			</div>
 			<PointMap
@@ -189,11 +188,11 @@
 				mode={mapMode}
 			/>
 			<MapLegend gross={grossPoints.length > 0} />
-			<p class="interpretation" data-testid="report-interpretation">{interpretation}</p>
+			<p class="interpretation" data-testid="report-interpretation">{tMessages(interpretation)}</p>
 		</section>
 
 		<section class="card">
-			<h2>{tt('op.report.reliability')}</h2>
+			<h2>{t('op.report.reliability')}</h2>
 			<ReliabilityTable
 				counts={{
 					flCount: test.flCount,
@@ -215,13 +214,13 @@
 		{/if}
 
 		<section class="card">
-			<h3>{tt('op.report.meta')}</h3>
+			<h3>{t('op.report.meta')}</h3>
 			<p class="muted">
-				{tt('op.report.fullscreen')}: {test.fullscreenStatus} &middot; app {test.appVersion}
+				{t('op.report.fullscreen')}: {t(`op.report.fullscreen_${test.fullscreenStatus}`)} &middot; {t('op.report.appVersion', { version: test.appVersion })}
 			</p>
 		</section>
 
-		<p class="report-disclaimer">{tt('op.report.disclaimer')}</p>
+		<p class="report-disclaimer">{t('op.report.disclaimer')}</p>
 	</div>
 {/if}
 

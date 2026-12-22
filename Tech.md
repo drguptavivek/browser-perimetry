@@ -7,7 +7,7 @@ automated agent must follow here.
 
 ## 1. Stack
 
-- **SvelteKit 2, Svelte 5 (runes), TypeScript** for client and server, one repo, `adapter-node`.
+- **SvelteKit 3, Svelte 5 (runes), TypeScript** for client and server, one repo, `adapter-node`.
 - **SQLite** through `better-sqlite3` in WAL mode, accessed only via **Drizzle** and a repository layer.
   The schema is kept Postgres-portable: text ULID ids, ISO-8601 UTC text timestamps, booleans in boolean
   mode, JSON as text, no engine-specific SQL. `src/lib/db/schema.pg.ts` is generated from the SQLite schema
@@ -99,7 +99,7 @@ in `hill_of_vision.json` that keeps the original model for comparisons.
 
 Sim mode (`?sim=1&persona=&field=&behaviour=&fast=1`) replaces the patient with the simulated observer and
 a key-event driver inside the real page; `tests/README.md` and `docs/simulation-model.md` section 6 define
-the contract. Playwright is pinned to a release whose browser builds are already in the local cache.
+the contract. `@playwright/test` is pinned to an exact version; its browser builds must be in the local cache.
 
 ## 6. Operational notes
 

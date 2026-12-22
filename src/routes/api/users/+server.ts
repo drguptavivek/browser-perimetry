@@ -1,20 +1,19 @@
 /** GET/POST /api/users — admin-only (enforced in hooks.server.ts). Password hashes never leave this module. */
-import { json } from '@sveltejs/kit';
 import { ulid } from 'ulid';
 import type { RequestHandler } from './$types';
-import type { Role, UserRecord } from '$lib/domain';
-import { getRepos } from '$lib/db';
-import { hashPassword } from '$lib/server/auth/local';
-import { toPublicUser } from '$lib/server/auth/publicUser';
-import { isNonEmptyString, isObject, isOneOf } from '$lib/server/validation';
-import { errorJson } from '$lib/server/http';
+import type { Role, UserRecord } from '#lib/domain.js';
+import { getRepos } from '#lib/db/index.js';
+import { hashPassword } from '#lib/server/auth/local.js';
+import { toPublicUser } from '#lib/server/auth/publicUser.js';
+import { isNonEmptyString, isObject, isOneOf } from '#lib/server/validation.js';
+import { errorJson } from '#lib/server/http.js';
 
 const ROLES: readonly Role[] = ['technician', 'supervisor', 'admin'];
 
 export const GET: RequestHandler = async ({ url }) => {
 	const siteId = url.searchParams.get('siteId') ?? undefined;
 	const users = await getRepos().users.list(siteId);
-	return json(users.map(toPublicUser));
+	return Response.json(users.map(toPublicUser));
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -45,5 +44,5 @@ export const POST: RequestHandler = async ({ request }) => {
 		createdAt: new Date().toISOString()
 	};
 	await repos.users.create(user);
-	return json({ user: toPublicUser(user) }, { status: 201 });
+	return Response.json({ user: toPublicUser(user) }, { status: 201 });
 };

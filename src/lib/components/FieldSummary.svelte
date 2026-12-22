@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { GrossCheckPoint } from '$lib/psychophysics/indices';
+	import type { GrossCheckPoint } from '#lib/psychophysics/indices.js';
 	/**
 	 * Everything-in-one-place summary for a suprathreshold screening result: counts, clusters, the
 	 * provisional weighted defect score, blind-spot status, reliability, anchor, grid and
@@ -9,8 +9,8 @@
 	 * both the live test-session result (a `TestResult`) and a loaded report (fields taken from a
 	 * `TestRecord` plus recomputed `clusters`/`reliability`) can be passed without adapting either.
 	 */
-	import { t } from '$lib/i18n';
-	import { computeIndices, contrastToDb, type PointLevel } from '$lib/psychophysics/indices';
+	import { t } from '#lib/i18n/index.js';
+	import { computeIndices, contrastToDb, type PointLevel } from '#lib/psychophysics/indices.js';
 	import type {
 		AbortReason,
 		AnchorStatus,
@@ -21,7 +21,7 @@
 		PointResult,
 		ReliabilityResult,
 		Tier
-	} from '$lib/psychophysics/types';
+	} from '#lib/psychophysics/types.js';
 
 	export interface FieldSummaryResult {
 		points: readonly PointResult[];
@@ -192,7 +192,7 @@
 
 		{#if durationS !== undefined}
 			<dt>{t('operator.result.duration_label')}</dt>
-			<dd>{Math.round(durationS)}s</dd>
+			<dd>{t('operator.result.duration_seconds', { seconds: Math.round(durationS) })}</dd>
 		{/if}
 
 		{#if configVersion}

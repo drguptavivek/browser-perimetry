@@ -5,10 +5,10 @@
 	 * so both roles can view and approve here. The response/request shape is server-owned and not
 	 * yet built; `SiteConfigEntry` is this UI's best-effort reading of the doc.
 	 */
-	import { getUserContext } from '$lib/components/context';
-	import { tt } from '$lib/components/opStrings';
-	import { showToast } from '$lib/components/toastStore.svelte';
-	import BigButton from '$lib/components/BigButton.svelte';
+	import { getUserContext } from '#lib/components/context.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import { showToast } from '#lib/components/toastStore.svelte.js';
+	import BigButton from '#lib/components/BigButton.svelte';
 
 	interface SiteConfigEntry {
 		id: string;
@@ -35,7 +35,7 @@
 			entries = (await res.json()) as SiteConfigEntry[];
 		} catch (err) {
 			console.error('Failed to load site-config:', err);
-			loadError = 'Could not load site configuration tables';
+			loadError = tt('op.siteConfig.loadError');
 		} finally {
 			loading = false;
 		}
@@ -58,7 +58,7 @@
 			await load();
 		} catch (err) {
 			console.error('Failed to approve site-config:', err);
-			showToast('Could not approve table', 'error');
+			showToast(tt('op.siteConfig.approveError'), 'error');
 		} finally {
 			approving = null;
 		}
@@ -78,7 +78,7 @@
 	{#if !authorized}
 		<p class="message-banner error">{tt('op.dashboard.forbidden')}</p>
 	{:else if loading}
-		<p>{tt('op.common.loading')}</p>
+		<p>{tt('common.loading')}</p>
 	{:else if loadError}
 		<p class="message-banner error">{loadError}</p>
 	{:else}
@@ -90,9 +90,9 @@
 				<table>
 					<thead>
 						<tr>
-							<th>Site</th>
-							<th>Version</th>
-							<th>Created</th>
+							<th>{tt('op.dashboard.site')}</th>
+							<th>{tt('op.siteConfig.version')}</th>
+							<th>{tt('op.siteConfig.created')}</th>
 							<th></th>
 						</tr>
 					</thead>
@@ -125,9 +125,9 @@
 				<table>
 					<thead>
 						<tr>
-							<th>Site</th>
-							<th>Version</th>
-							<th>Approved</th>
+							<th>{tt('op.dashboard.site')}</th>
+							<th>{tt('op.siteConfig.version')}</th>
+							<th>{tt('op.siteConfig.approved')}</th>
 						</tr>
 					</thead>
 					<tbody>

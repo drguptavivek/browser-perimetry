@@ -1,7 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { tt } from '$lib/components/opStrings';
-	import { listSyncConflicts, retrySyncConflict, syncNow, syncState, type SyncConflict } from '$lib/offline/sync';
+	import { t as tt } from '#lib/i18n/index.js';
+	import { listSyncConflicts, retrySyncConflict, syncNow, syncState, type SyncConflict } from '#lib/offline/sync.js';
+
+	/** Fixed sentences written by `sync.ts` and the server; anything else is technical detail and is shown as stored. */
+	const KNOWN_MESSAGES: Record<string, string> = {
+		'Your account is no longer authorised. Sign in again.': 'op.sync.msgAccount',
+		'Sync authorisation expired. Sign in again.': 'op.sync.msgExpired',
+		'Some records still require sync recovery.': 'op.sync.msgRecovery',
+		'Server rejected this record': 'op.sync.msgRejected',
+		'Previous sync conflict': 'op.sync.msgPrevious',
+		'Record could not be accepted. Review its linked records before retrying.': 'op.sync.msgLinked',
+		'Server could not save this record. A retry is scheduled.': 'op.sync.msgServerRetry',
+		'A linked record must sync before this test can be saved.': 'op.sync.msgDependency'
+	};
+	const syncMessage = (message: string): string => (KNOWN_MESSAGES[message] ? tt(KNOWN_MESSAGES[message]) : message);
 
 	let conflicts = $state<SyncConflict[]>([]);
 	let retrying = $state<string | null>(null);
@@ -16,7 +29,7 @@
 			conflicts = rows;
 			loadError = null;
 		} catch {
-			if (revision === loadRevision) loadError = 'Could not read local sync conflicts.';
+			if (revision === loadRevision) loadError = tt('op.sync.readError');
 		}
 	}
 
@@ -39,7 +52,7 @@
 			await syncNow();
 			await load();
 		} catch {
-			loadError = 'Could not schedule this record for retry.';
+			loadError = tt('op.sync.retryError');
 		} finally {
 			retrying = null;
 		}
@@ -48,7 +61,7 @@
 
  {#if $syncState.lastError || loadError}
 	<p class="sync-error message-banner error" data-testid="sync-error" aria-live="assertive">
-		{tt('op.sync.error', { message: loadError ?? $syncState.lastError ?? '' })}
+		{tt('op.sync.error', { message: loadError ?? syncMessage($syncState.lastError ?? '') })}
 	</p>
 {/if}
 
@@ -60,9 +73,9 @@
 			{#each conflicts as conflict (`${conflict.entity}:${conflict.entityId}`)}
 				<li data-testid="sync-conflict">
 					<div>
-						<strong>{conflict.entity}</strong>
+						<strong>{tt(`op.sync.entity_${conflict.entity}`)}</strong>
 						<span>{conflict.entityId}</span>
-						{#if conflict.message}<p>{conflict.message}</p>{/if}
+						{#if conflict.message}<p>{syncMessage(conflict.message)}</p>{/if}
 					</div>
 					<button
 						class="secondary"

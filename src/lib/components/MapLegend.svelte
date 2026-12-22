@@ -6,7 +6,7 @@
 	 * semantics: normal = seen at screening level, relative = seen only at the device ceiling,
 	 * absolute = not seen even there).
 	 */
-	import { t } from '$lib/i18n';
+	import { t } from '#lib/i18n/index.js';
 
 	let { testid, gross = false }: { testid?: string; /** Show the gross-field-check rows. */ gross?: boolean } = $props();
 </script>

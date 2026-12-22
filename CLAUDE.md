@@ -20,8 +20,8 @@ Read `HANDOFF.md` first, then `Tech.md`; the protocol and its decision log are i
   prefer specificity and say so in the decision log.
 - **Ask before changing what a protocol constant means** (tiers, reliability thresholds, stimulus levels,
   the grid, gross-check rules). A bug fix that restores documented behaviour does not need asking.
-- Never download Playwright browsers. `@playwright/test` stays pinned to a release whose browser builds
-  are already in `~/Library/Caches/ms-playwright` (1.60.0 today).
+- Ask before downloading Playwright browsers. `@playwright/test` stays pinned to an exact release whose
+  browser builds are in `~/Library/Caches/ms-playwright` (1.66.1 today; download approved 2026-12-22).
 - Do not write `.env*` files; a permission rule blocks them. The intended `.env.example` is in
   `HANDOFF.md`.
 - Commit only when asked.
@@ -37,7 +37,9 @@ Read `HANDOFF.md` first, then `Tech.md`; the protocol and its decision log are i
   `version`; `configVersion()` is stored on every test so it can be rescored later.
 - `data-testid` values are the contract with Playwright (`docs/ARCHITECTURE.md` conventions,
   `tests/e2e/selectors.ts`); the `?sim=1` page contract is in `tests/README.md`.
-- Patient-facing strings live under `patient.*` in all three locales (`en`, `hi`, `mr`).
+- Every UI string goes through `t()` and exists in all three locales (`en`, `hi`, `mr`); `i18n.test.ts`
+  enforces keys and placeholders. Patient-facing strings live under `patient.*`. Engine sentences are
+  `clinical.*` keys: the UI renders them in the current language, the PDF always in English.
 
 ## Changing protocol behaviour
 

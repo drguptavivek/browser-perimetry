@@ -1,10 +1,10 @@
 /** GET /api/exports/[entity].csv?siteId=&from=&to= — supervisor-only (enforced in hooks.server.ts). */
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { EXPORT_COLUMNS, EXPORT_ENTITIES, fetchExportRows, type ExportEntity } from '$lib/server/exports/rows';
-import { createCsvStream } from '$lib/server/exports/csv';
-import { resolveSiteScope } from '$lib/server/auth/scope';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { EXPORT_COLUMNS, EXPORT_ENTITIES, fetchExportRows, type ExportEntity } from '#lib/server/exports/rows.js';
+import { createCsvStream } from '#lib/server/exports/csv.js';
+import { resolveSiteScope } from '#lib/server/auth/scope.js';
+import { errorJson } from '#lib/server/http.js';
 
 function isExportEntity(v: string): v is ExportEntity {
 	return (EXPORT_ENTITIES as readonly string[]).includes(v);

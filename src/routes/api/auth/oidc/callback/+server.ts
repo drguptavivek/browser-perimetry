@@ -6,11 +6,11 @@
  */
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { completeOidcCallback, provisionOidcUser } from '$lib/server/auth/oidc';
-import { createUserSession, SESSION_COOKIE, sessionCookieOptions } from '$lib/server/auth/session';
-import { OIDC_FLOW_COOKIE } from '$lib/server/auth/oidcFlowCookie';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { completeOidcCallback, provisionOidcUser } from '#lib/server/auth/oidc.js';
+import { createUserSession, SESSION_COOKIE, sessionCookieOptions } from '#lib/server/auth/session.js';
+import { OIDC_FLOW_COOKIE } from '#lib/server/auth/oidcFlowCookie.js';
+import { errorJson } from '#lib/server/http.js';
 
 interface OidcFlow {
 	state: string;

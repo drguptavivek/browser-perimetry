@@ -1,9 +1,8 @@
 /** GET /api/tests?patientId=&siteId=&from=&to=&limit= — site-scoped test listing. */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { hasRole } from '$lib/server/auth/roles';
-import { errorJson, parseLimit } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { hasRole } from '#lib/server/auth/roles.js';
+import { errorJson, parseLimit } from '#lib/server/http.js';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const user = locals.user!;
@@ -24,5 +23,5 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const limit = parseLimit(url, 100, 500);
 
 	const tests = await repos.tests.list({ siteId, patientId, from, to, limit });
-	return json(tests);
+	return Response.json(tests);
 };

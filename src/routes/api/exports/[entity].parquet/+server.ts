@@ -1,10 +1,10 @@
 /** GET /api/exports/[entity].parquet?siteId=&from=&to= — supervisor-only (enforced in hooks.server.ts). */
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { EXPORT_ENTITIES, fetchExportRows, type ExportEntity } from '$lib/server/exports/rows';
-import { createParquetBuffer } from '$lib/server/exports/parquet';
-import { resolveSiteScope } from '$lib/server/auth/scope';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { EXPORT_ENTITIES, fetchExportRows, type ExportEntity } from '#lib/server/exports/rows.js';
+import { createParquetBuffer } from '#lib/server/exports/parquet.js';
+import { resolveSiteScope } from '#lib/server/auth/scope.js';
+import { errorJson } from '#lib/server/http.js';
 
 function isExportEntity(v: string): v is ExportEntity {
 	return (EXPORT_ENTITIES as readonly string[]).includes(v);

@@ -4,12 +4,11 @@
  * authenticated operator before anything is written, so one compromised device cannot attribute
  * data to another site or user.
  */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { handleSyncPush } from '$lib/server/sync';
-import { explainSyncPushRequest, isSyncPushRequest, normaliseLegacyPayload } from '$lib/server/validation';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { handleSyncPush } from '#lib/server/sync.js';
+import { explainSyncPushRequest, isSyncPushRequest, normaliseLegacyPayload } from '#lib/server/validation.js';
+import { errorJson } from '#lib/server/http.js';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const user = locals.user!;
@@ -27,5 +26,5 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (device && device.siteId !== user.siteId) return errorJson(403, 'Device belongs to another site');
 
 	const result = await handleSyncPush(getRepos(), payload, new Date(), user.siteId);
-	return json(result);
+	return Response.json(result);
 };

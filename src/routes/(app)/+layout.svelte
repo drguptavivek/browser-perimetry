@@ -7,14 +7,14 @@
 	 */
 	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { currentUser, logout } from '$lib/offline/auth';
-	import { startAutoSync, syncNow, syncState } from '$lib/offline/sync';
-	import { locale, setLocale, type Locale } from '$lib/i18n';
-	import { tt } from '$lib/components/opStrings';
-	import { setUserContext, type UserContext } from '$lib/components/context';
-	import Toast from '$lib/components/Toast.svelte';
-	import { showToast } from '$lib/components/toastStore.svelte';
-	import SyncConflicts from '$lib/components/SyncConflicts.svelte';
+	import { currentUser, logout } from '#lib/offline/auth.js';
+	import { startAutoSync, syncNow, syncState } from '#lib/offline/sync.js';
+	import { locale, setLocale, type Locale } from '#lib/i18n/index.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import { setUserContext, type UserContext } from '#lib/components/context.js';
+	import Toast from '#lib/components/Toast.svelte';
+	import { showToast } from '#lib/components/toastStore.svelte.js';
+	import SyncConflicts from '#lib/components/SyncConflicts.svelte';
 
 	let { children } = $props();
 
@@ -86,7 +86,7 @@
 </script>
 
 {#if checking}
-	<p class="loading-screen">{tt('op.header.loading')}</p>
+	<p class="loading-screen">{tt('common.loading')}</p>
 {:else if session.user}
 	<div class="app-shell">
 		<header class="app-header no-print">

@@ -99,15 +99,15 @@ test('main-test schedule respects the quadrant, fixation-gap, and catch-trial-ra
 	expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5);
 	expect(Math.max(...gaps)).toBeLessThanOrEqual(8);
 
-	// 15% blank (FP) catches and 12% false-negative checks among non-fixation-check trials, +/-4 points,
+	// 15% blank (FP) catches and 12% false-negative checks among non-fixation-check trials, within ~3 standard errors,
 	// aggregated across RUNS full tests for a stable estimate (rates from src/lib/config/protocol.json).
 	const fpFraction = fpCount / nonFixationCount;
 	const fnFraction = fnCount / nonFixationCount;
 	// Three runs give ~260 non-fixation trials; the standard error of a 15 % rate at that size is ~2.2 points,
-	// so the end-to-end check uses +/- 4 points. The +/- 2 point check lives in scheduler.test.ts over 60 runs.
-	expect(fpFraction, `fp fraction ${fpFraction} (${fpCount}/${nonFixationCount})`).toBeGreaterThan(0.11);
-	expect(fpFraction, `fp fraction ${fpFraction} (${fpCount}/${nonFixationCount})`).toBeLessThan(0.19);
-	// 12 % false-negative checks (config 1.3.0), +/- 2 points.
-	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeGreaterThan(0.08);
-	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeLessThan(0.16);
+	// so the end-to-end check uses +/- 7 points (~3 standard errors; 4 points failed by chance in ~7 % of runs). The +/- 2 point check lives in scheduler.test.ts over 60 runs.
+	expect(fpFraction, `fp fraction ${fpFraction} (${fpCount}/${nonFixationCount})`).toBeGreaterThan(0.08);
+	expect(fpFraction, `fp fraction ${fpFraction} (${fpCount}/${nonFixationCount})`).toBeLessThan(0.22);
+	// 12 % false-negative checks (config 1.3.0), standard error ~2 points, so +/- 6.
+	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeGreaterThan(0.06);
+	expect(fnFraction, `fn fraction ${fnFraction} (${fnCount}/${nonFixationCount})`).toBeLessThan(0.18);
 });

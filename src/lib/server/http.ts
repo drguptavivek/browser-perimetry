@@ -1,8 +1,7 @@
 /** Small response helpers shared by the API routes. */
-import { json } from '@sveltejs/kit';
 
 export function errorJson(status: number, message: string) {
-	return json({ error: message }, { status });
+	return Response.json({ error: message }, { status });
 }
 
 /** Clamps a `?limit=` query param the same way across list endpoints. */

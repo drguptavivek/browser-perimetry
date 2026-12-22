@@ -1,10 +1,9 @@
 /** PATCH /api/site-config/[id] — approve a proposed config; body `{ status: "approved" }`. Site-scoped like the other supervisor tools. */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { canAccessSite } from '$lib/server/auth/scope';
-import { isObject } from '$lib/server/validation';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { canAccessSite } from '#lib/server/auth/scope.js';
+import { isObject } from '#lib/server/validation.js';
+import { errorJson } from '#lib/server/http.js';
 
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	const body: unknown = await request.json().catch(() => null);
@@ -16,5 +15,5 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	if (!canAccessSite(locals.user!, config.siteId)) return errorJson(404, 'Not found');
 
 	const approved = await repos.siteConfigs.approve(params.id, locals.user!.id, new Date().toISOString());
-	return json(approved);
+	return Response.json(approved);
 };

@@ -4,18 +4,17 @@
  * `PATCH /api/site-config/[id]`. A supervisor proposes only for their own site; an admin may target
  * any site with `siteId`.
  */
-import { json } from '@sveltejs/kit';
 import { ulid } from 'ulid';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { resolveSiteScope } from '$lib/server/auth/scope';
-import { isNonEmptyString, isObject } from '$lib/server/validation';
-import { errorJson } from '$lib/server/http';
+import { getRepos } from '#lib/db/index.js';
+import { resolveSiteScope } from '#lib/server/auth/scope.js';
+import { isNonEmptyString, isObject } from '#lib/server/validation.js';
+import { errorJson } from '#lib/server/http.js';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const scope = resolveSiteScope(url, locals.user!);
 	if (!scope) return errorJson(403, 'Forbidden');
-	return json(await getRepos().siteConfigs.list(scope.siteId));
+	return Response.json(await getRepos().siteConfigs.list(scope.siteId));
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -37,5 +36,5 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		payload: body.payload,
 		createdAt: new Date().toISOString()
 	});
-	return json({ ok: true }, { status: 201 });
+	return Response.json({ ok: true }, { status: 201 });
 };

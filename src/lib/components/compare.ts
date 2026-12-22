@@ -2,7 +2,7 @@
  * Point-wise comparison between two tests of the same eye, used by the /reports/compare screen
  * and ChangeMap.svelte. Pure function so it is unit-testable without a DOM.
  */
-import type { PointClassification, PointResult } from '$lib/psychophysics/types';
+import type { PointClassification, PointResult } from '#lib/psychophysics/types.js';
 
 export type PointDiffKind = 'improved' | 'same' | 'worse' | 'new_absolute';
 

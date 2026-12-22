@@ -4,10 +4,11 @@
 	 * the earlier and later test (improved / same / worse / new absolute), with a legend. Reuses
 	 * `diffPoints()` so the map and the summary counts on the compare page never disagree.
 	 */
-	import { gridForVariant } from '$lib/psychophysics/grid';
-	import { DEFAULT_CONFIG } from '$lib/psychophysics/config';
-	import type { Eye, GridVariant } from '$lib/psychophysics/types';
-	import type { PointResult } from '$lib/psychophysics/types';
+	import { gridForVariant } from '#lib/psychophysics/grid.js';
+	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
+	import type { Eye, GridVariant } from '#lib/psychophysics/types.js';
+	import type { PointResult } from '#lib/psychophysics/types.js';
+	import { t as tt } from '#lib/i18n/index.js';
 	import { diffPoints, type PointDiffKind } from './compare';
 
 	let {
@@ -36,16 +37,16 @@
 	);
 
 	const LEGEND: { kind: PointDiffKind; label: string }[] = [
-		{ kind: 'improved', label: 'Improved' },
-		{ kind: 'same', label: 'Same' },
-		{ kind: 'worse', label: 'Worse' },
-		{ kind: 'new_absolute', label: 'New absolute' }
+		{ kind: 'improved', label: 'op.compare.improved' },
+		{ kind: 'same', label: 'op.compare.same' },
+		{ kind: 'worse', label: 'op.compare.worse' },
+		{ kind: 'new_absolute', label: 'op.compare.newAbsolute' }
 	];
 </script>
 
 <div class="change-map" data-testid={testid}>
 	<svg class="point-map" viewBox="-34 -30 68 60" role="img" aria-labelledby="changemap-title-{eye}">
-		<title id="changemap-title-{eye}">Point-wise change map, {eye}</title>
+		<title id="changemap-title-{eye}">{tt('op.map.changeTitle', { eye })}</title>
 		{#each pointVms as p (p.id)}
 			{#if p.kind === 'new_absolute'}
 				<rect class="cm-symbol cm-new_absolute" x={p.x - 2.3} y={p.y - 2.3} width="4.6" height="4.6" />
@@ -59,7 +60,7 @@
 		{#each LEGEND as item (item.kind)}
 			<li>
 				<span class="swatch cm-{item.kind}" aria-hidden="true"></span>
-				{item.label}
+				{tt(item.label)}
 			</li>
 		{/each}
 	</ul>

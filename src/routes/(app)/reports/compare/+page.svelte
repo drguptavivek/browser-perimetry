@@ -4,13 +4,13 @@
 	 * `startedAt` so "before"/"after" always means earlier/later regardless of query order.
 	 */
 	import { page } from '$app/state';
-	import { getTestBundle } from '$lib/offline/store';
-	import { tt } from '$lib/components/opStrings';
-	import PointMap from '$lib/components/PointMap.svelte';
-	import ChangeMap from '$lib/components/ChangeMap.svelte';
-	import TierBadge from '$lib/components/TierBadge.svelte';
-	import { diffPoints, summarizeDiffs } from '$lib/components/compare';
-	import type { TestBundle } from '$lib/domain';
+	import { getTestBundle } from '#lib/offline/store.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import PointMap from '#lib/components/PointMap.svelte';
+	import ChangeMap from '#lib/components/ChangeMap.svelte';
+	import TierBadge from '#lib/components/TierBadge.svelte';
+	import { diffPoints, summarizeDiffs } from '#lib/components/compare.js';
+	import type { TestBundle } from '#lib/domain.js';
 
 	let bundleA = $state<TestBundle | null>(null);
 	let bundleB = $state<TestBundle | null>(null);

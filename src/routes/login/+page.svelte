@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { login, currentUser } from '$lib/offline/auth';
-	import { syncState } from '$lib/offline/sync';
-	import { tt } from '$lib/components/opStrings';
-	import BigButton from '$lib/components/BigButton.svelte';
+	import { login, currentUser } from '#lib/offline/auth.js';
+	import { syncState } from '#lib/offline/sync.js';
+	import { t as tt } from '#lib/i18n/index.js';
+	import BigButton from '#lib/components/BigButton.svelte';
 
 	let username = $state('');
 	let password = $state('');

@@ -5,7 +5,7 @@
  * reads stay reactive across navigations without re-fetching `currentUser()`.
  */
 import { getContext, setContext } from 'svelte';
-import type { AuthUser } from '$lib/offline/auth';
+import type { AuthUser } from '#lib/offline/auth.js';
 
 export type SessionUser = AuthUser;
 

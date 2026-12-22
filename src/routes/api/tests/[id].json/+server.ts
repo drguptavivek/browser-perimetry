@@ -1,10 +1,9 @@
 /** GET /api/tests/[id].json — JSON export: the full bundle plus the config bundle currently in effect. */
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getRepos } from '$lib/db';
-import { testAccess } from '$lib/server/auth/scope';
-import { errorJson } from '$lib/server/http';
-import { DEFAULT_CONFIG, configVersion } from '$lib/psychophysics/config';
+import { getRepos } from '#lib/db/index.js';
+import { testAccess } from '#lib/server/auth/scope.js';
+import { errorJson } from '#lib/server/http.js';
+import { DEFAULT_CONFIG, configVersion } from '#lib/psychophysics/config.js';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	const repos = getRepos();
@@ -14,7 +13,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const bundle = await repos.tests.bundle(params.id);
 	if (!bundle) return errorJson(404, 'Not found');
 
-	return json({
+	return Response.json({
 		...bundle,
 		configSnapshot: DEFAULT_CONFIG,
 		currentConfigVersion: configVersion()
