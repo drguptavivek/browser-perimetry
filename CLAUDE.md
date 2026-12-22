@@ -2,7 +2,8 @@
 
 Browser-based suprathreshold 24-2 visual-field screening for vision-centre triage: one SvelteKit +
 TypeScript repo, SQLite through Drizzle, Dexie offline store, PWA. The clinical owner is Dr Vivek Gupta.
-Read `HANDOFF.md` first, then `Tech.md`; the protocol and its decision log are in `docs/protocol.md`.
+Read `HANDOFF.md` first, then `Tech.md`; the protocol and its decision log are in `docs/protocol.md`, and the
+evidence and its limits in `docs/scientific-basis.md`.
 
 ## Hard rules
 

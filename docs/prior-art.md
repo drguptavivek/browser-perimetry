@@ -5,6 +5,9 @@ psychophysical methods. This document names the specific prior art each design c
 separately, and just as deliberately — the techniques from that same literature that were **not**
 carried over.
 
+`docs/scientific-basis.md` assesses how strong the evidence is, compares other implementations, and lists the
+references with DOI and PMID.
+
 Citations below are given as author, year, and journal/venue, per the level of detail that can be
 stated with confidence from general knowledge of the perimetry literature. Where a source's exact
 volume, issue, or page range cannot be verified here, it is omitted rather than invented; where even the
@@ -35,7 +38,7 @@ glaucomatous field loss by:
   beyond this general attribution.)
 
 This protocol's implementation is a single-zone version of that family: one presentation per point at
-`log C_f + 0.06·e + 0.6` (§5.2), no borderline/three-zone re-test-at-intermediate-contrast step — see
+`log C_f + 0.25 + slope(age)·e + 0.6` (§5.1–5.2, clamped to the panel range), no borderline/three-zone re-test-at-intermediate-contrast step — see
 [Deliberately not implemented](#features-deliberately-not-implemented).
 
 ### Blind-spot fixation monitoring (protocol §5.4, §5.6)
@@ -88,7 +91,7 @@ The 0.43° stimulus diameter (`protocol.json.stimulus_diameter_deg`) is the mode
 convention descending from:
 
 - **Goldmann H (1945).** Description of the projection perimeter and its standardised stimulus-size
-  series (sizes 0 through V, each doubling in area over the last). "Size III" (4 mm² at the Goldmann
+  series (sizes 0 through V, each four times the area and twice the diameter of the last). "Size III" (4 mm² at the Goldmann
   bowl's standard distance, ≈0.43° of visual angle) became, and remains, the conventional stimulus size
   for both Goldmann kinetic and Humphrey/Octopus static automated perimetry; this protocol keeps that
   angular size constant at every eccentricity rather than scaling it (see
@@ -104,14 +107,14 @@ included.
 
 ### Classic up/down staircase (protocol §5.3)
 
-The foveal anchor's 1-down/1-up staircase — descend after every "seen" response, reverse and ascend
-after the first "missed" response, terminate after a fixed number of reversals, threshold from the mean
-of the terminal reversals — is the classical adaptive psychophysical method of:
+The foveal anchor's 1-down/1-up staircase (descend after every "seen" response, ascend after every "missed"
+one) is the classical adaptive psychophysical method of:
 
 - **Cornsweet TN (1962).** *The staircase-method in psychophysics.* American Journal of Psychology.
 
-This protocol's asymmetric step sizes (0.3 log descending, 0.15 log ascending — coarse search, fine
-confirmation) are a standard refinement of the basic method, not a departure from it.
+The coarse 0.3 log descent followed by fine 0.15 log steps is a standard refinement. Since protocol 1.6.0 the
+estimate is not the mean of the reversals but the midpoint between the dimmest level seen twice and the brightest
+level missed twice, after two warm-up presentations (§5.3); that stopping rule is our own.
 
 ### Garway-Heath structure-function map (`src/lib/config/sector_map.json`, `concordance.ts`)
 

@@ -488,7 +488,7 @@ The PDF report, and raw error text from the server or the browser.
 
 ### Verification
 
-Run on 2026-12-23 against the final build.
+Run on 2026-12-22 and 2026-12-23. All but the screenshots were run on the final build.
 
 | Check | Result |
 |---|---|
@@ -496,7 +496,7 @@ Run on 2026-12-23 against the final build.
 | `npm test` | 276 passed, 4 skipped |
 | End to end, Chromium, Firefox and WebKit (without `samples` and headed `timing`) | 45 passed, 30 skipped, 0 failed |
 | `npm run samples` | passed |
-| Simulated test in Hindi and in Marathi, screenshots of the result screen looked at | complete, no page errors |
+| Simulated test in Hindi and in Marathi, screenshots of the result screen looked at | complete, no page errors (before the sim-seed fix below) |
 
 The run before this one had one failure: `hemianopia-typical` ended RETEST where the test accepts only RED. The
 page fixed the simulated patient by the URL seed but drew the trial order at random, and
@@ -510,3 +510,30 @@ Not run: the PostgreSQL tests, headed `timing`, remote CI.
 1. Clinical read of the Hindi and Marathi text, then set `_meta.reviewed`.
 2. Push and the remote CI run.
 3. `npm audit` reports 4 moderate findings, all through `drizzle-kit`, a development tool.
+
+## 15. Scientific basis and literature (2026-12-23)
+
+`docs/scientific-basis.md` is new: evidence for each design choice, limits, other implementations, the IPS standards and
+references with DOI and PMID. The local PDF library is `Lit/` (gitignored; `Lit/INDEX.md` lists what is there and what is
+missing). Errors in `docs/prior-art.md` (Goldmann size steps, 1.5.0 formulas) are corrected. No code or protocol
+constant changed.
+
+### Findings that need the clinical owner's decision
+
+1. **Viewing distance.** The ±30 mm tolerance moves the 27° nasal points by about 2°. A draft hardware limit from 1990,
+   used only as a yardstick, is 1°, which needs about ±14 mm: a chin rest or a fixed 350 mm spacer.
+2. **Simulator variability.** Simulated patients respond more consistently than real ones. With published variability,
+   false referral of a normal typical eye stays under 4 %, but a three-point nasal step reaches RED in 62–63 % instead
+   of 91 % at age 45 (most of the rest AMBER). Changing the personas would regenerate `docs/simulation-report.md`.
+3. **Records.** Pupil size and near-lens power are recommended by the IPS and not recorded.
+4. **Light output** has never been metered on a target monitor.
+5. **Hill and foveal floor.** The hill matches published normal values (Heijl 1987) within 0.5 dB on average, but the top
+   row is 2–3 dB less sensitive than the model. The published normal fovea is dimmer than the panel's lowest contrast, so
+   watch how many pilot anchors end at the floor.
+
+### Known stale text, not changed
+
+- `docs/fhir.md` gives 0.33 as the false-negative bound; the protocol uses 0.20.
+- `docs/simulation-model.md` section 8 quotes figures from protocol 1.4.0.
+- The closing notes of `docs/simulation-report.md` say healthy older eyes drift to AMBER/RED; its own age table shows
+  they do not. The text is generated, so correct it in the generator.

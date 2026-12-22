@@ -122,6 +122,8 @@ byte-deterministic PDF) are listed there as the next work.
 
 ## 8. Known limitations (see the decision log for numbers)
 
+The evidence behind the method, and what a result does and does not mean, is in `docs/scientific-basis.md`.
+
 - The hill-of-vision table is a placeholder until the normative study; peripheral points still sit near the
   device limit for healthy eyes over 70.
 - A patient who lapses on 20 % of clearly visible spots can still reach RED in roughly a fifth of runs.

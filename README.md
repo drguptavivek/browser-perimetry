@@ -91,4 +91,6 @@ The full operator procedure, including external displays on iPad and Android and
 - `docs/protocol.md`: the clinical protocol as implemented, every constant and its rationale, the decision log.
 - `docs/simulation-model.md`: the observer, persona and field models, and how to extend them.
 - `docs/simulation-report.md`: generated persona x field results.
+- `docs/scientific-basis.md`: the evidence for each design choice, what the test can and cannot do, other
+  implementations, IPS standards, references.
 - `docs/prior-art.md`, `docs/validation-plan.md`, `docs/platform-matrix.md`, `docs/operator-guide.md`, `docs/fhir.md`, `docs/ARCHITECTURE.md`.
