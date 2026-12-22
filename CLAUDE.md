@@ -21,7 +21,7 @@ Read `HANDOFF.md` first, then `Tech.md`; the protocol and its decision log are i
 - **Ask before changing what a protocol constant means** (tiers, reliability thresholds, stimulus levels,
   the grid, gross-check rules). A bug fix that restores documented behaviour does not need asking.
 - Never download Playwright browsers. `@playwright/test` stays pinned to a release whose browser builds
-  are already in `~/Library/Caches/ms-playwright` (1.60.0 today).
+  are already in `~/Library/Caches/ms-playwright` (1.66.1 today).
 - Do not write `.env*` files; a permission rule blocks them. The intended `.env.example` is in
   `HANDOFF.md`.
 - Commit only when asked.

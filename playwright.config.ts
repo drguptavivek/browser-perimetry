@@ -10,6 +10,10 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 3000;
 const baseURL = `http://localhost:${PORT}`;
 
+// Sim mode derives pixel density from `window.screen`. Playwright's desktop profiles report a 1920x1080
+// screen around a 1280x720 window, which the grid does not fit, so report the screen as the window.
+const desktop = (name: string) => ({ ...devices[name], screen: devices[name].viewport! });
+
 export default defineConfig({
 	testDir: './tests/e2e',
 	timeout: 300_000, // a simulated session takes 1-2 minutes in fast mode, ~5 in real time
@@ -36,9 +40,9 @@ export default defineConfig({
 		}
 	},
 	projects: [
-		{ name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: '**/timing.spec.ts' },
-		{ name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: '**/timing.spec.ts' },
-		{ name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: '**/timing.spec.ts' },
-		{ name: 'timing-headed', use: { ...devices['Desktop Chrome'], headless: false }, testMatch: '**/timing.spec.ts' }
+		{ name: 'chromium', use: { ...desktop('Desktop Chrome') }, testIgnore: '**/timing.spec.ts' },
+		{ name: 'firefox', use: { ...desktop('Desktop Firefox') }, testIgnore: '**/timing.spec.ts' },
+		{ name: 'webkit', use: { ...desktop('Desktop Safari') }, testIgnore: '**/timing.spec.ts' },
+		{ name: 'timing-headed', use: { ...desktop('Desktop Chrome'), headless: false }, testMatch: '**/timing.spec.ts' }
 	]
 });
