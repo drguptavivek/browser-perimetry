@@ -1,19 +1,92 @@
 # Handoff
 
-**Next-session starting point:** public `main` is `57630c6`; the local branch `kit3-localisation` carries the unpushed
-**protocol 1.6.0** change described in section 11 (target hardware, 350 mm, 5 % background, FN +0.3 log,
-anchor rules, centred fixation) plus the CI fixes, section 12's data-durability/runtime hardening and
-section 13's dependency update. Section 10 records publication and the failed remote CI run; section 14 is
-the latest engineering state and lists what is waiting on the owner.
-The live protocol is **1.11.0** since 2026-12-24 (section 16).
-Sections 1–8 are historical baseline notes, with section 6 reconciled against the latest fixes.
+Updated 2026-12-24. **This first part is current. Sections 1 to 16 are history**, kept for the reasons and evidence behind past
+changes; where they disagree with this part, this part is right.
 
-State of the perimetry screening tool at commit `f1edaed` on `main` (2026-09-11), for whoever picks it up
-next, person or agent. `README.md` says what the tool is and how to run it. `Tech.md` says how it is built.
-`docs/protocol.md` is the clinical protocol with every constant and the decision log. `CLAUDE.md` (also
-`AGENTS.md`) is the rule sheet for automated agents. This file says where things stand and what is open.
+`README.md` says what the tool is and how to run it, `Tech.md` how it is built, `docs/protocol.md` is the clinical protocol with
+its decision log, and `CLAUDE.md` holds the rules for automated agents.
 
-## 1. Where things stand
+## Current state
+
+- **Purpose.** Screening for visual field loss in vision centres, on an ordinary PC monitor, in one visit. Second use: known
+  glaucoma. Few false referrals matter most, accuracy comes before speed, and moderate or worse loss must not be missed.
+- **Live protocol: 1.11.0.** 62 points (the 24-2 without the two points beside the blind spot, plus ten central points).
+- **No patient has been tested.** Every accuracy figure is a simulation: real Humphrey fields, assumed patient behaviour.
+- **Git.** Branch `vg-work/simulation-study`, ahead of `main` and **not pushed**; no pull request. `main` equals `origin/main` as
+  last fetched (`428ca81`). `.claude/` and `.serena/` are untracked on purpose. Never push `vg-work/pre-public-literature-backup`,
+  and never use `git push --all` or `--mirror`: that branch contains copyrighted papers.
+
+| Protocol | Change since `main` |
+|---|---|
+| 1.7.0 | Second practice attempt at the four central points |
+| 1.8.0 | 62 points: ten central points added, two beside the blind spot dropped |
+| 1.9.0 | RED needs 7 defective or 3 absolute points, not 6 or 2 |
+| 1.10.0 | Two connected absolute points are RED as well |
+| 1.11.0 | Fixation losses and three pauses are warnings, not a reason for RETEST |
+
+## Read next
+
+1. [`studies/LESSONS.md`](studies/LESSONS.md): what the simulations taught us, on one page.
+2. [`studies/README.md`](studies/README.md): every version and trial, refuted assumptions, evidence gaps, open decisions.
+3. [`docs/protocol.md`](docs/protocol.md) section 8: the decision log.
+4. [`docs/validation-plan.md`](docs/validation-plan.md): how to test on people.
+
+## Recommended next step
+
+**Stop changing rules and run a small pilot.** Three outside AI reviewers and the last session all advised this; the owner has not
+yet decided. Starting guesses, not calculated sample sizes: 20 to 30 normal first-time patients, both eyes, repeated the same day,
+on one 24 inch IPS monitor; then about 20 glaucoma eyes against Humphrey 24-2. It would show how often patients tire, lose
+fixation or fail the practice, how often the anchor ends at the panel minimum, and whether a repeat agrees.
+
+## Decisions waiting for the owner
+
+- Go-ahead for the pilot, and the targets for false referral and detection (5 % and 80 % are provisional).
+- Push the branch and open a pull request.
+- Practice passed at 3 of 5: more severe loss gets a field (referred 69 to 81 %), but no simulated patient misunderstands the task.
+  Add one before deciding.
+- What to do with the 30 % of eyes with moderate or worse loss that fail both practice attempts.
+- Two points of section 15: a chin rest or 350 mm spacer, and recording pupil size and near lens.
+- The full list is in `studies/README.md` section 6. The quick 36-point part and fewer rechecks were studied and are **not adopted**.
+
+## Known limits and gaps
+
+- **1.11.0 has a price.** In a patient who cannot hold fixation, small defects are often GREEN with a warning, where they used to be
+  RETEST (figures in the decision log). Technicians must know that such a GREEN is weaker evidence.
+- **Known glaucoma:** the brightest spot equals about 12 dB on a Humphrey, so deeper loss cannot be graded.
+- **The simulations do not cover** a whole visit (both eyes and the repeat), a patient who misunderstands, a lid or lens rim, or a
+  wrong gamma match. Values at the ten central points are filled in from their neighbours.
+- **`limits.md`, `assumptions.md`, `proposals.md` and `trade-offs.md`** in `studies/real-fields/results/` describe protocol 1.6.0.
+- **Browser tests** of patients use simulation mode, which skips the real screen check.
+- **Translations.** Hindi and Marathi need a clinical read; `_meta.reviewed` is still `false`. Strings added or changed on
+  2026-12-23 are not back-translated (marked in `docs/translation-review.md`).
+- **Not started:** recorded audio, light measurement of a target monitor, checks on real devices.
+
+## Last checks (protocol 1.11.0, 2026-12-24)
+
+| Check | Result |
+|---|---|
+| `npm run check` | 0 errors, 0 warnings |
+| `npm test` | 281 passed, 4 skipped (the PostgreSQL tests) |
+| `npm run build`, `npm run simulate:report`, `npm run samples` | passed |
+| Playwright, Chromium | 26 passed |
+| Playwright, Firefox and WebKit | not run since protocol 1.9.0; last recorded pass is in section 14 |
+| PostgreSQL tests, headed `timing`, remote CI | not run |
+| `studies/real-fields/run.ts` | `--quick` passed; the full run was stopped to spare the laptop, and only the affected results were made again |
+
+## Working notes
+
+- **Keep the laptop usable.** The owner complained about load. `run.ts` runs four low-priority processes (`CORES`); rerun only the
+  script whose input changed, and do not run the study, browser tests and samples together.
+- **When a RED or RETEST rule changes, read `docs/simulation-report.md` before and after**, including the unsteady and searching
+  patients. Twice the real-field study hid a price that this report showed.
+- **Restart the server on :3000 and reload open tabs** after every build, or the service worker shows the old version.
+- Run commands are in section 2, environment variables in section 7 and other traps in section 8.
+
+---
+
+# History
+
+## 1. Where things stood on 2026-09-11 (commit `f1edaed`)
 
 The baseline development prompt was implemented at the commit above in the original local history. The protocol 1.5.0 audit fixes described below are included in the public-source publication. Public history excludes the local literature library, so its commit identifiers differ from the original local history.
 
@@ -118,8 +191,7 @@ Audit numbers refer to `docs/glm_adit.md`; keep its disposition table current wh
 
 1. **Sync recovery (M5, M15, H5): closed locally.** Implemented in the September 15 hardening pass; see section 12
    for final validation and scope. Durable per-entity outcomes distinguish scheduled retries from manual conflicts.
-2. **Operator-UI localisation (M19).** Patient-facing text is in three locales; the operator screens are
-   English via `opStrings.ts` and literal strings. Route them through `t()` with `hi` and `mr` keys.
+2. **Operator-UI localisation (M19): closed**, see section 14.
 3. **Postgres runtime (M8): closed locally.** Both URL schemes select a migrated PostgreSQL repository;
    runtime tests exercise real PostgreSQL, not only the schema mirror.
 4. **Large bundles (M9): closed locally.** Child inserts are chunked within one transaction. The production
@@ -135,8 +207,7 @@ Audit numbers refer to `docs/glm_adit.md`; keep its disposition table current wh
 8. **Validation** (`docs/validation-plan.md`): the normative study that replaces the placeholder hill
    table, the agreement study against Humphrey, and the manual platform sign-off in
    `docs/platform-matrix.md`, none of which has started.
-9. **Housekeeping**: `Lit/` holds local cited papers and is excluded from public Git history and Docker build context; `Keypad.svelte` has no
-   importers; `tests/e2e/selectors.ts` lists only the ids the suite uses, the full list is in
+9. **Housekeeping**: `Lit/` holds local cited papers and is excluded from public Git history and Docker build context; `tests/e2e/selectors.ts` lists only the ids the suite uses, the full list is in
    `docs/ARCHITECTURE.md`.
 
 ## 7. Environment variables (intended `.env.example`)
