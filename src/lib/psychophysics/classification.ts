@@ -354,7 +354,7 @@ export interface TierInput {
 }
 
 /**
- * Tier assignment. Pattern rules first (cluster, >= 6 non-normal, >= 2 absolute -> RED; 3-5 non-normal or one
+ * Tier assignment. Pattern rules first (cluster, >= 7 non-normal, >= 3 absolute -> RED; 3-6 non-normal or 1-2
  * absolute -> AMBER), then the reliability overlay:
  * - false positives failed: the response pattern is not trustworthy -> RETEST (config flag);
  * - false positives AND false negatives both failed: the presses carry no information -> RETEST (config flag);

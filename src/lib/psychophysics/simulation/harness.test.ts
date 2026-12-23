@@ -33,7 +33,9 @@ describe('simulation harness (1000 runs per fixture)', () => {
 
 	it('nasal step: cluster detected -> RED', () => {
 		const s = simulateBatch({ field: FIELDS.nasal_step }, RUNS);
-		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.97);
+		// Since 1.9.0 two absolute points alone are AMBER, so a step with one point seen by chance is no longer RED.
+		expect(s.tierCounts.RED / RUNS).toBeGreaterThan(0.92);
+		expect((s.tierCounts.RED + s.tierCounts.AMBER) / RUNS).toBeGreaterThan(0.97);
 		expect(s.meanMainDurationMs).toBeLessThan(300_000);
 	});
 

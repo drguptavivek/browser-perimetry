@@ -242,7 +242,7 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 		elevation: elev([[-9, 15, 0.9], [21, -9, 0.9], [3, -21, 0.9], [-21, -3, 0.9], [15, 9, 0.9]]),
 		uniform: 0,
 		expectedTiers: ['AMBER', 'RED'],
-		description: 'Five scattered relative points (diabetic retinopathy / laser scars): the 3-5 non-normal AMBER rule.'
+		description: 'Five scattered relative points (diabetic retinopathy / laser scars): the 3-6 non-normal AMBER rule.'
 	},
 
 	// ---- Archetypes from the 24-2 archetypal analysis of Kim et al. (PLOS ONE 2024, 16 archetypes: normal, four

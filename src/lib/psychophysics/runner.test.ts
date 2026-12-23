@@ -202,7 +202,7 @@ describe('TestRunner', () => {
 		expect(p06[1].passNumber).toBe(2);
 		expect(r.result().points.find((p) => p.pointId === 'P06')!.classification).toBe('normal');
 		expect(r.result().points.filter((p) => p.classification === 'absolute').map((p) => p.pointId).sort()).toEqual(['P05', 'P07']);
-		expect(r.result().tier).toBe('RED'); // two absolute points
+		expect(r.result().tier).toBe('AMBER'); // two separate absolute points
 	});
 
 	it('delivers the full configured increment for every FN catch, including near-ceiling screening points', () => {
