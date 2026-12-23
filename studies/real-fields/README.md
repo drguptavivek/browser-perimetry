@@ -11,8 +11,8 @@ From the repository root, after `npm install`, with network access on the first 
 npx tsx studies/real-fields/run.ts
 ```
 
-It takes under a minute on an 18-core machine and rewrites `results/`. With no change to the code, `git diff` then shows
-nothing: all random seeds are fixed. `--quick` prints a rough version and writes nothing. `tsx` arrives with `drizzle-kit`.
+It takes about two minutes on an 18-core machine and rewrites `results/`. With no change to the code, `git diff` then shows
+nothing: all random seeds are fixed. `--quick` prints a rough version without the uncertainty study and writes nothing. `tsx` arrives with `drizzle-kit`.
 
 The run does not depend on the current code in `src/`. It takes each engine version from Git history, so a full clone is
 needed.
@@ -28,6 +28,8 @@ needed.
 | `describe.ts` | Real data against our assumptions: `results/data.md` |
 | `versions.ts`, `history.ts` | Every past version on the same eyes: `results/protocol-*.md` |
 | `engine.patch`, `simulate.ts` | Candidate changes to 1.6.0, all off by default: `results/simulation.md` |
+| `scenario.ts` | Assumptions and rules with their limits; eyes with built defects |
+| `uncertainty.ts` | Varies them: `results/assumptions.md`, `limits.md`, `trade-offs.md`, `proposals.md` |
 | `checks.ts` | Proves the patched engine with all changes off equals the original in 4,800 runs |
 
 ## Data, not included here
@@ -55,6 +57,20 @@ Full references are in [`docs/scientific-basis.md`](../../docs/scientific-basis.
 - **Runs:** 40 for each normal eye and 120 for each glaucoma eye, in each condition.
 - **Regional values** are never tested on the eyes that produced them: the normal eyes are split in two halves.
 - **Intervals** in `simulation.md` are 95 %, from resampling eyes. They leave out uncertainty in the assumptions.
+
+## Uncertainty study
+
+- **Assumptions** move in whole steps between a lower and an upper limit, one at a time and all together. `assumptions.md` gives
+  each limit and its basis; "Invented" means that no source was found.
+- **Patients.** Attentive: close to the median of practised normal subjects. Cooperative: every behaviour between attentive and
+  the middle value. Difficult: every behaviour between the middle value and the upper limit, at once. This last one is a stress
+  test, not a typical patient. `proposals.md` also gives one difficulty at a time.
+- **Built fields.** Only four measured eyes are at -6 dB or worse. Others are measured patterns made deeper, or drawn patterns
+  placed on normal eyes. They are always reported apart from the measured eyes.
+- **Presses.** Late and extra presses run on across spots. Hunting starts after three spots without a press. The rate at which a
+  patient guesses, tires or presses early does not improve with pace, rest or teaching.
+- **Rules** are compared on the same patients with the same seeds. The proposals were listed before they were run, except one
+  that is marked.
 
 ## Limits
 

@@ -11,6 +11,10 @@ real Humphrey fields with invented patient behaviour. They compare versions; the
 | Results of one protocol version | `real-fields/results/protocol-<version>.md` |
 | Changes tried on 1.6.0 | [`real-fields/results/simulation.md`](real-fields/results/simulation.md) |
 | Real data against our assumptions | [`real-fields/results/data.md`](real-fields/results/data.md) |
+| How much results depend on our assumptions | [`real-fields/results/assumptions.md`](real-fields/results/assumptions.md) |
+| What loss the test can and cannot find | [`real-fields/results/limits.md`](real-fields/results/limits.md) |
+| Trade-offs between protocol rules | [`real-fields/results/trade-offs.md`](real-fields/results/trade-offs.md) |
+| Council proposals, tested | [`real-fields/results/proposals.md`](real-fields/results/proposals.md) |
 | Method, data sources, how to repeat | [`real-fields/README.md`](real-fields/README.md) |
 | The approved rules and their decision log | [`docs/protocol.md`](../docs/protocol.md) section 8 |
 | Published evidence and references | [`docs/scientific-basis.md`](../docs/scientific-basis.md) |
@@ -75,6 +79,77 @@ Two faults found on the way, **not fixed**:
    threshold of a point about 4 degrees away. The typical patient's anchor comes out 2.1 dB too high (0.3 dB in the ideal
    patient). `docs/simulation-report.md` carries this error. The runs in this folder do not.
 
+### Second round: limits, assumptions and council proposals (2026-12-23)
+
+Here every assumption about patient, eye and screen was varied between limits, and so was every protocol rule. Many limits
+are invented, so the spread shows how much we do not know; it is not a confidence interval. Moderate and advanced loss form
+one group. Terms: **referred** is RED or AMBER after a completed test; **failed** is a demonstration failed twice, which the
+decision log treats as "refer"; **acted on** is both. Provisional targets, to be set by the clinical owner: normal eyes acted
+on in at most 5 %, moderate or worse in at least 80 %.
+
+**What the test can find.** An attentive patient, protocol 1.6.0; 4 % of normal eyes are acted on.
+
+| Loss | Acted on (%) | Expectation |
+|---|---|---|
+| Mean deviation -5 dB or worse; arcuate, half-field, tunnel, island | 97 to 100 | Found |
+| Mean deviation -4, -3, -2 dB | 88, 64, 26 | Found often, sometimes, seldom |
+| Three connected points, 20 / 15 / 12 / 8 dB deep | 99 / 79 / 55 / 16 | Deep found; 12 dB about half; 8 dB mostly missed |
+| One point, 20 / 12 dB deep | 73 / 23 | Often missed |
+| Three points, 12 dB: top two rows / bottom two rows | 71 / 52 | Loss in the lower field is easier to miss |
+| Shallow early nasal step | 5 | Missed; no better than chance |
+| Even loss over the whole field, 12 / 9 / 6 / 3 dB | 100 / 89 / 37 / 9 | Mild even loss is mostly missed; the test compares with the patient's own centre |
+
+Loss between test points, outside 24 degrees, or deeper than the screen can show cannot be judged here. A GREEN result does
+not exclude early glaucoma. Early loss stays a target.
+
+**What decides the errors.**
+
+- **Patient behaviour matters more than depth of loss.** With every difficulty at once, almost no normal eye is GREEN: about
+  80 % are RETEST. The 2 % false referral in section 1 holds only for a patient who seldom errs.
+- In an otherwise attentive patient, one behaviour at its upper limit raises normal eyes acted on from 4 % to 51 % (tiredness),
+  43 % (late presses) or 34 % (clear spots missed). False, over-eager and blind-spot presses and unsteady fixation cause RETEST
+  instead (66 to 85 %). Slow but steady responses cost almost nothing.
+- False presses hide loss: at their upper limit, moderate or worse loss acted on falls from 99 to 71 %.
+- **"Moderate or worse, 100 % acted on" is misleading.** About half of these eyes fail the demonstration and never get a field.
+  No simulated patient misunderstands the task, so we cannot say how often a normal patient would fail for that reason.
+
+**Changes tested.** Cooperative patients, %. The full list is in `proposals.md`.
+
+| Change | Normal referred | Early referred | Three points, 12 dB, acted on | Moderate or worse, built, referred | Tunnel or half field referred | Verdict |
+|---|---|---|---|---|---|---|
+| Protocol 1.6.0 | 12 | 63 | 58 | 40 | 83 | |
+| Second practice attempt at the four central points | 13 | 68 | 58 | 59 | 94 | **Best single change.** More eyes with severe loss get a field; no clear cost |
+| Both attempts in the centre | 12 | 69 | 59 | 63 | 93 | Four measured moderate eyes gain less (47 to 53, against 68) |
+| Three misses, not two, before the brightest spot | 5 | 54 | 44 | 40 | 83 | Fewer false alarms; more small and early loss missed |
+| Four misses | 3 | 50 | 33 | 39 | 83 | Costs too much early loss |
+| Extra misses only at isolated points (council's idea) | 7 | 58 | 49 | 40 | 83 | No better trade, and little gain in difficult patients. Withdrawn by its authors |
+| Second attempt in the centre + three misses | 5 | 60 | 43 | 59 | 95 | **Leading candidate.** Combined after seeing the first results, so it needs a fresh test |
+| Centre + three misses + fixation loss as a warning | 5 | 59 | 43 | 63 | 94 | RETEST in normal eyes 15 to 10 |
+| Pace from the patient's own speed, fixed or following | No change | No change | - | No change | No change | Saves about 0.2 min in cooperative patients, none in difficult ones |
+| Repeat a spot after a press within 250 ms | No useful change | No useful change | - | No change | No change | Not useful as built |
+| Response window, RED and AMBER counts | Little change | Little change | - | No change | No change | These settings hardly matter to who is acted on |
+
+Random sets of rules (`trade-offs.md`) only confirm that false alarms, missed early loss and RETEST trade against each other.
+None is a candidate: they were chosen on the same few eyes.
+
+**Council of 2026-12-23** (Codex, Gemini and Claude models; opinions, not evidence). After seeing these runs all three agree:
+
+1. Move only the second practice attempt to the centre. Codex would put this forward alone first; Gemini and Claude with
+   three misses.
+2. Use three misses everywhere, not a neighbour rule. The cost in early loss is the clinical owner's decision.
+3. **Response speed sets the pace, never the diagnosis.** A quick correct press shows that this point was seen and that the
+   patient understands. It does not show a good field: a patient with tunnel vision answers quickly in the centre. Shorten the
+   gap between spots as the patient settles; lengthen the response window for slow patients, but never below 1.5 s, because true
+   responses near threshold are slow.
+4. **Quick then thorough comes after accuracy.** Show all 54 points once, stop if nothing is missed and the checks are clean,
+   and spend the extra time on suspects. Do not start with fewer points.
+
+They also found faults in the first run of this study, since corrected: late presses were timed wrongly, cataract was given the
+response variability of a damaged eye, and built severe fields were too even.
+
+Still not testable here: whether a comfortable pace or a rest makes a patient perform better, response-time rules (simulated
+false presses are as slow as true ones), and a rule that keeps RED when presses cluster in one region.
+
 ## 3. Assumptions that did not hold
 
 | We assumed | What we found | Source | State |
@@ -92,6 +167,9 @@ Two faults found on the way, **not fixed**:
 | Price or the maker's data sheet shows whether a screen is good enough | Neither does; contrast can shift strongly with viewing angle | Ghodrati 2015; Hatanaka 2009 | Phone check proposed |
 | A phone can serve as a light meter | Error of about 17 % or more | Zalewski & Skarżyński 2024 | Phone to compare patterns only, not to measure light |
 | A sound method gives a useful test | A tablet test close to ours found 35 % of moderate or worse glaucoma at 90 % specificity in South India | Richardson 2023 | The reason for the accuracy study |
+
+| The test refers few normal eyes (about 2 %) | Only if the patient seldom errs. With plausible lapses, late presses and tiredness it is 12 % or more | Section 2, second round | Open |
+| Eyes with severe loss are found by their field | About half never reach the field test: they fail the practice | Section 2, second round | Central second attempt proposed |
 
 What held: threshold-related suprathreshold testing is an accepted screening method (IPS 1990, 2010); age changes the
 level of the hill much more than its shape (Marín-Franch 2018); the 1.5 s response window is long enough for visible
@@ -127,9 +205,12 @@ spots (12 people, McKendrick 2014).
 ## 6. Decisions waiting for the clinical owner
 
 1. Fixation loss as a warning instead of RETEST.
-2. How clear glaucoma that fails the demonstration should be handled.
+2. How clear glaucoma that fails the demonstration should be handled. Proposed: hold the second practice attempt at the four
+   central points.
 3. Whether to correct the simulator (anchor and variability) and regenerate `docs/simulation-report.md`.
 4. Regional normal values: wait for our own normal data, or adopt provisionally.
+5. Three misses instead of two: false referral 12 to 5 %, but three-point 12 dB defects found 58 to 43 %.
+6. The targets for false referral and detection (5 % and 80 % are provisional).
 
 ## 7. Adding a version or a study
 
@@ -137,5 +218,7 @@ spots (12 people, McKendrick 2014).
   and add a row to section 1.
 - **New candidate change:** write the acceptance rule first, add the change to `VARIANTS` in
   [`real-fields/simulate.ts`](real-fields/simulate.ts), run, and add a row to section 2, including when it fails.
+- **New assumption or rule:** add a line to `ASSUMPTIONS` or `RULES` in [`real-fields/scenario.ts`](real-fields/scenario.ts), and
+  any combination to `PROPOSALS` in [`real-fields/uncertainty.ts`](real-fields/uncertainty.ts), before running it.
 - **New study:** give it its own folder with a README, code and results. Commit no upstream data, PDFs or spreadsheets;
   link them with a commit or DOI and a checksum.

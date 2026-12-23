@@ -36,8 +36,11 @@ export const dbPerYear = normals.reduce((a, e, i) => a + (e.age - age0) * (level
 const adjusted = (e: EyeRecord, p: string) => e.db[p] - dbPerYear * (e.age - age0);
 const normalMean = Object.fromEntries(scored.map((p) => [p, mean(normals.map((e) => adjusted(e, p)))]));
 const p5 = Object.fromEntries(scored.map((p) => [p, sorted(normals.map((e) => adjusted(e, p)))[4]]));
+/** dB above (+) or below (-) the mean of the normal eyes at the same age. */
+export const normalDeviation = (e: EyeRecord, p: string) => adjusted(e, p) - (normalMean[p] ?? mean(normals.map((n) => adjusted(n, p))));
+export const meanDeviation = (e: EyeRecord) => mean(scored.map((p) => normalDeviation(e, p)));
 for (const e of [...normals, ...glaucoma]) {
-	e.md = mean(scored.map((p) => adjusted(e, p) - normalMean[p]));
+	e.md = meanDeviation(e);
 	e.abnormal = scored.filter((p) => adjusted(e, p) < p5[p]).length;
 }
 /** Measured sensitivity minus the protocol's hill of vision (dB), both relative to the four central points. */

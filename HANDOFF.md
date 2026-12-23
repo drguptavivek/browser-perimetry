@@ -544,3 +544,7 @@ constant changed.
 fields, the changes tried on 1.6.0, assumptions that failed, evidence gaps and decisions waiting for the owner. Read it
 before proposing a protocol change, and add a row after each new version or trial. No protocol constant or live code
 changed. The project is now under the MIT licence (`LICENSE`).
+
+Its second round (section 2 there) maps which loss the test can and cannot find, varies every assumption and rule, and records
+the council's advice. Leading candidate, not adopted: second practice attempt at the four central points, with three misses
+instead of two. It needs the owner's decision and a fresh test. Work on speed comes after accuracy.
