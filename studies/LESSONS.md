@@ -1,0 +1,65 @@
+# Lessons from the simulations
+
+The short version, for anyone about to change the protocol. Numbers and method are in the [tracker](README.md) and in
+`real-fields/results/`. Add a line here whenever a study changes what we believe.
+
+**No patient has been tested with this software.** The fields are real Humphrey fields; the patients' behaviour, and the values
+at the ten extra central points, are assumed. The lessons compare versions of the test. They do not give clinical accuracy.
+
+## What the test can do
+
+1. **Moderate or worse loss is hardly ever called GREEN** (about 1 %). Early loss is called GREEN in about 30 % of eyes.
+2. **The weak step for severe loss is the practice, not the field test.** About 40 % of these eyes failed the practice; holding
+   the second attempt in the centre (1.7.0) cut this to about 30 %.
+3. **Deep and wide defects are found, small and shallow ones are not.** Three points 20 dB deep: 99 %. The same at 12 dB: 55 %, and
+   at 8 dB: 16 %. Attentive patient.
+4. **Even loss over the whole field, as from cataract, is mostly missed when mild**, because the test compares with the patient's
+   own centre.
+
+## What causes errors
+
+5. **Patient behaviour matters more than any rule we tested.** Tiredness, late presses and lapses cause false referral. False or
+   over-eager presses and unsteady fixation cause RETEST.
+6. **Tired patients are the largest source of false alarms**, in every version.
+7. **A longer test makes tired patients worse everywhere.** With ten more points, a tired patient sees 150 presentations, not 118,
+   and misses more at the old points too.
+8. **Limits on counts must follow the number of points.** We added ten points and kept "RED at 6 defective or 2 absolute points".
+   That caused part of the extra RED. Our first explanation, that close points join into clusters, was mostly wrong.
+9. **Repeating points that were already seen makes false defects in tired patients.** More than a quarter of their false defects
+   were points seen the first time.
+
+## What works
+
+| Change | Gain | Price | State |
+|---|---|---|---|
+| Three misses at the brightest level | Normal eyes referred 19 to 2 % (section 1 patients) | More missed loss, 15 to 25 % | In use since 1.1.0 |
+| Second practice attempt in the centre | Moderate or worse loss referred 55 to 68 % | Longer test in these eyes | In use since 1.7.0 |
+| Leaving out the two points beside the blind spot | 0.4 minutes | None found | In use since 1.8.0 |
+| Ten extra central points | Central defect 7° wide referred 57 to 76 % | Tired normal eyes RED 17 to 24 % | In use since 1.8.0 |
+| RED at 7 defective or 3 absolute points | Tired normal eyes RED 34 to 26 % | None in who is referred; a few RED become AMBER | Awaits decision |
+| The same, and fewer repeats of seen points | Tired normal eyes RED 34 to 18 %, referred 56 to 51 %; 0.2 to 0.8 minutes shorter | Small and central defects referred 4 points less | Awaits decision |
+| Quick part of 36 points, all 62 after a confirmed loss | Normal eye 4.1 to 3.3 minutes; normal eyes GREEN 72 to 80 % | Three-point 12 dB defects referred 61 to 51 %, central 7° 77 to 70 %, early loss 61 to 58 % | Awaits decision |
+| All of the last three together | Normal eye 3.2 minutes; tired normal eyes RED 34 to 15 %, referred 56 to 42 % | Three-point 12 dB defects referred 61 to 48 %, central 7° 77 to 67 %, early loss 61 to 55 % | Awaits decision |
+
+## What does not work
+
+- **Fewer points for everyone.** With 30 points, moderate or worse loss is still found, but much early and small loss is missed.
+- **Going to the detail part after any single miss.** Nearly every patient misses one spot, so almost no time is saved.
+- **Three misses everywhere, or a third look in the centre.** Fewer false alarms, paid for with early and central loss.
+- **Pace set by the patient's speed, the four-point anchor, and more blind-spot checks.** No useful gain.
+- **Leaving the extra points out of clusters.** Tired patients lose the central gain and false referral hardly falls.
+
+## How to study a change
+
+- **Write down the change and the rule for accepting it before the first run.** Report failures too.
+- **Choose on one half of the eyes and confirm on the other.** Three misses looked cheap on 18 eyes and was not on 1,209.
+- **Look at RED, AMBER, GREEN and RETEST together.** Moving RED to AMBER, or either to RETEST, is not fewer errors.
+- **Find the cause before choosing the cure.** Changing one rule at a time on the same tests showed that lesson 8 was wrong at first.
+- **Always include a tired patient.** Cooperative patients hid the price of the extra points.
+- **Keep the answers when a test has two parts.** Our first two-part test started afresh, which made it look better than it was.
+- **Invented fields flatter the test.** Use real ones.
+
+## What only patients can tell us
+
+True sensitivity and specificity; how often patients tire, guess or misunderstand; normal values on our screens; whether rest helps;
+and whether a repeat gives the same answer. See the [validation plan](../docs/validation-plan.md).

@@ -38,9 +38,13 @@ if (!quick) {
 	const PARTS = 16, rows = `${WORK}/uncertainty.jsonl`, U = `${HERE}/uncertainty.ts`;
 	writeFileSync(rows, (await Promise.all(Array.from({ length: PARTS }, (_, i) => tsx(U, 'run', String(i), String(PARTS))))).join(''));
 	const titles = { assumptions: 'How much the results depend on our assumptions', limits: 'What loss the test can and cannot find', 'trade-offs': 'Trade-offs between protocol rules', proposals: 'Proposals from the council, tested' };
-	const sets = `${WORK}/points.jsonl`, P = `${HERE}/points.ts`;
-	writeFileSync(sets, (await Promise.all(Array.from({ length: PARTS }, (_, i) => tsx(P, String(i), String(PARTS))))).join(''));
-	files['points.md'] = `# How many points does the test need?\n\n${note}\n\n${await tsx(P, 'report', sets)}`;
+	const part = async (script: string, title: string) => {
+		const rows = `${WORK}/${script}.jsonl`, S = `${HERE}/${script}.ts`;
+		writeFileSync(rows, (await Promise.all(Array.from({ length: PARTS }, (_, i) => tsx(S, String(i), String(PARTS))))).join(''));
+		files[`${script}.md`] = `# ${title}\n\n${note}\n\n${await tsx(S, 'report', rows)}`;
+	};
+	await part('points', 'How many points does the test need?');
+	await part('tired', 'Fewer false referrals in tired patients');
 	for (const [name, title] of Object.entries(titles)) files[`${name}.md`] = `# ${title}\n\n${note}\n\n${await tsx(U, 'report', name, rows)}`;
 }
 if (quick) console.log(Object.values(files).join('\n'));

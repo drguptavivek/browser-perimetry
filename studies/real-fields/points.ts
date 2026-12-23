@@ -5,17 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { createRng, type Rng } from './.work/engine/psychophysics/rng';
 import { extend, normals, points, withCentral, type EyeRecord } from './fields';
-import { ATTENTIVE, BUILT, RULES, configFor, drawPatient, early, focal, middle, pattern, pick, simulate, worse, type Assumptions, type Rules } from './scenario';
+import { ATTENTIVE, BUILT, RULES, central, configFor, drawPatient, early, focal, middle, pattern, pick, simulate, worse, type Assumptions, type Rules } from './scenario';
 
 const NOW: Rules = { ...middle(RULES), practice: 1 };
 const FEWER: Partial<Rules> = { redCount: 3, amberCount: 2, cluster: 2 };
 const all = () => true, half = (p: { x: number; y: number }) => ((Math.abs(p.x) + Math.abs(p.y)) / 6) % 2 === 1;
 type Point = (typeof points)[number];
-/** A round defect in the upper or lower central field of a normal eye, `radius` degrees, 20 dB deep, anywhere between the points. */
-function central(rng: Rng, radius: number): EyeRecord {
-	const r = 3 + 5 * rng.next(), t = 2 * Math.PI * rng.next(), x = r * Math.cos(t), y = r * Math.sin(t), e = extend(pick(rng, normals)), upper = y > 0;
-	return { ...e, db: Object.fromEntries(withCentral.map((p) => [p.id, p.y > 0 === upper && Math.hypot(p.x - x, p.y - y) <= radius ? Math.max(0, e.db[p.id] - 20) : e.db[p.id]])) };
-}
 /** `then`: when the first set does not end GREEN, test all points and use that result. */
 const SETS: [name: string, keep: (p: Point) => boolean, rules: Partial<Rules>, extra?: 'then' | 'central'][] = [
 	['All points, 1.7.0', all, {}],

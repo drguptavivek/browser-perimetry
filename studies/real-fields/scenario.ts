@@ -3,7 +3,7 @@ import { FIELDS } from './.work/base/psychophysics/fixtures/fields';
 import { DEFAULT_CONFIG } from './.work/engine/psychophysics/config';
 import type { Rng } from './.work/engine/psychophysics/rng';
 import { TestRunner } from './.work/engine/psychophysics/runner';
-import { clinic, ids, normals, points, scored, withCentral, type EyeRecord } from './fields';
+import { clinic, extend, ids, normals, points, scored, withCentral, type EyeRecord } from './fields';
 import { testEye } from './patient';
 
 type Limits = readonly [lower: number, middle: number, upper: number, name: string, basis: string];
@@ -96,7 +96,7 @@ export function simulate(e: EyeRecord, a: Assumptions, cfg: ReturnType<typeof co
 		persona: 'typical', shift: a.shift, gap: a.gap - (isNormal ? 0 : a.fovealLoss), seed, isNormal, spread: a.spread / 10, hunting: a.hunting / 100, eager: a.eager / 100, late: a.late / 100, haze: a.dimming, tested,
 		behaviour: { falsePositiveRate: a.falsePress / 100, lapseRateAt, fixationLossRate: a.fixationLoss / 100, fixationJitterSdDeg: a.jitter / 2, latencyMeanMs: ms, latencySdMs: ms / 4, largeStimulusGainLog: a.sizeGain / 10 }
 	});
-	return { ms: r.ms, out: r.tier === 'RED' ? 0 : r.tier === 'AMBER' ? 1 : r.tier === 'RETEST' ? (r.demoFailed ? 2 : 3) : r.high ? 4 : 5 };
+	return { ms: r.ms, short: r.short, out: r.tier === 'RED' ? 0 : r.tier === 'AMBER' ? 1 : r.tier === 'RETEST' ? (r.demoFailed ? 2 : 3) : r.high ? 4 : 5 };
 }
 
 // ---- eyes ----
@@ -118,7 +118,7 @@ export const PLACES = {
 	'Bottom two rows': (p: { y: number }) => p.y <= -15
 } as const;
 /** A normal eye with `size` connected points in one hemifield, each `depth` dB worse. */
-export function focal(rng: Rng, size: number, depth: number, place: keyof typeof PLACES = 'Anywhere'): EyeRecord {
+export function focal(rng: Rng, size: number, depth: number, place: keyof typeof PLACES = 'Anywhere', from = normals): EyeRecord {
 	const area = SCORED.filter(PLACES[place]);
 	for (;;) {
 		const start = pick(rng, area), hit = [start];
@@ -127,7 +127,12 @@ export function focal(rng: Rng, size: number, depth: number, place: keyof typeof
 			if (!next.length) break;
 			hit.push(pick(rng, next));
 		}
-		if (hit.length === size) { const set = new Set(hit.map((p) => p.id)); return lose(pick(rng, normals), (p) => (set.has(p) ? depth : 0)); }
+		if (hit.length === size) { const set = new Set(hit.map((p) => p.id)); return lose(pick(rng, from), (p) => (set.has(p) ? depth : 0)); }
 	}
 }
 export const BUILT: PatternName[] = ['tunnel', 'central_island', 'concentric_peripheral', 'double_arcuate', 'altitudinal_superior', 'hemianopia'];
+/** A round defect in the upper or lower central field of a normal eye, `radius` degrees, 20 dB deep, anywhere between the points. */
+export function central(rng: Rng, radius: number, from = normals): EyeRecord {
+	const r = 3 + 5 * rng.next(), t = 2 * Math.PI * rng.next(), x = r * Math.cos(t), y = r * Math.sin(t), e = extend(pick(rng, from)), upper = y > 0;
+	return { ...e, db: Object.fromEntries(withCentral.map((p) => [p.id, p.y > 0 === upper && Math.hypot(p.x - x, p.y - y) <= radius ? Math.max(0, e.db[p.id] - 20) : e.db[p.id]])) };
+}

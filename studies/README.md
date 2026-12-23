@@ -1,7 +1,8 @@
 # Test development tracker
 
 What we have tried, what each version of the test achieved, what worked, what did not, and which assumptions turned out
-to be wrong. Read this before proposing a change, so that nothing is assessed twice.
+to be wrong. Read this before proposing a change, so that nothing is assessed twice. The short version is
+[`LESSONS.md`](LESSONS.md).
 
 **No figure here comes from a patient tested with this software.** They are computer simulations. The best of them use
 real Humphrey fields with invented patient behaviour. They compare versions; they do not give clinical accuracy.
@@ -16,6 +17,7 @@ real Humphrey fields with invented patient behaviour. They compare versions; the
 | Trade-offs between protocol rules | [`real-fields/results/trade-offs.md`](real-fields/results/trade-offs.md) |
 | Council proposals, tested | [`real-fields/results/proposals.md`](real-fields/results/proposals.md) |
 | Other numbers of points | [`real-fields/results/points.md`](real-fields/results/points.md) |
+| Fewer false referrals in tired patients; quick part, then detail | [`real-fields/results/tired.md`](real-fields/results/tired.md) |
 | Method, data sources, how to repeat | [`real-fields/README.md`](real-fields/README.md) |
 | The approved rules and their decision log | [`docs/protocol.md`](../docs/protocol.md) section 8 |
 | Published evidence and references | [`docs/scientific-basis.md`](../docs/scientific-basis.md) |
@@ -170,7 +172,7 @@ same eyes, cooperative patients, % (`points.md`):
   as that estimate, and the gain is shown only for built defects. Real eyes: Nishijima 2024 and Jin 2025 for, Wu 2018 and
   Phu 2020 against (`docs/scientific-basis.md`).
 - **The price is paid by tired patients.** In section 1, tired normal eyes referred rise from 43 to 49 %, and RED from 17 to 24 %.
-  Probable reason, not tested: the extra points lie close together, so chance misses join into clusters more easily.
+  The cause is studied below.
 - **Fewer points find moderate or worse loss almost as well, but miss much more early and small loss.** With 30 points the test
   is about 40 % shorter; more normal eyes need a RETEST, because there are fewer checks.
 - **Starting with 30 and adding the rest only when needed** keeps the detection of severe loss and saves a minute in normal eyes,
@@ -179,6 +181,37 @@ same eyes, cooperative patients, % (`points.md`):
 - **Passing the practice at 3 of 5 raises moderate or worse referred by 12 points**, with no change in normal eyes. We cannot
   tell how many patients who do not understand the task would then pass, because no simulated patient misunderstands it.
 - Extra points outside the centre cannot be judged with these data.
+
+**Why did tired patients get worse, and can it be cut?** Protocol 1.8.0, `tired.md`. Two causes, and not the one we first named
+(clusters: RED from a cluster alone stayed at 3 %):
+
+- The limits "6 defective or 2 absolute points" were kept when ten points were added.
+- The test became longer (118 to 150 presentations in the main part), and more points already seen were shown again (10 to 16).
+  Defects at the *old* points rose too, from 2.5 to 3.0 per test.
+
+Twelve changes were written down before the run, chosen on half of the eyes and confirmed on the other half. The rule: largest
+fall in tired normal eyes referred, with at most 3 points lost by cooperative patients in early loss, moderate or worse loss, or
+7° central defects. Values are %, first half / second half.
+
+| Change | Tired normal: RED | Tired normal: referred | Cooperative: early referred | 7° central defect referred | Three points, 12 dB, referred | Minutes, normal eye |
+|---|---|---|---|---|---|---|
+| Protocol 1.8.0 | 35 / 33 | 57 / 54 | 62 / 60 | 77 / 77 | 62 / 61 | 4.1 / 4.0 |
+| Recheck a seen point at 3 missed neighbours, not 2 | 27 / 23 | 51 / 50 | 60 / 58 | 74 / 72 | 58 / 56 | 3.8 / 3.8 |
+| RED at 7 defective or 3 absolute points | 26 / 25 | 56 / 54 | 62 / 60 | 77 / 77 | 62 / 61 | 4.1 / 4.0 |
+| Both (added later) | 19 / 16 | 51 / 50 | 60 / 58 | 74 / 72 | 58 / 56 | 3.8 / 3.8 |
+| **Quick part of 36 points, all 62 after a confirmed loss** | 33 / 29 | 49 / 46 | 58 / 58 | 70 / 69 | 53 / 49 | 3.3 / 3.2 |
+| The same with both changes above (added later) | 16 / 13 | 43 / 41 | 56 / 54 | 68 / 66 | 50 / 46 | 3.2 / 3.1 |
+| Quick part of 36 points, all 62 after any single miss | 36 / 31 | 57 / 52 | 61 / 61 | 75 / 75 | 61 / 57 | 4.0 / 4.0 |
+
+- The fewer-rechecks change won on the first half. On the second half its benefit held, but 7° defects lost 5 points, more than
+  the rule allows. It is a trade, not a free gain.
+- The higher counts cost nothing in who is referred. In moderate or worse loss, 0 to 1 % of eyes move from RED to AMBER (2 to 3 %
+  with both changes).
+- **Quick part, then detail, works for time and specificity.** About 55 % of cooperative normal eyes stop after 36 points, RETEST
+  falls from 13 to 10 %, and moderate or worse loss is still found. It misses more small defects, because every second point
+  is left out. Tired patients gain least time: only one in six stops early.
+- Going on after any single miss keeps detection but saves no time.
+- Patients with every difficulty at once are not helped by any change: about 85 % are RETEST.
 
 **Council of 2026-12-23** (Codex, Gemini and Claude models; opinions, not evidence). They saw the first run, not the clinic
 eyes. All three agreed:
@@ -263,9 +296,9 @@ spots (12 people, McKendrick 2014).
    found 58 to 44 %.
 6. Practice passed at 3 of 5 instead of 4: more severe loss gets a field, but the practice becomes a weaker test of
    understanding.
-7. Tired normal eyes are called RED more often with the extra central points (17 to 24 %). Possible answers, not yet tested: a
-   stricter cluster rule in the centre, or a confirming look at central misses.
-8. The targets for false referral and detection (5 % and 80 % are provisional).
+7. RED at 7 defective or 3 absolute points, instead of 6 or 2 (recommended), with or without fewer rechecks of points already seen.
+8. Quick part of 36 points, then all 62 only after a confirmed loss: 0.8 minutes less for a normal eye, more small defects missed.
+9. The targets for false referral and detection (5 % and 80 % are provisional).
 
 ## 7. Adding a version or a study
 

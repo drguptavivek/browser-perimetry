@@ -69,5 +69,5 @@ export function testEye(Runner: any, cfg: any, e: EyeRecord, o: { persona: Perso
 	if (!Number.isFinite(ms)) throw new Error('trial without timing');
 	const r = test.result();
 	if (r.abortReason && r.abortReason !== 'demo_failed') throw new Error(`unexpected abort: ${r.abortReason}`);
-	return { tier: r.tier as string, ms, floor: r.anchorStatus === 'floor', high: r.anchorStatus === 'high', demoFailed: r.abortReason === 'demo_failed' };
+	return { tier: r.tier as string, ms, floor: r.anchorStatus === 'floor', high: r.anchorStatus === 'high', demoFailed: r.abortReason === 'demo_failed', short: !!(test as any).main?.stopped };
 }

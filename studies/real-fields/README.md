@@ -11,7 +11,7 @@ From the repository root, after `npm install`, with network access on the first 
 npx tsx studies/real-fields/run.ts
 ```
 
-It takes two to four minutes on an 18-core machine and rewrites `results/`. With no change to the code, `git diff` then shows
+It takes about six minutes on an 18-core machine and rewrites `results/`. With no change to the code, `git diff` then shows
 nothing: all random seeds are fixed. `--quick` prints a rough version without the uncertainty study and writes nothing. `tsx` arrives with `drizzle-kit`.
 
 The run does not depend on the current code in `src/`. It takes each engine version from Git history, so a full clone is
@@ -31,6 +31,7 @@ needed.
 | `scenario.ts` | Assumptions and rules with their limits; eyes with built defects |
 | `uncertainty.ts` | Varies them: `results/assumptions.md`, `limits.md`, `trade-offs.md`, `proposals.md` |
 | `points.ts` | Other numbers of points and a two-stage test: `results/points.md` |
+| `tired.ts` | Causes and cures of false referral in tired patients; quick part, then detail: `results/tired.md` |
 | `checks.ts` | Proves the patched engine with all changes off equals the original in 4,800 runs |
 
 ## Data, not included here

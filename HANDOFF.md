@@ -554,4 +554,6 @@ speed comes after accuracy.
 The owner has said that the number of points is not fixed and evidence decides it. First results (`real-fields/results/points.md`):
 30 points miss much more early loss (not adopted); passing the practice at 3 of 5 lets more severe loss through to a full test
 (not adopted). Adopted as **protocol 1.8.0**: the two points beside the blind spot are no longer shown, and the ten extra
-central points are part of the standard test (62 points tested).
+central points are part of the standard test (62 points tested). Its cost, more false RED in tired patients, was then studied
+(`studies/real-fields/results/tired.md`): two changes and a quick-then-detail test await the owner's decision. Nothing is adopted.
+The short list of what all studies taught us is `studies/LESSONS.md`.
