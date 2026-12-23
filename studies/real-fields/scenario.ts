@@ -3,7 +3,7 @@ import { FIELDS } from './.work/base/psychophysics/fixtures/fields';
 import { DEFAULT_CONFIG } from './.work/engine/psychophysics/config';
 import type { Rng } from './.work/engine/psychophysics/rng';
 import { TestRunner } from './.work/engine/psychophysics/runner';
-import { clinic, ids, normals, points, scored, type EyeRecord } from './fields';
+import { clinic, ids, normals, points, scored, withCentral, type EyeRecord } from './fields';
 import { testEye } from './patient';
 
 type Limits = readonly [lower: number, middle: number, upper: number, name: string, basis: string];
@@ -87,10 +87,10 @@ export function configFor(r: Rules) {
 	return c;
 }
 
-const yOf = new Map(points.map((p) => [p.id, p.y]));
+const yOf = new Map(withCentral.map((p) => [p.id, p.y]));
 export const OUTCOMES = ['RED', 'AMBER', 'Failed demonstration', 'Other RETEST', 'GREEN, raised anchor', 'GREEN'] as const;
 export function simulate(e: EyeRecord, a: Assumptions, cfg: ReturnType<typeof configFor>, isNormal: boolean, seed: number, tested = points) {
-	const db = Object.fromEntries(ids.map((p) => [p, e.db[p] <= 0 ? 0 : e.db[p] - a.dimming - (a.tilt * yOf.get(p)!) / 21]));
+	const db = Object.fromEntries(Object.keys(e.db).map((p) => [p, e.db[p] <= 0 ? 0 : e.db[p] - a.dimming - (a.tilt * yOf.get(p)!) / 21]));
 	const ms = a.latency * 50, lapseRateAt = (i: number) => (a.lapse + a.fatigue * Math.min(1, i / 120)) / 100;
 	const r = testEye(TestRunner, cfg, { ...e, db }, {
 		persona: 'typical', shift: a.shift, gap: a.gap - (isNormal ? 0 : a.fovealLoss), seed, isNormal, spread: a.spread / 10, hunting: a.hunting / 100, eager: a.eager / 100, late: a.late / 100, haze: a.dimming, tested,

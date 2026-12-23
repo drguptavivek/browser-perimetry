@@ -9,6 +9,8 @@ import { gaussian } from './.work/engine/psychophysics/simulation/observer';
 export const WORK = new URL('./.work', import.meta.url).pathname;
 export const load = (f: string) => JSON.parse(readFileSync(`${WORK}/data/${f}.json`, 'utf8'));
 export const points = gridForEye('OD', DEFAULT_CONFIG.grid);
+/** The 54 points and the app's ten extra central points. */
+export const withCentral = gridForEye('OD', DEFAULT_CONFIG.grid, { central: true });
 export const ids = points.map((p) => p.id);
 /** Every point except the two beside the blind spot. */
 export const scored = ids.filter((p) => p !== 'P26' && p !== 'P35');
@@ -28,6 +30,14 @@ function eyes(f: string): EyeRecord[] {
 		md: 0, abnormal: 0, fold: (j % 2) as 0 | 1, z: gaussian(rng, 0, 1)
 	}));
 }
+/** Sensitivity at an extra central point: the standard points within 6.5 degrees, weighted by 1 / distance squared. */
+export const extend = (e: EyeRecord): EyeRecord => ({ ...e, db: Object.fromEntries(withCentral.map((q) => {
+	if (e.db[q.id] !== undefined) return [q.id, e.db[q.id]];
+	const near = points.map((p) => [e.db[p.id], Math.hypot(p.x - q.x, p.y - q.y)]).filter(([, d]) => d < 6.5), w = near.map(([, d]) => 1 / d ** 2);
+	return [q.id, near.reduce((s, [v], i) => s + v * w[i], 0) / w.reduce((s, v) => s + v, 0)];
+})) });
+/** The 62 points shown since protocol 1.8.0. */
+export const standard62 = withCentral.filter((p) => p.id !== 'P26' && p.id !== 'P35');
 export const normals = eyes('normals'), glaucoma = eyes('glaucoma');
 /** Eyes from routine care at one hospital, any diagnosis (University of Washington). */
 export const clinic = eyes('clinic');

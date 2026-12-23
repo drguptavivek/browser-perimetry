@@ -13,7 +13,7 @@ export const SHIFT: Record<Mapping, number> = { direct: 0, aligned: 4.7 };
 export function testEye(Runner: any, cfg: any, e: EyeRecord, o: { persona: Persona; shift: number; gap: number; seed: number; isNormal: boolean; behaviour?: Partial<ObserverParams>; spread?: number; hunting?: number; eager?: number; late?: number; haze?: number; tested?: typeof points }) {
 	// 0 dB is 3183 cd/m2 on 10 cd/m2, a contrast of 318 (log 2.503).
 	const toLog = (db: number) => 2.503 - (db - o.shift) / 10, toDb = (log: number) => (2.503 - log) * 10 + o.shift;
-	const byPoint = new Map(ids.map((p) => [p, e.db[p] <= 0 ? Infinity : toLog(e.db[p])]));
+	const byPoint = new Map(Object.keys(e.db).map((p) => [p, e.db[p] <= 0 ? Infinity : toLog(e.db[p])]));
 	const c4 = centralFour.map((p) => e.db[p]);
 	// The 24-2 data have no foveal value: central points + gap + between-eye spread. A glaucoma eye may have lost some central points.
 	const fovea = toLog((o.isNormal ? mean(sorted(c4)) : Math.min(Math.max(...c4), mean(sorted(c4)) + 2)) + o.gap + 0.85 * e.z);

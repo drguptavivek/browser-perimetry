@@ -38,7 +38,8 @@ may lie between them.
 | [1.4.0, hill 1.1.0](real-fields/results/protocol-1.4.0-hill-1.1.0.md) | Gentler hill of vision | 1.9 | 9.0 | 19.1 | 22.8 | 10.2 | 40.8 | 35.5 | 3.4 |
 | [1.5.0](real-fields/results/protocol-1.5.0.md) | False-positive failure means RETEST | 1.9 | 7.7 | 18.3 | 23.8 | 10.7 | 42.0 | 32.1 | 3.3 |
 | [1.6.0](real-fields/results/protocol-1.6.0.md) | Darker background, new anchor and demonstration | 2.0 | 4.1 | 18.6 | 23.5 | 18.6 | 43.3 | 37.2 | 3.5 |
-| [1.7.0](real-fields/results/protocol-1.7.0.md) (current) | Second practice attempt at the four central points | 2.0 | 4.1 | 18.6 | 23.3 | 18.9 | 43.2 | 37.3 | 3.5 |
+| [1.7.0](real-fields/results/protocol-1.7.0.md) | Second practice attempt at the four central points | 2.0 | 4.1 | 18.6 | 23.3 | 18.9 | 43.2 | 37.3 | 3.5 |
+| [1.8.0](real-fields/results/protocol-1.8.0.md) (current) | 62 points: ten extra central, two beside the blind spot dropped | 1.6 | 4.1 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
 
 What the table says:
 
@@ -155,13 +156,21 @@ same eyes, cooperative patients, % (`points.md`):
 |---|---|---|---|---|---|---|---|---|
 | All 54 | 13 | 15 | 58 | 56 | 69 | 29 | 3.9 | 4.5 |
 | 52, without the two beside the blind spot | 12 | 14 | 57 | 57 | 68 | 30 | 3.5 | 4.3 |
+| **62: the 52 and ten extra central points** | 14 | 14 | 60 | 60 | 68 | 30 | 4.1 | 4.8 |
 | 44, without the outer edge | 8 | 19 | 41 | 46 | 67 | 29 | 3.2 | 3.8 |
 | 30, every second point, rules scaled down | 8 | 25 | 45 | 32 | 63 | 31 | 2.3 | 2.9 |
 | 30, then all 54 unless GREEN | 7 | 6 | 46 | 33 | 68 | 29 | 2.9 | 4.5 |
 | All 54, practice passed at 3 of 5 | 13 | 15 | 60 | 56 | 81 | 16 | 3.9 | 5.7 |
 
-- **The two points beside the blind spot can go.** They never count towards a result. Leaving them out saves about 0.4 minutes
-  in a normal eye and changes nothing else beyond noise.
+- **The two points beside the blind spot are gone (1.8.0).** They never count towards a result. Leaving them out saves about 0.4
+  minutes in a normal eye and changes nothing else beyond noise.
+- **Ten extra central points are now standard (1.8.0).** Round 20 dB defects placed at random in the central field are referred
+  more often: 57 to 76 % when 7° wide, 28 to 37 % when 4° wide. Normal eyes stay the same within noise (13 and 14 %). The real
+  fields have no values at the extra points, so these are filled in from their neighbours: the cost in normal eyes is only as good
+  as that estimate, and the gain is shown only for built defects. Real eyes: Nishijima 2024 and Jin 2025 for, Wu 2018 and
+  Phu 2020 against (`docs/scientific-basis.md`).
+- **The price is paid by tired patients.** In section 1, tired normal eyes referred rise from 43 to 49 %, and RED from 17 to 24 %.
+  Probable reason, not tested: the extra points lie close together, so chance misses join into clusters more easily.
 - **Fewer points find moderate or worse loss almost as well, but miss much more early and small loss.** With 30 points the test
   is about 40 % shorter; more normal eyes need a RETEST, because there are fewer checks.
 - **Starting with 30 and adding the rest only when needed** keeps the detection of severe loss and saves a minute in normal eyes,
@@ -169,8 +178,7 @@ same eyes, cooperative patients, % (`points.md`):
   first stage.
 - **Passing the practice at 3 of 5 raises moderate or worse referred by 12 points**, with no change in normal eyes. We cannot
   tell how many patients who do not understand the task would then pass, because no simulated patient misunderstands it.
-- More than 54 points, or points in other places, cannot be judged with these data. Published work says the centre needs more
-  (De Moraes 2017).
+- Extra points outside the centre cannot be judged with these data.
 
 **Council of 2026-12-23** (Codex, Gemini and Claude models; opinions, not evidence). They saw the first run, not the clinic
 eyes. All three agreed:
@@ -253,9 +261,10 @@ spots (12 people, McKendrick 2014).
 4. Regional normal values: wait for our own normal data, or adopt provisionally.
 5. Three misses instead of two: false referral 12 to 5 %, but early loss referred 56 to 42 % and three-point 12 dB defects
    found 58 to 44 %.
-6. The two points beside the blind spot: leave them out (saves about 0.4 minutes, no loss found).
-7. Practice passed at 3 of 5 instead of 4: more severe loss gets a field, but the practice becomes a weaker test of
+6. Practice passed at 3 of 5 instead of 4: more severe loss gets a field, but the practice becomes a weaker test of
    understanding.
+7. Tired normal eyes are called RED more often with the extra central points (17 to 24 %). Possible answers, not yet tested: a
+   stricter cluster rule in the centre, or a confirming look at central misses.
 8. The targets for false referral and detection (5 % and 80 % are provisional).
 
 ## 7. Adding a version or a study

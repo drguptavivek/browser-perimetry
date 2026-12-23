@@ -55,7 +55,7 @@
 +		// Practice on the four points nearest the centre (one is shown twice): it should test understanding, not the field.
 +		const central = (this.cfg.protocol as any).x_centralDemo ?? 0;
 +		if (central === 2 || (central === 1 && this.attempt === 2)) {
-+			const four = this.rng.shuffle(this.points.filter((p) => p.eccentricity < 4.5));
++			const four = this.rng.shuffle(this.points.filter((p) => p.eccentricity > 4 && p.eccentricity < 4.5));
 +			this.queue = this.rng.shuffle([...four, four[0]]);
 +			return;
 +		}
