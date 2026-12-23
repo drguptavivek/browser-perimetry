@@ -2,7 +2,8 @@
  * Uncertainty study. `uncertainty.ts run <part> <parts>` prints one JSON line per condition; `uncertainty.ts report <name>
  * <file>` prints one of the reports: assumptions, limits, trade-offs, proposals.
  *
- * "Acted on" is RED, AMBER or a demonstration failed twice, which the decision log treats as possible severe loss, refer.
+ * "Acted on" is RED, AMBER or a demonstration in which both attempts failed. Protocol: repeat once the same day, then refer. So
+ * "acted on" assumes that the repeat fails too, which overstates it, most of all in normal eyes.
  * Fixed before the first full run, and provisional until the clinical owner sets them:
  * - targets: normal eyes acted on in at most 5 %, moderate or worse loss in at least 80 %;
  * - score for a set of rules: early acted on + moderate or worse acted on - normal other RETEST, under a cap on normal acted on;
@@ -108,10 +109,11 @@ const pct = (v: number) => (100 * v).toFixed(0), line = (c: (string | number)[])
 const referred = (o: Outcome) => o.counts[0] + o.counts[1], acted = (o: Outcome) => referred(o) + o.counts[2], repeat = (o: Outcome) => o.counts[3], green = (o: Outcome) => o.counts[4] + o.counts[5];
 const quantile = (a: number[], p: number) => sorted(a)[Math.round(p * (a.length - 1))];
 
+const REPEAT = 'Both failed attempts give RETEST with one repeat the same day, and referral only if that also fails, so "acted on" assumes that the repeat fails too. This overstates it, most of all in normal eyes.';
 const REPORTS: Record<string, (rows: Row[]) => void> = {
 	assumptions(rows) {
 		const get = (kind: string, label = '') => rows.find((r) => r.kind === kind && r.label === label)!;
-		console.log('Protocol 1.6.0 is fixed. "Acted on" is RED, AMBER or a demonstration failed twice. Every value is % unless stated.\n\n## Assumptions and their limits\n');
+		console.log(`Protocol 1.6.0 is fixed. "Acted on" is RED, AMBER or a failed demonstration (both attempts). ${REPEAT} Every value is % unless stated.\n\n## Assumptions and their limits\n`);
 		head(['Assumption', 'Lower', 'Middle', 'Upper', 'Attentive patient', 'Basis']);
 		for (const k of keys(ASSUMPTIONS)) { const [lo, mid, hi, name, why] = ASSUMPTIONS[k]; line([name, lo, mid, hi, ATTENTIVE[k], why]); }
 		for (const [kind, title] of [['attentive', 'Attentive patient'], ['mid', 'Every assumption at its middle value']]) { console.log(`\n## ${title}\n`); head(['Eyes', ...OUTCOMES, 'Acted on', 'Minutes']); get(kind).groups.forEach((g, i) => line([GROUPS[i][0], ...g.counts.map(pct), pct(acted(g)), g.minutes.toFixed(1)])); }
@@ -129,7 +131,7 @@ const REPORTS: Record<string, (rows: Row[]) => void> = {
 	},
 	limits(rows) {
 		const cell = (kind: string, label: string, i: number) => rows.find((r) => r.kind === kind && r.label === label)!.groups[i];
-		console.log('Protocol 1.6.0. What size and depth of loss can the test find? An attentive patient shows the limit of the method. The "middle" patient has every assumption at its middle value. Read each value against the false alarms in normal eyes, first line below. "Acted on" is RED, AMBER or a demonstration failed twice; the rest is GREEN or another RETEST. All built defects are placed in measured fields.\n');
+		console.log(`Protocol 1.6.0. What size and depth of loss can the test find? An attentive patient shows the limit of the method. The "middle" patient has every assumption at its middle value. Read each value against the false alarms in normal eyes, first line below. "Acted on" is RED, AMBER or a failed demonstration (both attempts); the rest is GREEN or another RETEST. ${REPEAT} All built defects are placed in measured fields.\n`);
 		const base = (k: string) => rows.find((r) => r.kind === k)!.groups[0];
 		console.log(`Normal eyes acted on: attentive ${pct(acted(base('attentive')))} %, middle ${pct(acted(base('mid')))} %. Normal eyes GREEN: attentive ${pct(green(base('attentive')))} %, middle ${pct(green(base('mid')))} %.\n`);
 		const pair = (kind: string, label: string) => [0, 1].flatMap((i) => { const o = cell(kind, label, i); return [pct(acted(o)), pct(repeat(o)), pct(green(o))]; }), cols = ['Attentive: acted on', 'RETEST', 'GREEN', 'Middle: acted on', 'RETEST', 'GREEN'];
@@ -139,7 +141,7 @@ const REPORTS: Record<string, (rows: Row[]) => void> = {
 		console.log('\n## By pattern\n\nBuilt patterns from the repository. "Raised anchor" is GREEN with the note that central sensitivity is reduced.\n'); head(['Pattern', ...cols, 'Attentive: raised anchor', 'Middle: raised anchor']); for (const [n] of PATTERNS) line([n, ...pair('pattern', n), pct(cell('pattern', n, 0).counts[4]), pct(cell('pattern', n, 1).counts[4])]);
 	},
 	'trade-offs'(rows) {
-		console.log('"Acted on" is RED, AMBER or a demonstration failed twice. Values are %. Every setting meets the same simulated patients. Cooperative: behaviour between the attentive and the middle values. Difficult: every kind of behaviour between its middle value and its upper limit. Differences under about 2 points are noise.');
+		console.log(`"Acted on" is RED, AMBER or a failed demonstration (both attempts). ${REPEAT} Values are %. Every setting meets the same simulated patients. Cooperative: behaviour between the attentive and the middle values. Difficult: every kind of behaviour between its middle value and its upper limit. Differences under about 2 points are noise.`);
 		const cols = ['Normal acted on', 'Normal RETEST', 'Normal GREEN', 'Early acted on', 'Early GREEN', 'Moderate or worse acted on', 'Moderate or worse RETEST', 'Tunnel or half field acted on', 'Minutes, normal'];
 		const show = (g: Outcome[]) => [acted(g[0]), repeat(g[0]), green(g[0]), acted(g[1]), green(g[1]), acted(g[3]), repeat(g[3]), acted(g[4])].map(pct).concat(g[0].minutes.toFixed(1));
 		for (const who of PATIENTS) {
@@ -159,7 +161,7 @@ const REPORTS: Record<string, (rows: Row[]) => void> = {
 	},
 	proposals(rows) {
 		const at = (who: string, name: string) => rows.find((r) => r.kind === `proposal ${who}` && r.label === name)!.groups;
-		console.log('Changes proposed by the council of 2026-12-23 and their combinations, listed before they were run, except the one marked *, which joins the two best. Every proposal meets the same simulated patients. Values are %. "Referred" is RED or AMBER after a completed test. "Failed" is a demonstration failed twice, so there is no field. "Acted on" is both. Differences under about 3 points are noise.');
+		console.log(`Changes proposed by the council of 2026-12-23 and their combinations, listed before they were run, except the one marked *, which joins the two best. Every proposal meets the same simulated patients. Values are %. "Referred" is RED or AMBER after a completed test. "Failed" is a demonstration in which both attempts failed, so there is no field. "Acted on" is both. ${REPEAT} Differences under about 3 points are noise.`);
 		for (const [who, title] of [['attentive', 'Attentive patient'], ['cooperative', 'Cooperative patients'], ['difficult', 'Difficult patients, every difficulty at once']]) {
 			console.log(`\n## ${title}\n`);
 			head(['Proposal', 'Normal: referred', 'failed', 'RETEST', 'GREEN', 'Early: referred', 'failed', 'GREEN', 'Three points 12 dB: acted on', 'Moderate, 4 measured: referred', 'failed', 'Moderate or worse, built: referred', 'failed', 'RETEST', 'GREEN', 'Tunnel or half field: referred', 'failed', 'Minutes, normal']);

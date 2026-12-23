@@ -83,8 +83,9 @@ Two faults found on the way, **not fixed**:
 
 Here every assumption about patient, eye and screen was varied between limits, and so was every protocol rule. Many limits
 are invented, so the spread shows how much we do not know; it is not a confidence interval. Moderate and advanced loss form
-one group. Terms: **referred** is RED or AMBER after a completed test; **failed** is a demonstration failed twice, which the
-decision log treats as "refer"; **acted on** is both. Provisional targets, to be set by the clinical owner: normal eyes acted
+one group. Terms: **referred** is RED or AMBER after a completed test; **failed** is a demonstration in
+which both attempts failed. The protocol then gives RETEST, one repeat the same day, and referral if that also fails. **Acted
+on** is referred plus failed, so it assumes that the repeat fails too; this overstates it, most of all in normal eyes. Provisional targets, to be set by the clinical owner: normal eyes acted
 on in at most 5 %, moderate or worse in at least 80 %.
 
 **What the test can find.** An attentive patient, protocol 1.6.0; 4 % of normal eyes are acted on.
@@ -109,6 +110,9 @@ not exclude early glaucoma. Early loss stays a target.
 - In an otherwise attentive patient, one behaviour at its upper limit raises normal eyes acted on from 4 % to 51 % (tiredness),
   43 % (late presses) or 34 % (clear spots missed). False, over-eager and blind-spot presses and unsteady fixation cause RETEST
   instead (66 to 85 %). Slow but steady responses cost almost nothing.
+- **Patients who press where they see nothing** (guessing after three unseen spots, at its upper limit): moderate or worse loss
+  acted on falls from 99 to 92 %, and in an otherwise attentive patient referral after a completed test falls from 48 to 34 %.
+  The missing eyes become RETEST, not GREEN. Constant false or over-eager presses do more harm.
 - False presses hide loss: at their upper limit, moderate or worse loss acted on falls from 99 to 71 %.
 - **"Moderate or worse, 100 % acted on" is misleading.** About half of these eyes fail the demonstration and never get a field.
   No simulated patient misunderstands the task, so we cannot say how often a normal patient would fail for that reason.
@@ -125,7 +129,7 @@ not exclude early glaucoma. Early loss stays a target.
 | Extra misses only at isolated points (council's idea) | 7 | 58 | 49 | 40 | 83 | No better trade, and little gain in difficult patients. Withdrawn by its authors |
 | Second attempt in the centre + three misses | 5 | 60 | 43 | 59 | 95 | **Leading candidate.** Combined after seeing the first results, so it needs a fresh test |
 | Centre + three misses + fixation loss as a warning | 5 | 59 | 43 | 63 | 94 | RETEST in normal eyes 15 to 10 |
-| Pace from the patient's own speed, fixed or following | No change | No change | - | No change | No change | Saves about 0.2 min in cooperative patients, none in difficult ones |
+| Pace from the patient's own speed, fixed or following | No change | No change | - | No change | No change | Saves 0.1 to 0.2 min in cooperative patients, adds 0.2 to 0.7 min in difficult ones. This version could cut the response window to 1 s, which the council now advises against. Its version (window never below 1.5 s, shorter gaps only) has not been run |
 | Repeat a spot after a press within 250 ms | No useful change | No useful change | - | No change | No change | Not useful as built |
 | Response window, RED and AMBER counts | Little change | Little change | - | No change | No change | These settings hardly matter to who is acted on |
 
@@ -139,8 +143,8 @@ None is a candidate: they were chosen on the same few eyes.
 2. Use three misses everywhere, not a neighbour rule. The cost in early loss is the clinical owner's decision.
 3. **Response speed sets the pace, never the diagnosis.** A quick correct press shows that this point was seen and that the
    patient understands. It does not show a good field: a patient with tunnel vision answers quickly in the centre. Shorten the
-   gap between spots as the patient settles; lengthen the response window for slow patients, but never below 1.5 s, because true
-   responses near threshold are slow.
+   gap between spots as the patient settles; lengthen the response window for slow patients, but never below 1.5 s, because responses
+   to spots at or just beyond the limit of vision are slow (95 % within 0.8 s at threshold, 1.2 to 1.4 s beyond it; `data.md`).
 4. **Quick then thorough comes after accuracy.** Show all 54 points once, stop if nothing is missed and the checks are clean,
    and spend the extra time on suspects. Do not start with fewer points.
 
