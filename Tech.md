@@ -29,7 +29,7 @@ Everything clinical lives here and knows nothing about the DOM, Dexie or Drizzle
 | Module | Responsibility |
 |---|---|
 | `geometry.ts` | Calibrated CSS px/mm and visible bounds; centred fixation with the ray-plane projection retained (offset capped by config); whole-stimulus fitting with a 5 mm inner margin. |
-| `grid.ts` | The 24-2 grid (54 points, OD frame, mirrored for OS), the central supplement (10 points), neighbour rules, blind-spot geometry. |
+| `grid.ts` | The 24-2 grid (54 points, 52 of them tested since 1.8.0; OD frame, mirrored for OS), the central supplement (10 points, standard since 1.8.0), neighbour rules, blind-spot geometry. |
 | `luminance.ts` | 5 % linear background (C_max 19), Weber contrast, gamma estimation from the brightness match, gamma-encoded drive values, realisable 8-bit contrast. |
 | `screening.ts` | Hill-of-vision model and per-point screening level, clamped to the device range. |
 | `staircase.ts` | The foveal anchor staircase: warm-up, coarse-then-fine steps, confirmed seen/missed bracket, maximum 24 presentations per attempt, display-quantised levels; repeated once when high (`phases/anchor.ts`). |

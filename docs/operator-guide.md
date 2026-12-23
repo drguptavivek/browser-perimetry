@@ -79,10 +79,11 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
 ## 4. Running the test
 
 - Select the eye (`start-test-OD` / `start-test-OS`), confirm near correction and fixation-target size,
-  and occlude the fellow eye.
+  and occlude the fellow eye. Leave the pattern on **24-2 with ten extra central points (standard)**.
 - **Demonstration**: a short practice round at a bright, easy contrast (brighter for older patients, since it
   is a check of the task, not of sensitivity). If the patient does not respond
-  correctly to enough of the practice flashes, it repeats once automatically; if it fails a second time,
+  correctly to enough of the practice flashes, it repeats once automatically, this time close to the centre,
+  so that a patient with narrowed vision can still show that they understand; if it fails a second time,
   the test ends and reports **RETEST** — this usually means the instructions were not understood (try
   re-explaining, more slowly, in the patient's preferred language) rather than a field defect
   (`docs/protocol.md` §7c covers a specific, important exception: real hemianopia very often fails this
@@ -103,8 +104,9 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
   suggest they have lost fixation repeatedly, or pressed the button too many times when nothing was
   shown (`docs/protocol.md` §5.10). When this happens, reassure the patient verbally as needed, let the
   replayed audio instruction finish, and let the test resume on its own — do not restart the test. Up to
-  3 such pauses are built into the protocol; if it pauses a 4th time, the test will complete anyway but
-  will be marked unreliable (**RETEST**) — this is expected behaviour, not a bug.
+  3 such pauses are built into the protocol; after that the test runs to the end without pausing. Too many
+  presses when nothing was shown give **RETEST**. Repeated loss of fixation gives a warning on the result, not a
+  RETEST: check that the patient looked at the centre, and read the outer points with caution.
 - **Rest offer**: partway through the main test, the patient is offered a short break. If they take it,
   simply wait — the test resumes automatically when the rest period ends. If they decline, the test
   continues immediately.

@@ -14,7 +14,7 @@
 	 * at 60% size so adjacent symbols never overlap. The two points adjacent to the blind spot render
 	 * in grey (`excludedFromCounts`) to show they are reported but not counted (see `countablePoints()`).
 	 */
-	import { blindSpotAdjacentIds, expectedBlindSpot, gridForVariant, isSupplementPoint } from '#lib/psychophysics/grid.js';
+	import { blindSpotAdjacentIds, expectedBlindSpot, gridForResults, isSupplementPoint } from '#lib/psychophysics/grid.js';
 	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
 	import type { BlindSpotStatus, Confidence, Eye, GridVariant, PointClassification } from '#lib/psychophysics/types.js';
 	import type { PointLevel } from '#lib/psychophysics/indices.js';
@@ -79,7 +79,7 @@
 	const excludedSet = $derived(new Set(blindSpotAdjacentIds(DEFAULT_CONFIG.grid)));
 
 	const pointVms = $derived(
-		gridForVariant(eye, gridVariant ?? '24-2', DEFAULT_CONFIG.grid).map((gp) => {
+		gridForResults(eye, gridVariant ?? '24-2', points, DEFAULT_CONFIG.grid).map((gp) => {
 			const r = resultById.get(gp.id);
 			const classification = r?.classification ?? 'untested';
 			const excluded = excludedSet.has(gp.id);
@@ -225,7 +225,7 @@
 	</svg>
 
 	{#if showLegend}
-		<MapLegend />
+		<MapLegend notCounted={pointVms.some((p) => p.excluded)} />
 	{/if}
 </div>
 

@@ -103,7 +103,8 @@ export function classifyPoints(presentations: readonly PresentationRecord[], ctx
 export function findClusters(
 	results: readonly PointResult[],
 	points: readonly EyePoint[],
-	cfg: ConfigBundle = DEFAULT_CONFIG
+	cfg: ConfigBundle = DEFAULT_CONFIG,
+	minSize = cfg.protocol.tier.cluster_min_size
 ): Cluster[] {
 	const excluded = new Set(blindSpotAdjacentIds(cfg.grid));
 	const byId = new Map(points.map((p) => [p.id, p]));
@@ -131,9 +132,14 @@ export function findClusters(
 				stack.push(n);
 			}
 		}
-		if (members.length >= cfg.protocol.tier.cluster_min_size) clusters.push({ hemifield: hemi, pointIds: members.sort() });
+		if (members.length >= minSize) clusters.push({ hemifield: hemi, pointIds: members.sort() });
 	}
 	return clusters;
+}
+
+/** Connected absolute points in one hemifield, enough for RED. Real defects are connected; chance misses are usually apart. */
+export function connectedAbsolute(results: readonly PointResult[], points: readonly EyePoint[], cfg: ConfigBundle = DEFAULT_CONFIG): Cluster[] {
+	return findClusters(results.filter((r) => r.classification === 'absolute'), points, cfg, cfg.protocol.tier.red_connected_absolute_min);
 }
 
 export function reliabilityCounts(presentations: readonly PresentationRecord[]): ReliabilityCounts {
@@ -172,7 +178,8 @@ export function assessReliability(
 	// A field without a blank catch has no evidence against anticipatory/random pressing. One catch is
 	// the minimum observable denominator; the rate and thresholds remain config priors.
 	if (counts.fpTotal === 0) addReason('insufficient_catch_trials');
-	return { ...counts, pauses, reliable: reasons.length === 0, reasons };
+	// Some reasons are only reported: they do not make the test unreliable or change the tier.
+	return { ...counts, pauses, reliable: reasons.every((r) => t.warning_only.includes(r)), reasons };
 }
 
 /**
@@ -349,12 +356,12 @@ export interface TierInput {
 	reasons?: ReliabilityResult['reasons'];
 	abortReason: AbortReason | null;
 	grossField?: GrossFieldStatus | null;
-	/** Point geometry, needed for the central-10-degree rule; omit to skip it. */
+	/** Point geometry, needed for the central-10-degree and connected-absolute rules; omit to skip them. */
 	points?: readonly EyePoint[];
 }
 
 /**
- * Tier assignment. Pattern rules first (cluster, >= 6 non-normal, >= 2 absolute -> RED; 3-5 non-normal or one
+ * Tier assignment. Pattern rules first (cluster, >= 7 non-normal, >= 3 absolute or 2 connected absolute -> RED; 3-6 non-normal or 1-2
  * absolute -> AMBER), then the reliability overlay:
  * - false positives failed: the response pattern is not trustworthy -> RETEST (config flag);
  * - false positives AND false negatives both failed: the presses carry no information -> RETEST (config flag);
@@ -384,7 +391,7 @@ export function assignTier(input: TierInput, cfg: ConfigBundle = DEFAULT_CONFIG)
 	const counted = countablePoints(input.results, cfg);
 	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
 	const absolute = counted.filter((r) => r.classification === 'absolute').length;
-	const patternRed = input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
+	const patternRed = (!!input.points && connectedAbsolute(counted, input.points, cfg).length > 0) || input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
 	const patternAmber = nonNormal >= t.amber_non_normal_min || absolute >= 1 || centralHemifieldDefect(counted, input.points, cfg);
 	if (t.fn_failure_requires_absolute_cluster_for_red && fnFail) {
 		const absoluteIds = new Set(counted.filter((r) => r.classification === 'absolute').map((r) => r.pointId));

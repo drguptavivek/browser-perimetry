@@ -10,6 +10,7 @@
 	 * `TestRecord` plus recomputed `clusters`/`reliability`) can be passed without adapting either.
 	 */
 	import { t } from '#lib/i18n/index.js';
+	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
 	import { computeIndices, contrastToDb, type PointLevel } from '#lib/psychophysics/indices.js';
 	import type {
 		AbortReason,
@@ -86,7 +87,7 @@
 
 	// Only meaningful when the blind-spot phase actually ran (it does not after a failed demonstration).
 	const showBlindSpotWarning = $derived(result.blindSpotStatus === 'not_found' && result.abortReason !== 'demo_failed' && result.abortReason !== 'gross_recheck');
-	const showHighFlWarning = $derived(flFraction > 0.5);
+	const showHighFlWarning = $derived(result.reliability.reasons.includes('fixation_losses'));
 	const showUnreliableWarning = $derived(!result.reliability.reliable);
 
 	function pct(fraction: number): string {
@@ -105,7 +106,7 @@
 		<p class="message-banner warn">{t('operator.result.blind_spot_not_found_warning')}</p>
 	{/if}
 	{#if showHighFlWarning}
-		<p class="message-banner warn">{t('operator.result.high_fixation_loss_warning')}</p>
+		<p class="message-banner warn">{t('operator.result.high_fixation_loss_warning', { limit: DEFAULT_CONFIG.protocol.reliability.fl_max_fraction * 100 })}</p>
 	{/if}
 	{#if result.rangeLimited}
 		<p class="message-banner warn">{t('operator.result.range_limited_warning')}</p>

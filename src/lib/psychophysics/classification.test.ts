@@ -79,10 +79,16 @@ describe('tier assignment', () => {
 	};
 	it('GREEN when nothing is wrong', () => expect(tier({})).toBe('GREEN'));
 	it('RED on a cluster', () => expect(tier({ [idAt(-27, -3)]: 'relative', [idAt(-21, -3)]: 'relative', [idAt(-21, -9)]: 'relative' })).toBe('RED'));
-	it('RED on >= 6 scattered non-normal points', () =>
-		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative' })).toBe('RED'));
-	it('RED on >= 2 absolute points', () => expect(tier({ [idAt(-27, 3)]: 'absolute', [idAt(9, -21)]: 'absolute' })).toBe('RED'));
-	it('AMBER on 3-5 scattered non-normal points or one absolute', () => {
+	it('RED on >= 7 scattered non-normal points, AMBER on 6', () => {
+		const six = { [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative' } as const;
+		expect(tier(six)).toBe('AMBER');
+		expect(tier({ ...six, [idAt(15, 15)]: 'relative' })).toBe('RED');
+	});
+	it('RED on >= 3 absolute points, AMBER on 2', () => {
+		expect(tier({ [idAt(-27, 3)]: 'absolute', [idAt(9, -21)]: 'absolute' })).toBe('AMBER');
+		expect(tier({ [idAt(-27, 3)]: 'absolute', [idAt(9, -21)]: 'absolute', [idAt(3, 9)]: 'absolute' })).toBe('RED');
+	});
+	it('AMBER on 3-6 scattered non-normal points or one absolute', () => {
 		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative' })).toBe('AMBER');
 		expect(tier({ [idAt(-27, 3)]: 'absolute' })).toBe('AMBER');
 		expect(tier({ [idAt(-27, 3)]: 'relative', [idAt(9, -21)]: 'relative' })).toBe('GREEN');
@@ -109,8 +115,8 @@ describe('tier assignment', () => {
 			cfg.protocol.tier.fp_failure_requires_retest = true;
 			return assignTier({ results: r, clusters: findClusters(r, pts), reliable: false, reasons, abortReason: null }, cfg);
 		};
-		// Six scattered relative points remain unresolved when the provisional FN gate is enabled.
-		const scattered = { [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative' } as const;
+		// Seven scattered relative points remain unresolved when the provisional FN gate is enabled.
+		const scattered = { [idAt(-27, 3)]: 'relative', [idAt(21, 3)]: 'relative', [idAt(-9, 21)]: 'relative', [idAt(9, -21)]: 'relative', [idAt(3, 9)]: 'relative', [idAt(-15, -15)]: 'relative', [idAt(15, 15)]: 'relative' } as const;
 		expect(withReasons(scattered, ['false_negatives'])).toBe('RETEST');
 		expect(withReasons(scattered, ['fixation_losses'])).toBe('RED');
 		// A relative-only cluster is not strong enough; an absolute point inside it preserves a coherent severe finding.
@@ -143,8 +149,14 @@ describe('reliability', () => {
 		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reliable).toBe(false);
 		expect(assessReliability({ flCount: 0, flTotal: 0, fpCount: 0, fpTotal: 0, fnCount: 0, fnTotal: 0 }, 0).reasons).toContain('insufficient_catch_trials');
 	});
-	it('three pauses mark the test unreliable', () => {
-		expect(assessReliability({ flCount: 0, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 3).reasons).toEqual(['too_many_pauses']);
+	it('fixation losses and three pauses are reported as warnings; any other reason still makes the test unreliable', () => {
+		const warned = assessReliability({ flCount: 9, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 3);
+		expect(warned.reasons).toEqual(['fixation_losses', 'too_many_pauses']);
+		expect(warned.reliable).toBe(true);
+		expect(assessReliability({ flCount: 9, flTotal: 10, fpCount: 2, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0).reliable).toBe(false);
+		const cfg = structuredClone(DEFAULT_CONFIG);
+		cfg.protocol.reliability.warning_only = [];
+		expect(assessReliability({ flCount: 9, flTotal: 10, fpCount: 0, fpTotal: 7, fnCount: 0, fnTotal: 3 }, 0, cfg).reliable).toBe(false);
 	});
 	it('counts are derived from presentation rows', () => {
 		const rows = [rec('fixation_check', null, true), rec('fixation_check', null, false), rec('fp_catch', null, true), rec('fn_check', 'P01', false), rec('fn_check', 'P02', true)];
@@ -202,6 +214,22 @@ describe('central 10 degree rule', () => {
 	it('two peripheral relative points are still GREEN; a central cluster is RED', () => {
 		expect(tierAll({ [idAt(-27, 3)]: 'relative', [idAt(-21, 3)]: 'relative' })).toBe('GREEN');
 		expect(tierAll({ [idAt(-3, 3)]: 'relative', C02: 'relative', C04: 'absolute' })).toBe('RED');
+	});
+	it('two absolute points: RED when connected in one hemifield, otherwise AMBER', () => {
+		expect(tierAll({ [idAt(-27, 3)]: 'absolute', [idAt(-21, 3)]: 'absolute' })).toBe('RED');
+		expect(tierAll({ [idAt(-3, 3)]: 'absolute', C02: 'absolute' })).toBe('RED');
+		expect(tierAll({ [idAt(-27, 3)]: 'absolute', [idAt(9, 3)]: 'absolute' })).toBe('AMBER');
+		expect(tierAll({ [idAt(-27, 3)]: 'absolute', [idAt(-27, -3)]: 'absolute' })).toBe('AMBER'); // across the horizontal meridian
+		expect(tierAll({ [idAt(-15, 9)]: 'absolute', [idAt(-9, 9)]: 'relative' })).toBe('AMBER');
+	});
+	it('after a failed false-negative check a connected absolute pair is RETEST; a cluster of three is RED', () => {
+		const tier = (defects: Record<string, PointClassification>) => {
+			const r = all(defects);
+			return assignTier({ results: r, clusters: findClusters(r, allPts), reliable: false, reasons: ['false_negatives'], abortReason: null, points: allPts });
+		};
+		const pair = { [idAt(-27, 3)]: 'absolute', [idAt(-21, 3)]: 'absolute' } as const;
+		expect(tier(pair)).toBe('RETEST');
+		expect(tier({ ...pair, [idAt(-21, 9)]: 'relative' })).toBe('RED');
 	});
 	it('without point geometry the rule is skipped', () => {
 		const r = all({ C01: 'relative', C02: 'relative' });

@@ -31,7 +31,7 @@ a narrative review, not a systematic one. Check the full paper before quoting a 
 | Detect early glaucoma | Not reliably | Points are shown 6 dB brighter than the expected threshold, so shallower loss is seen and passes. A simulated two-point early nasal step is flagged in 2–11 % of tests at age 45, depending on the variability assumed (section 5) |
 | Rule out glaucoma | **No** | GREEN means no field-based priority. Field defects follow a substantial loss of ganglion cells: about 25–35 % in one histological study (Kerrigan-Baumrind 2000) |
 | Detect diffuse loss (cataract, uniform depression) | No, by design | Every level is set from the patient's own foveal threshold, which absorbs uniform loss. Only the raised-anchor warning shows it |
-| Detect loss confined to the central 10° | Partly | The 24-2 has 12 points there. Eyes with a normal 24-2 had 10-2 defects in 61.5 % of early glaucoma and 39.5 % of suspects (De Moraes 2017) |
+| Detect loss confined to the central 10° | Partly | The standard test has 22 points there since protocol 1.8.0; the plain 24-2 has 12. Studies of the extra points mostly favour them (Nishijima 2024; Jin 2025), but not all do (Wu 2018; Phu 2020). Eyes with a normal 24-2 had 10-2 defects in 61.5 % of early glaucoma and 39.5 % of suspects (De Moraes 2017) |
 | Detect loss outside 24° | No | Not tested, apart from the two nasal points at 27° |
 | Give sensitivity in dB, MD, PSD or VFI | No | Each point is a bracket, not a threshold. The weighted defect score has no unit and is not MD |
 | Follow progression | No | No thresholds, no normative limits and no measured repeatability |
@@ -51,7 +51,8 @@ Strength: **strong** = consistent human studies or an accepted standard; **moder
 | Levels tied to the patient's threshold, not a fixed brightness | Strong | IPS 1990 rejects fixed-luminance suprathreshold testing for clinical use |
 | +0.6 log (6 dB) margin | Weak | Siatkowski's 2 dB margin was more sensitive (87–94 %) and less specific (73–85 %) than 4 dB. Our 6 dB goes further towards specificity, as the owner asked. No human data exist for 6 dB on this display |
 | Missed points repeated, then shown at maximum | Moderate | In simulation, multisampling (3 seen or 3 missed) matched full threshold and detected loss earlier than conventional suprathreshold testing (Artes 2003; Henson & Artes 2002). Our rule repeats misses only, so a single lucky response passes a point unless two or more neighbours were missed |
-| 24-2 grid, 6° spacing | Strong | IPS 1990 advises 6° or less centrally, with points either side of both meridians. The known weakness is the macula (Hood 2013; Traynis 2014; De Moraes 2017) |
+| 24-2 grid, 6° spacing | Strong | IPS 1990 advises 6° or less centrally, with points either side of both meridians. The known weakness is the macula (Hood 2013; Traynis 2014; De Moraes 2017), so ten central points are added (Hood 2014; Nishijima 2024) |
+| Number of points: 62, not the usual 54 | Moderate | No IPS standard fixes a number. IPS 1990 asks for a density that suits the defects sought; IPS 2010 asks for a grid that respects the vertical and nasal horizontal meridians; IPS 1978 asks that tested points be shown on the record. Grids in clinical use differ: 24-2 has 54 points, 24-2C 64, 10-2 68 (Jin 2025). A changed grid needs its own name, published coordinates and its own validation. ISO 12866 covers the instrument; its full text has not been checked |
 | Goldmann size III, constant size | Strong as a convention | Allows comparison with standard perimetry. Size V varies less in damaged areas (Wall 1997), and spatial summation is altered in early glaucoma (Redmond 2010), so III is the conventional choice rather than the proven best one |
 | 200 ms exposure | Strong as a convention | Standard in static perimetry; shorter than a useful refixation. Delivered duration on LCD panels differs by model and needs measuring (Elze & Tanner 2012). Browser timing can be near-millisecond, but that depends on browser and system (Bridges 2020) |
 | Hill of vision falls with eccentricity and steepens with age | Strong for the shape, moderate for our coefficients | Our model follows the published normal values at age 50 within 0.5 dB on average (Heijl 1987; section 4). Not tested on our display |
@@ -95,6 +96,38 @@ Four consequences:
    reaches RED in 44 % and AMBER in 45 %. The share of anchors that end at the floor in the first pilot patients will
    show whether this is real.
 
+### How much ordinary screens change the stimulus
+
+Contrast cancels anything that dims the spot and its background by the same factor. It does not cancel a change in the
+shape of the grey scale, a raised black level or reflected light. The published measurements describe other uses and
+other angles, so none of them gives the error of this test directly.
+
+| Source | What was measured | Relevance here |
+|---|---|---|
+| Ghodrati 2015 | Five LCDs against a CRT. Luminance fell clearly beyond 15° off-axis; brighter centres and viewing angle together gave drops of up to 80 % towards a corner at 570 mm. The cheapest LCD was the least affected | We sit closer (350 mm), so angles are larger. This is luminance, not contrast: much of it should cancel. Price does not predict quality |
+| Fox 2014 | One LCD: centre-to-edge luminance variation 24 % viewed squarely and 46 % at 25°; 60 min to reach stable luminance, against 10 min for a CRT | Warm-up time matters |
+| Samei & Wright 2006; Badano & Fifadara 2004 | Medical LCDs: acceptable contrast only within cones of about ±22° to ±35°; none met a 20 % contrast tolerance over a 45° cone | Even good panels are near their limit at our outer points (21° vertically, 27° horizontally) |
+| Hatanaka 2009 | A general-purpose LCD had narrower acceptable angles than a medical one, and both were narrower than the makers' figures | Specification sheets cannot be used to accept a screen |
+| Jeong 2008 | Simulated conventional twisted nematic (TN) panel: grey levels shift strongly and in opposite directions above and below the axis, and invert beyond about +34° and −30° | The most direct evidence for a false upper or lower defect |
+| de Wit 2023 | Four IPS panels: a fitted gamma curve was adequate for large contrasts, but errors could exceed 0.15 log unit (1.5 dB) for small ones (beyond log contrast sensitivity 1.5) | That range is below our 0.1 minimum. A fitted curve is weakest for the faintest spots |
+| Perperidis 2013 | A perimeter on an LCD needed correction for non-uniform luminance before it could measure thresholds | Depth measurement needs more than the present central gamma match |
+
+**Size of the TN effect.** Read by us from Jeong's figure 5(c), the contrast between two neighbouring dark greys changes by
+about −2.5 dB at 10° and −5 dB at 20° in one vertical direction, and by about +3 dB at 10° in the other. For white on
+dark grey the changes are about −5 dB at 10°, −9 dB at 20° and +6 dB at 10°. This is a simulated panel without the
+compensation film that many monitors have, the "background" is 13 % of white rather than our 5 %, and the values are
+read from a graph. Treat them as a warning about a bad case, not as an estimate for a typical TN monitor. We found no
+published contrast measurements of consumer TN monitors at our background level and viewing geometry.
+
+**Calibration without a meter.** To 2013 verified with a photometer that a person with normal vision can linearise a
+display by matching. Thomas & Gerhardt 2012 replaced the eye with an uncalibrated webcam comparing halftone patterns with
+plain patches, and found it about as accurate as visual matching (relative error 0.058 against 0.052 of the
+spectrometer curve). They tested two projectors, not monitors, and the camera's automatic settings and saturation
+affected bright levels. A phone used as a light meter is not supported: Zalewski & Skarżyński 2024 found a minimum error
+of about 17 % in three high-end phones and judged none suitable for general luminance measurement. A camera can map
+non-uniformity (Kawamoto 2017). Rodríguez-Vallejo 2016 found calibration unnecessary across six iPads of one type for steps
+of 0.1 log unit or more, which cannot be assumed for mixed monitors.
+
 ### The hill of vision against published normal values
 
 Heijl 1987 prints normal thresholds at each point for a 50-year-old. Taken as the fall from the fovea:
@@ -126,6 +159,8 @@ The typical patient was rerun with that variability: age 45, 500 tests per cell,
 on where our levels sit on the Humphrey scale (section 4), so two mappings are shown. "Direct" uses the contrast
 conversion and is the harsher case. "Aligned" shifts it by 4.7 dB so that our assumed normal fovea equals the published
 normal of 38 dB. Each cell is RED / AMBER / GREEN / RETEST in %.
+These runs used the earlier RED limits (6 defective or 2 absolute points). Since protocol 1.10.0 the limits are 7 defective,
+3 absolute or 2 connected absolute points; see `docs/simulation-report.md`.
 
 | Field | Current model | Aligned | Direct |
 |---|---|---|---|
@@ -139,6 +174,13 @@ normal of 38 dB. Each cell is RED / AMBER / GREEN / RETEST in %.
 The main conclusions hold. False referral of a normal typical eye stays under 2 % at 45 and under 4 % at 70, and dense
 defects are still found. Shallow defects move from RED to AMBER, so the current report overstates how often they reach
 RED. This was a one-off run; the personas and `docs/simulation-report.md` have not been changed.
+
+**Real fields.** A later study replaced the invented fields with 91 normal and 30 glaucoma eyes measured on a Humphrey
+perimeter, and ran every version of the protocol on them. For protocol 1.6.0 and the typical patient, 2 % (direct) or
+4 % (aligned) of normal tests were referred and 17–19 % ended as RETEST. Of the tests in eyes with a mean deviation of
+−2 dB or worse, 19–24 % ended GREEN. The normal eyes were about 2–4 dB better than our hill in the lower and outer
+field, relative to the four central points. Patient behaviour was still simulated, so these are not accuracy figures.
+Code, results, and what worked or failed: [`studies/README.md`](../studies/README.md).
 
 The other weak point is behaviour. About 17 % of normal typical patients are asked to repeat, 49 % of fatigued and
 41 % of inattentive normal observers are flagged, and none of these rates comes from real patients. In trials, first
@@ -238,7 +280,8 @@ thresholds.
    reference, both eyes handled correctly, RETEST counted (`docs/validation-plan.md`).
 2. **Normal data on the target monitors**, by age, to replace the provisional hill.
 3. **Repeatability**: the same eye twice, for tier, anchor and points.
-4. **Light output**: background, maximum and 200 ms waveform, metered once per monitor model.
+4. **Light output**: background, maximum and 200 ms waveform, metered once per monitor model, and contrast at the
+   centre and at the top and bottom of the field from the patient's eye position (section 4).
 5. **Viewing distance** held more tightly than ±30 mm, and a record of near-lens power and pupil size.
 6. **Simulator variability** that widens as sensitivity falls (section 5).
 7. **Foveal floor and hill**: how often the anchor ends at the floor, and whether the upper field needs its own term
@@ -253,6 +296,7 @@ Items 5 to 8 change set-up, records or protocol meaning, so each needs the clini
 - Alajlan RS, Almazrou A, Althubiti L, et al. Diagnostic accuracy and reliability of portable visual field-testing devices for detecting manifest glaucomatous visual-field loss: a systematic review and meta-analysis. *BMC Ophthalmol* 2026;26(1):466. doi:[10.1186/s12886-026-05092-1](https://doi.org/10.1186/s12886-026-05092-1) PMID 42563154
 - Artes PH, McLeod D, Henson DB. Response time as a discriminator between true- and false-positive responses in suprathreshold perimetry. *Invest Ophthalmol Vis Sci* 2002;43(1):129-132. PMID 11773022
 - Artes PH, Henson DB, Harper R, McLeod D. Multisampling suprathreshold perimetry: a comparison with conventional suprathreshold and full-threshold strategies by computer simulation. *Invest Ophthalmol Vis Sci* 2003;44(6):2582-2587. doi:[10.1167/iovs.02-1036](https://doi.org/10.1167/iovs.02-1036) PMID 12766060
+- Badano A, Fifadara DH. Goniometric and conoscopic measurements of angular display contrast for one-, three-, five-, and nine-million-pixel medical liquid crystal displays. *Med Phys* 2004;31(12):3452-3460. doi:[10.1118/1.1824198](https://doi.org/10.1118/1.1824198) PMID 15651628
 - Basri MH, Cheng TC, Nasaruddin RA, Hamzah JC. Agreement, Reliability, and Feasibility of Melbourne Rapid Fields Tablet Perimetry Compared with Humphrey Field Analyzer in Glaucoma. *Diagnostics (Basel)* 2026;16(21):3528. doi:[10.3390/diagnostics16213528](https://doi.org/10.3390/diagnostics16213528) PMID 43028400
 - Bengtsson B, Heijl A. False-negative responses in glaucoma perimetry: indicators of patient performance or test reliability? *Invest Ophthalmol Vis Sci* 2000;41(8):2201-2204. PMID 10892863
 - Bossuyt PM, Reitsma JB, Bruns DE, et al. STARD 2015: an updated list of essential items for reporting diagnostic accuracy studies. *BMJ* 2015;351:h5527. doi:[10.1136/bmj.h5527](https://doi.org/10.1136/bmj.h5527) PMID 26511519
@@ -262,10 +306,14 @@ Items 5 to 8 change set-up, records or protocol meaning, so each needs the clini
 - Chou R, Selph S, Blazina I, et al. Screening for Glaucoma in Adults: Updated Evidence Report and Systematic Review for the US Preventive Services Task Force. *JAMA* 2022;327(20):1998-2012. doi:[10.1001/jama.2022.6290](https://doi.org/10.1001/jama.2022.6290) PMID 35608575
 - Daka Q, Mustafa R, Neziri B, et al. Home-Based Perimetry for Glaucoma: Where Are We Now? *J Glaucoma* 2022;31(6):361-374. doi:[10.1097/ijg.0000000000002022](https://doi.org/10.1097/ijg.0000000000002022) PMID 35394454
 - De Moraes CG, Hood DC, Thenappan A, et al. 24-2 Visual Fields Miss Central Defects Shown on 10-2 Tests in Glaucoma Suspects, Ocular Hypertensives, and Early Glaucoma. *Ophthalmology* 2017;124(10):1449-1456. doi:[10.1016/j.ophtha.2017.04.021](https://doi.org/10.1016/j.ophtha.2017.04.021) PMID 28551166
+- de Wit GC. Display Characterization for Contrast Sensitivity Testing. *Optom Vis Sci* 2023;100(4):271-275. doi:[10.1097/opx.0000000000002009](https://doi.org/10.1097/opx.0000000000002009) PMID 36888979
 - Dzwiniel P, Gola M, Wójcik-Gryciuk A, Waleszczyk WJ. Specvis: Free and open-source software for visual field examination. *PLoS One* 2017;12(10):e0186224. doi:[10.1371/journal.pone.0186224](https://doi.org/10.1371/journal.pone.0186224) PMID 29028825
 - Elze T, Tanner TG. Temporal properties of liquid crystal displays: implications for vision science experiments. *PLoS One* 2012;7(9):e44048. doi:[10.1371/journal.pone.0044048](https://doi.org/10.1371/journal.pone.0044048) PMID 22984458
 - Eslami M, Kazeminasab S, Sharma V, et al. PyVisualFields: A Python Package for Visual Field Analysis. *Transl Vis Sci Technol* 2023;12(2):6. doi:[10.1167/tvst.12.2.6](https://doi.org/10.1167/tvst.12.2.6) PMID 36745440
+- Fox M, Barber C, Keating D, Perkins A. Comparison of cathode ray tube and liquid crystal display stimulators for use in multifocal VEP. *Doc Ophthalmol* 2014;129(2):115-122. doi:[10.1007/s10633-014-9451-0](https://doi.org/10.1007/s10633-014-9451-0) PMID 24985710
 - Gardiner SK, Swanson WH, Goren D, et al. Assessment of the reliability of standard automated perimetry in regions of glaucomatous damage. *Ophthalmology* 2014;121(7):1359-1369. doi:[10.1016/j.ophtha.2014.01.020](https://doi.org/10.1016/j.ophtha.2014.01.020) PMID 24629617
+- Ghodrati M, Morris AP, Price NS. The (un)suitability of modern liquid crystal displays (LCDs) for vision research. *Front Psychol* 2015;6:303. doi:[10.3389/fpsyg.2015.00303](https://doi.org/10.3389/fpsyg.2015.00303) PMID 25852617
+- Hatanaka S, Morishita J, Hiwasa T, et al. Comparison of viewing angle and observer performances in different types of liquid-crystal display monitors. *Radiol Phys Technol* 2009;2(2):166-174. doi:[10.1007/s12194-009-0061-6](https://doi.org/10.1007/s12194-009-0061-6) PMID 20821116
 - Heijl A, Krakau CE. An automatic static perimeter, design and pilot study. *Acta Ophthalmol (Copenh)* 1975;53(3):293-310. doi:[10.1111/j.1755-3768.1975.tb01161.x](https://doi.org/10.1111/j.1755-3768.1975.tb01161.x) PMID 1174394
 - Heijl A, Lindgren G, Olsson J. Normal variability of static perimetric threshold values across the central visual field. *Arch Ophthalmol* 1987;105(11):1544-1549. doi:[10.1001/archopht.1987.01060110090039](https://doi.org/10.1001/archopht.1987.01060110090039) PMID 3675288
 - Heijl A, Lindgren G, Olsson J. The effect of perimetric experience in normal subjects. *Arch Ophthalmol* 1989;107(1):81-86. doi:[10.1001/archopht.1989.01070010083032](https://doi.org/10.1001/archopht.1989.01070010083032) PMID 2642703
@@ -273,27 +321,37 @@ Items 5 to 8 change set-up, records or protocol meaning, so each needs the clini
 - Henson DB, Chaudry S, Artes PH, et al. Response variability in the visual field: comparison of optic neuritis, glaucoma, ocular hypertension, and normal eyes. *Invest Ophthalmol Vis Sci* 2000;41(2):417-421. PMID 10670471
 - Henson DB, Artes PH. New developments in supra-threshold perimetry. *Ophthalmic Physiol Opt* 2002;22(5):463-468. doi:[10.1046/j.1475-1313.2002.00055.x](https://doi.org/10.1046/j.1475-1313.2002.00055.x) PMID 12358319
 - Hood DC, Raza AS, de Moraes CG, et al. Glaucomatous damage of the macula. *Prog Retin Eye Res* 2013;32:1-21. doi:[10.1016/j.preteyeres.2012.08.003](https://doi.org/10.1016/j.preteyeres.2012.08.003) PMID 22995953
+- Hood DC, Nguyen M, Ehrlich AC, et al. A Test of a Model of Glaucomatous Damage of the Macula With High-Density Perimetry: Implications for the Locations of Visual Field Test Points. *Transl Vis Sci Technol* 2014;3(3):5. doi:[10.1167/tvst.3.3.5](https://doi.org/10.1167/tvst.3.3.5) PMID 24959387
 - Ichhpujani P, Thakur S, Sahi RK, Kumar S. Validating tablet perimetry against standard Humphrey Visual Field Analyzer for glaucoma screening in Indian population. *Indian J Ophthalmol* 2021;69(1):87-91. doi:[10.4103/ijo.ijo_1847_19](https://doi.org/10.4103/ijo.ijo_1847_19) PMID 33323582
+- Jeong E, Chin MH, Lim YJ, et al. Switching of off-axis viewing quality in twisted nematic liquid crystal display by controlling phase retardation of additional liquid crystal layers. *J Appl Phys* 2008;104(3):033108. doi:[10.1063/1.2951603](https://doi.org/10.1063/1.2951603)
 - Johnson CA, Keltner JL, Balestrery FG. Suprathreshold static perimetry in glaucoma and other optic nerve disease. *Ophthalmology* 1979;86(7):1278-1286. doi:[10.1016/s0161-6420(79)35399-4](https://doi.org/10.1016/s0161-6420(79)35399-4) PMID 233860
 - Johnson CA, Thapa S, George Kong YX, Robin AL. Performance of an iPad Application to Detect Moderate and Advanced Visual Field Loss in Nepal. *Am J Ophthalmol* 2017;182:147-154. doi:[10.1016/j.ajo.2017.08.007](https://doi.org/10.1016/j.ajo.2017.08.007) PMID 28844641
+- Jin E, Wong NSQ, Goh CXY, et al. Advancements in Visual Field Testing: A Systematic Review of the 24-2C Test Grid. *Bioengineering* 2025;12(7):711. doi:[10.3390/bioengineering12070711](https://doi.org/10.3390/bioengineering12070711) PMID 40722403
 - Jones PR. An Open-source Static Threshold Perimetry Test Using Remote Eye-tracking (Eyecatcher): Description, Validation, and Preliminary Normative Data. *Transl Vis Sci Technol* 2020;9(8):18. doi:[10.1167/tvst.9.8.18](https://doi.org/10.1167/tvst.9.8.18) PMID 32855865
 - Jones PR, Lindfield D, Crabb DP. Using an open-source tablet perimeter (Eyecatcher) as a rapid triage measure for glaucoma clinic waiting areas. *Br J Ophthalmol* 2021;105(5):681-686. doi:[10.1136/bjophthalmol-2020-316018](https://doi.org/10.1136/bjophthalmol-2020-316018) PMID 32747334
 - Jones PR. MEDTEG (Minimum Entropy Dynamic Test Grids): A Novel Algorithm for Adding New Test Locations to a Perimetric Test Grid. *Transl Vis Sci Technol* 2025;14(2):25. doi:[10.1167/tvst.14.2.25](https://doi.org/10.1167/tvst.14.2.25) PMID 40009356
 - Katz J, Sommer A, Gaasterland DE, Anderson DR. Comparison of analytic algorithms for detecting glaucomatous visual field loss. *Arch Ophthalmol* 1991;109(12):1684-1689. doi:[10.1001/archopht.1991.01080120068028](https://doi.org/10.1001/archopht.1991.01080120068028) PMID 1841576
+- Kawamoto K, Tokurei S, Morishita J. A method for evaluating luminance non-uniformity of displays by use of a commercially available digital camera. *Radiol Phys Technol* 2017;10(4):409-414. doi:[10.1007/s12194-017-0412-7](https://doi.org/10.1007/s12194-017-0412-7) PMID 28815467
 - Keltner JL, Johnson CA, Quigg JM, et al. Confirmation of visual field abnormalities in the Ocular Hypertension Treatment Study. Ocular Hypertension Treatment Study Group. *Arch Ophthalmol* 2000;118(9):1187-1194. doi:[10.1001/archopht.118.9.1187](https://doi.org/10.1001/archopht.118.9.1187) PMID 10980763
 - Kerrigan-Baumrind LA, Quigley HA, Pease ME, et al. Number of ganglion cells in glaucoma eyes compared with threshold visual field tests in the same persons. *Invest Ophthalmol Vis Sci* 2000;41(3):741-748. PMID 10711689
 - Kong YX, He M, Crowston JG, Vingrys AJ. A Comparison of Perimetric Results from a Tablet Perimeter and Humphrey Field Analyzer in Glaucoma Patients. *Transl Vis Sci Technol* 2016;5(6):2. doi:[10.1167/tvst.5.6.2](https://doi.org/10.1167/tvst.5.6.2) PMID 27847689
 - Kong GYX, Dirani M, Tiang J, et al. Melbourne Rapid Fields Online Perimeter Home Visual Field Study for Glaucoma: 3-Month Results. *Ophthalmol Glaucoma* 2026;9(2):185-192. doi:[10.1016/j.ogla.2025.10.008](https://doi.org/10.1016/j.ogla.2025.10.008) PMID 41260529
 - Liu P, McKendrick A, Ma-Wyatt A, Turpin A. A Depth-Dependent Integrated VF Simulation for Analysis and Visualization of Glaucomatous VF Defects. *Transl Vis Sci Technol* 2020;9(3):8. doi:[10.1167/tvst.9.3.8](https://doi.org/10.1167/tvst.9.3.8) PMID 32704428
 - Lowry EA, Hou J, Hennein L, et al. Comparison of Peristat Online Perimetry with the Humphrey Perimetry in a Clinic-Based Setting. *Transl Vis Sci Technol* 2016;5(4):4. doi:[10.1167/tvst.5.4.4](https://doi.org/10.1167/tvst.5.4.4) PMID 27486554
+- Marín-Franch I, Artes PH, Chong LX, Turpin A, Wall M. Data obtained with an open-source static automated perimetry test of the full visual field in healthy adults. *Data Brief* 2018;21:75-82. doi:[10.1016/j.dib.2018.09.079](https://doi.org/10.1016/j.dib.2018.09.079)
 - Marín-Franch I, Turpin A, Artes PH, et al. The Open Perimetry Initiative: A framework for cross-platform development for the new generation of portable perimeters. *J Vis* 2022;22(5):1. doi:[10.1167/jov.22.5.1](https://doi.org/10.1167/jov.22.5.1)
+- McKendrick AM, Denniss J, Turpin A. Response times across the visual field: empirical observations and application to threshold determination. *Vision Res* 2014;101:1-10. doi:[10.1016/j.visres.2014.04.013](https://doi.org/10.1016/j.visres.2014.04.013)
 - Meyerov J, Deng Y, Busija L, Skalicky SE. Circular Contrast Perimetry via Web Application: A Patient Appraisal and Comparison to Standard Automated Perimetry. *Ophthalmol Sci* 2022;2(3):100172. doi:[10.1016/j.xops.2022.100172](https://doi.org/10.1016/j.xops.2022.100172) PMID 36245753
 - Meyerov J, Deng Y, Busija L, et al. Online Circular Contrast Perimetry: A Comparison to Standard Automated Perimetry. *Asia Pac J Ophthalmol (Phila)* 2023;12(1):4-15. doi:[10.1097/apo.0000000000000589](https://doi.org/10.1097/apo.0000000000000589) PMID 36706329
 - Meyerov J, Chen Y, Busija L, et al. Repeatability of Online Circular Contrast Perimetry Compared to Standard Automated Perimetry. *J Glaucoma* 2024;33(7):505-515. doi:[10.1097/ijg.0000000000002384](https://doi.org/10.1097/ijg.0000000000002384) PMID 38595156
+- Montesano G, Chen A, Lu R, Lee CS, Lee AY. UWHVF: A Real-World, Open Source Dataset of Perimetry Tests From the Humphrey Field Analyzer at the University of Washington. *Transl Vis Sci Technol* 2022;11(1):2. doi:[10.1167/tvst.11.1.1](https://doi.org/10.1167/tvst.11.1.1) PMID 34978561. Dataset (BSD-3-Clause): [github.com/uw-biomedical-ml/uwhvf](https://github.com/uw-biomedical-ml/uwhvf)
 - Montesano G, Nathwani N, Yu J, et al. Fields from home: device-independent online perimetry with Melbourne Rapid Fields. *Br J Ophthalmol* 2026;110(8):869-875. doi:[10.1136/bjo-2025-328016](https://doi.org/10.1136/bjo-2025-328016) PMID 41494811
+- Nishijima E, Fukai K, Sano K, et al. Comparative Analysis of 24-2C, 24-2, and 10-2 Visual Field Tests for Detecting Mild-Stage Glaucoma With Central Visual field Defects. *Am J Ophthalmol* 2024. doi:[10.1016/j.ajo.2024.07.024](https://doi.org/10.1016/j.ajo.2024.07.024) PMID 39094994
+- Phu J, Kalloniatis M. Ability of 24-2C and 24-2 Grids to Identify Central Visual Field Defects and Structure-Function Concordance in Glaucoma and Suspects. *Am J Ophthalmol* 2020;219:317-331. doi:[10.1016/j.ajo.2020.06.024](https://doi.org/10.1016/j.ajo.2020.06.024) PMID 32621896
 - Mowatt G, Burr JM, Cook JA, et al. Screening tests for detecting open-angle glaucoma: systematic review and meta-analysis. *Invest Ophthalmol Vis Sci* 2008;49(12):5373-5385. doi:[10.1167/iovs.07-1501](https://doi.org/10.1167/iovs.07-1501) PMID 18614810
 - Olawoye O, Meyerov J, Bigirimana D, et al. Online circular contrast perimetry performed in glaucoma patients in Sub-Saharan Africa: a multi-centre comparative study in Nigeria. *Eye (Lond)* 2026;40(16):2597-2606. doi:[10.1038/s41433-026-04810-9](https://doi.org/10.1038/s41433-026-04810-9) PMID 42642657
 - Olsen AS, Alberti M, Serup L, et al. Glaucoma detection with damato multifixation campimetry online. *Eye (Lond)* 2016;30(5):731-739. doi:[10.1038/eye.2016.25](https://doi.org/10.1038/eye.2016.25) PMID 26987590
+- Perperidis A, Murray I, Brash H, et al. Correcting LCD luminance non-uniformity for threshold Saccadic Vector Optokinetic Perimetry (SVOP). *Annu Int Conf IEEE Eng Med Biol Soc* 2013;2013:1636-1639. doi:[10.1109/embc.2013.6609830](https://doi.org/10.1109/embc.2013.6609830) PMID 24110017
 - Prea SM, Kong YXG, Mehta A, et al. Six-month Longitudinal Comparison of a Portable Tablet Perimeter With the Humphrey Field Analyzer. *Am J Ophthalmol* 2018;190:9-16. doi:[10.1016/j.ajo.2018.03.009](https://doi.org/10.1016/j.ajo.2018.03.009) PMID 29550190
 - Prince J, Thompson A, Mwanza JC, et al. Glaucoma Screening Using an iPad-Based Visual Field Test in a West African Population. *Ophthalmol Glaucoma* 2022;5(3):275-283. doi:[10.1016/j.ogla.2021.09.002](https://doi.org/10.1016/j.ogla.2021.09.002) PMID 34537412
 - Purohit N, Buttan S, Gupta PC, et al. Seizing the silent vision loss: cost-utility analysis of population-based glaucoma screening in India. *BMJ Open* 2025;15(4):e098113. doi:[10.1136/bmjopen-2024-098113](https://doi.org/10.1136/bmjopen-2024-098113) PMID 40180372
@@ -301,12 +359,16 @@ Items 5 to 8 change set-up, records or protocol meaning, so each needs the clini
 - Rengappa R, Chandrashekharan S, Gunaselvi R, et al. Agreement of findings of glaucoma screening between trained vision center technicians and glaucoma specialists at a tertiary hospital in South India. *Indian J Ophthalmol* 2021;69(4):871-875. doi:[10.4103/ijo.ijo_1390_20](https://doi.org/10.4103/ijo.ijo_1390_20) PMID 33727450
 - Richardson QR, Kumar RS, Ramgopal B, et al. Diagnostic accuracy of an iPad application for detection of visual field defects. *Eye (Lond)* 2023;37(8):1690-1695. doi:[10.1038/s41433-022-02223-y](https://doi.org/10.1038/s41433-022-02223-y) PMID 36064770
 - Richardson QR, Kumar RS, Ramgopal B, et al. Diagnostic Accuracy of Frequency-Doubling Technology and the Moorfields Motion Displacement Test for Glaucoma. *Ophthalmol Glaucoma* 2023 (2023b);6(3):239-246. doi:[10.1016/j.ogla.2022.11.005](https://doi.org/10.1016/j.ogla.2022.11.005)
+- Rodríguez-Vallejo M, Monsoriu JA, Furlan WD. Inter-Display Reproducibility of Contrast Sensitivity Measurement with iPad. *Optom Vis Sci* 2016;93(12):1532-1536. doi:[10.1097/opx.0000000000000972](https://doi.org/10.1097/opx.0000000000000972) PMID 27560848
+- Samei E, Wright SL. Viewing angle performance of medical liquid crystal displays. *Med Phys* 2006;33(3):645-654. doi:[10.1118/1.2168430](https://doi.org/10.1118/1.2168430) PMID 16878568
 - Sanabria O, Feuer WJ, Anderson DR. Pseudo-loss of fixation in automated perimetry. *Ophthalmology* 1991;98(1):76-78. doi:[10.1016/s0161-6420(91)32338-8](https://doi.org/10.1016/s0161-6420(91)32338-8) PMID 2023737
 - Schulz AM, Graham EC, You Y, et al. Performance of iPad-based threshold perimetry in glaucoma and controls. *Clin Exp Ophthalmol* 2018;46(4):346-355. doi:[10.1111/ceo.13082](https://doi.org/10.1111/ceo.13082) PMID 28976067
 - Shen X, Chen Z, Tan K, et al. Evaluation of the Perimouse Online Suprathreshold Visual Field Test for Glaucoma Screening in a Chinese Population: A Comparison with the Humphrey Field Analyzer. *Clin Ophthalmol* 2026;20:649252. doi:[10.2147/opth.s649252](https://doi.org/10.2147/opth.s649252) PMID 42953797
 - Siatkowski RM, Lam BL, Anderson DR, et al. Automated suprathreshold static perimetry screening for detecting neuro-ophthalmologic disease. *Ophthalmology* 1996;103(6):907-917. doi:[10.1016/s0161-6420(96)30588-5](https://doi.org/10.1016/s0161-6420(96)30588-5) PMID 8643246
 - Skalicky SE, Bigirimana D, Busija L. Online circular contrast perimetry via a web-application: optimising parameters and establishing a normative database. *Eye (Lond)* 2023;37(6):1184-1190. doi:[10.1038/s41433-022-02085-4](https://doi.org/10.1038/s41433-022-02085-4) PMID 35577922
+- Thomas JB, Gerhardt J. Webcam based display calibration. *Color and Imaging Conference* 2012;20:82-87. doi:[10.2352/cic.2012.20.1.art00015](https://doi.org/10.2352/cic.2012.20.1.art00015)
 - Tiang J, Vingrys AJ, Lin S, et al. Multi-centre comparison between device-independent web-browser perimetry (Melbourne Rapid Fields-web) and SITA-Faster for glaucoma. *Front Ophthalmol (Lausanne)* 2025;5:1485950. doi:[10.3389/fopht.2025.1485950](https://doi.org/10.3389/fopht.2025.1485950) PMID 39981306
+- To L, Woods RL, Goldstein RB, Peli E. Psychophysical contrast calibration. *Vision Res* 2013;90:15-24. doi:[10.1016/j.visres.2013.04.011](https://doi.org/10.1016/j.visres.2013.04.011) PMID 23643843
 - Topouzis F, Coleman AL, Yu F, et al. Sensitivity and specificity of the 76-suprathreshold visual field test to detect eyes with visual field defect by Humphrey threshold testing in a population-based setting: the Thessaloniki eye study. *Am J Ophthalmol* 2004;137(3):420-425. doi:[10.1016/j.ajo.2003.09.045](https://doi.org/10.1016/j.ajo.2003.09.045) PMID 15013863
 - Traynis I, De Moraes CG, Raza AS, et al. Prevalence and nature of early glaucomatous defects in the central 10° of the visual field. *JAMA Ophthalmol* 2014;132(3):291-297. doi:[10.1001/jamaophthalmol.2013.7656](https://doi.org/10.1001/jamaophthalmol.2013.7656) PMID 24407153
 - Turpin A, Artes PH, McKendrick AM. The Open Perimetry Interface: an enabling tool for clinical visual psychophysics. *J Vis* 2012;12(11):22. doi:[10.1167/12.11.22](https://doi.org/10.1167/12.11.22) PMID 23104815
@@ -314,7 +376,9 @@ Items 5 to 8 change set-up, records or protocol meaning, so each needs the clini
 - Vijaya L, George R, George R, et al. Prevalence of primary open-angle glaucoma in an urban south Indian population and comparison with a rural population. The Chennai Glaucoma Study. *Ophthalmology* 2008;115(4):648-654.e1. doi:[10.1016/j.ophtha.2007.04.062](https://doi.org/10.1016/j.ophtha.2007.04.062) PMID 17664010
 - Vingrys AJ, Healey JK, Liew S, et al. Validation of a Tablet as a Tangent Perimeter. *Transl Vis Sci Technol* 2016;5(4):3. doi:[10.1167/tvst.5.4.3](https://doi.org/10.1167/tvst.5.4.3) PMID 27486553
 - Wall M, Kutzko KE, Chauhan BC. Variability in patients with glaucomatous visual field damage is reduced using size V stimuli. *Invest Ophthalmol Vis Sci* 1997;38(2):426-435. PMID 9040476
+- Wu Z, Medeiros FA, Weinreb RN, Zangwill LM. Performance of the 10-2 and 24-2 Visual Field Tests for Detecting Central Visual Field Abnormalities in Glaucoma. *Am J Ophthalmol* 2018. doi:[10.1016/j.ajo.2018.08.010](https://doi.org/10.1016/j.ajo.2018.08.010) PMID 30099037
 - Yohannan J, Wang J, Brown J, et al. Evidence-based Criteria for Assessment of Visual Field Reliability. *Ophthalmology* 2017;124(11):1612-1620. doi:[10.1016/j.ophtha.2017.04.035](https://doi.org/10.1016/j.ophtha.2017.04.035) PMID 28676280
+- Zalewski S, Skarżyński K. The Photometric Testing of High-Resolution Digital Cameras from Smartphones-A Pilot Study. *Sensors (Basel)* 2024;24(21):6936. doi:[10.3390/s24216936](https://doi.org/10.3390/s24216936) PMID 39517833
 
 Further reading, collected but not cited above:
 
@@ -330,7 +394,9 @@ Further reading, collected but not cited above:
 - Kerr NM, Chew SS, Eady EK, et al. Diagnostic accuracy of confrontation visual field tests. *Neurology* 2010;74(15):1184-1190. doi:[10.1212/wnl.0b013e3181d90017](https://doi.org/10.1212/wnl.0b013e3181d90017) PMID 20385890
 - Kumar H, Thulasidas M. Comparison of Perimetric Outcomes from Melbourne Rapid Fields Tablet Perimeter Software and Humphrey Field Analyzer in Glaucoma Patients. *J Ophthalmol* 2020;2020:8384509. doi:[10.1155/2020/8384509](https://doi.org/10.1155/2020/8384509) PMID 32908686
 - Nasim P. Readiness of the tabletop screen-based perimetry tests for screening and monitoring glaucoma. *Clin Exp Optom* 2026;:1-14. doi:[10.1080/08164622.2026.2691058](https://doi.org/10.1080/08164622.2026.2691058) PMID 42392837
+- Oetjen S, Ziefle M. A visual ergonomic evaluation of different screen types and screen technologies with respect to discrimination performance. *Appl Ergon* 2009;40(1):69-81. doi:[10.1016/j.apergo.2008.01.008](https://doi.org/10.1016/j.apergo.2008.01.008) PMID 18329628
 - Olsen AS, la Cour M, Damato B, Kolko M. Detection of visual field defects by opticians - with Damato Multifixation Campimetry Online. *Acta Ophthalmol* 2019;97(6):577-582. doi:[10.1111/aos.14005](https://doi.org/10.1111/aos.14005) PMID 30593721
+- Ong EL, Zheng Y, Aung T, et al. Performance of the Moorfields motion displacement test for identifying eyes with glaucoma. *Ophthalmology* 2014;121(1):88-92. doi:[10.1016/j.ophtha.2013.08.036](https://doi.org/10.1016/j.ophtha.2013.08.036) PMID 24139154
 - Rowe FJ, Sueke H, Gawley SD. Comparison of Damato campimetry and Humphrey automated perimetry results in a clinical population. *Br J Ophthalmol* 2010;94(6):757-762. doi:[10.1136/bjo.2009.161240](https://doi.org/10.1136/bjo.2009.161240) PMID 20447958
 - Tagoh S, Kyei S, Quainoo R, et al. Comparison of Anxiety Levels in Glaucoma Patients Undergoing Standard Automated Perimetry and Online Circular Contrast Perimetry. *J Glaucoma* 2027;36(1):32-38. doi:[10.1097/ijg.0000000000002786](https://doi.org/10.1097/ijg.0000000000002786) PMID 42842808
 - Tielsch JM, Katz J, Singh K, et al. A population-based evaluation of glaucoma screening: the Baltimore Eye Survey. *Am J Epidemiol* 1991;134(10):1102-1110. doi:[10.1093/oxfordjournals.aje.a116013](https://doi.org/10.1093/oxfordjournals.aje.a116013) PMID 1746520

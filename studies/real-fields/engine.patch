@@ -1,0 +1,428 @@
+--- a/psychophysics/classification.ts	2026-12-23 09:30:04
++++ b/psychophysics/classification.ts	2026-12-23 09:30:04
+@@ -57,7 +57,13 @@
+ 	});
+ }
+ 
+-export function classifyPoint(records: readonly PresentationRecord[]): PointClassification {
++/** Screening misses before the brightest spot. `x_third`: a third miss for the ten extra points, or for every point inside 10 degrees. */
++export function missesFor(p: EyePoint, cfg: ConfigBundle): number {
++	const { x_misses = 2, x_third } = cfg.protocol as any;
++	return (x_third === 'extra' && p.id[0] === 'C') || (x_third === 'central' && p.eccentricity <= 10) ? 3 : x_misses;
++}
++
++export function classifyPoint(records: readonly PresentationRecord[], missesNeeded = 2): PointClassification {
+ 	const stim = records.filter((r) => r.kind === 'stimulus');
+ 	if (stim.length === 0) return 'untested';
+ 	const cmax = stim.filter((r) => r.classificationPass === 'cmax');
+@@ -70,7 +76,7 @@
+ 		// Seen at screening level, and the adaptive pass did not escalate to C_max: normal.
+ 		// If the test was aborted after a second miss but before C_max, the point is incomplete.
+ 		const misses = stim.filter((r) => r.responseMs === null).length;
+-		return misses >= 2 ? 'untested' : 'normal';
++		return misses >= missesNeeded ? 'untested' : 'normal';
+ 	}
+ 	return 'untested';
+ }
+@@ -89,7 +95,7 @@
+ 		const lowConfidence = !ctx.angleOk && pt.eccentricity >= cfg.protocol.low_confidence_eccentricity_deg;
+ 		return {
+ 			pointId: pt.id,
+-			classification: classifyPoint(recs),
++			classification: classifyPoint(recs, missesFor(pt, cfg)),
+ 			confidence: lowConfidence ? 'low' : 'normal',
+ 			presentationsCount: recs.length
+ 		};
+@@ -109,7 +115,7 @@
+ 	const byId = new Map(points.map((p) => [p.id, p]));
+ 	const defective = new Set(
+ 		results
+-			.filter((r) => (r.classification === 'relative' || r.classification === 'absolute') && !excluded.has(r.pointId))
++			.filter((r) => (r.classification === 'relative' || r.classification === 'absolute') && !excluded.has(r.pointId) && !((cfg.protocol as any).x_clusterStandard && r.pointId[0] === 'C'))
+ 			.map((r) => r.pointId)
+ 	);
+ 	const defectivePoints = [...defective].map((id) => byId.get(id)!).filter(Boolean);
+@@ -163,10 +169,10 @@
+ 	const frac = (n: number, d: number) => (d > 0 ? n / d : 0);
+ 	const reasons: ReliabilityResult['reasons'] = [];
+ 	const addReason = (reason: ReliabilityResult['reasons'][number]) => reasons.push(reason);
+-	if (frac(counts.flCount, counts.flTotal) > t.fl_max_fraction) reasons.push('fixation_losses');
++	if (!(cfg.protocol as any).x_flWarn && frac(counts.flCount, counts.flTotal) > t.fl_max_fraction) reasons.push('fixation_losses');
+ 	if (frac(counts.fpCount, counts.fpTotal) > t.fp_max_fraction) reasons.push('false_positives');
+ 	if (frac(counts.fnCount, counts.fnTotal) > t.fn_max_fraction) reasons.push('false_negatives');
+-	if (pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
++	if (!(cfg.protocol as any).x_pauseWarn && pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
+ 	if (context.incomplete) addReason('incomplete_test');
+ 	if (context.anchorStatus === 'unreliable') addReason('anchor_unreliable');
+ 	// A field without a blank catch has no evidence against anticipatory/random pressing. One catch is
+@@ -382,9 +388,12 @@
+ 	if (reasons.includes('incomplete_test') || reasons.includes('anchor_unreliable') || reasons.includes('insufficient_catch_trials')) return 'RETEST';
+ 	if (t.unusable_when_fp_and_fn_fail && fpFail && fnFail) return 'RETEST';
+ 	const counted = countablePoints(input.results, cfg);
+-	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
+-	const absolute = counted.filter((r) => r.classification === 'absolute').length;
+-	const patternRed = input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
++	const scored = (cfg.protocol as any).x_countStandard ? counted.filter((r) => r.pointId[0] !== 'C') : counted;
++	const nonNormal = scored.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
++	const absolute = scored.filter((r) => r.classification === 'absolute').length;
++	// `x_absPair`: two connected absolute points in one hemifield are RED.
++	const pair = (cfg.protocol as any).x_absPair && input.points ? findClusters(input.results.filter((r) => r.classification === 'absolute'), input.points, { ...cfg, protocol: { ...cfg.protocol, tier: { ...t, cluster_min_size: 2 } } }).length > 0 : false;
++	const patternRed = pair || input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
+ 	const patternAmber = nonNormal >= t.amber_non_normal_min || absolute >= 1 || centralHemifieldDefect(counted, input.points, cfg);
+ 	if (t.fn_failure_requires_absolute_cluster_for_red && fnFail) {
+ 		const absoluteIds = new Set(counted.filter((r) => r.classification === 'absolute').map((r) => r.pointId));
+--- a/psychophysics/phases/blindspot.ts	2026-12-23 09:30:04
++++ b/psychophysics/phases/blindspot.ts	2026-12-23 09:30:04
+@@ -56,6 +56,7 @@
+ 
+ 	record(seen: boolean): void {
+ 		if (!this.current) return;
++		if (!seen && (this.cfg.protocol as any).x_bsConfirm && !(this.current as any).once) { (this.current as any).once = true; this.probes.push(this.probes.splice(this.probes.indexOf(this.current), 1)[0]); this.current = null; return; }
+ 		this.current.seen = seen;
+ 		this.current = null;
+ 		if (this.probes.some((p) => p.seen === null)) return;
+--- a/psychophysics/phases/demo.ts	2026-12-23 09:30:04
++++ b/psychophysics/phases/demo.ts	2026-12-23 09:30:04
+@@ -34,6 +34,13 @@
+ 		this.shown = 0;
+ 		let pool = this.points.filter((p) => p.eccentricity >= d.eccentricity_min_deg && p.eccentricity <= d.eccentricity_max_deg);
+ 		if (pool.length < d.count) pool = this.points.slice();
++		// Practice on the four points nearest the centre (one is shown twice): it should test understanding, not the field.
++		const central = (this.cfg.protocol as any).x_centralDemo ?? 0;
++		if (central === 2 || (central === 1 && this.attempt === 2)) {
++			const four = this.rng.shuffle(this.points.filter((p) => p.eccentricity > 4 && p.eccentricity < 4.5));
++			this.queue = this.rng.shuffle([...four, four[0]]);
++			return;
++		}
+ 		// Random, but spread across quadrants so that a focal defect in one quadrant cannot by itself fail the demo.
+ 		const shuffled = this.rng.shuffle(pool);
+ 		const chosen: EyePoint[] = [];
+--- a/psychophysics/phases/main.ts	2026-12-23 09:30:04
++++ b/psychophysics/phases/main.ts	2026-12-23 09:30:04
+@@ -1,5 +1,6 @@
+ import type { ConfigBundle } from '../config';
+ import { neighbourIds } from '../grid';
++import { missesFor } from '../classification';
+ import type { Rng } from '../rng';
+ import { orderWithQuadrantConstraint, takeNextDifferentQuadrant } from '../scheduler';
+ import { raiseContrast, type ScreeningLevel } from '../screening';
+@@ -37,6 +38,9 @@
+ 	private pass1Queue: EyePoint[];
+ 	private pass2Queue: EyePoint[] = [];
+ 	private cmaxQueue: EyePoint[] = [];
++	private held: EyePoint[] = [];
++	checksFailed = () => false;
++	stopped = false;
+ 	private lastQuadrant: Quadrant | null = null;
+ 	private trialsSinceFixationCheck = 0;
+ 	private nextFixationGap: number;
+@@ -57,7 +61,10 @@
+ 		for (const p of points) {
+ 			this.states.set(p.id, { point: p, screenMisses: 0, screenSeen: false, screenPresentations: 0, cmaxResult: null, queued: false });
+ 		}
+-		this.pass1Queue = orderWithQuadrantConstraint(points, rng);
++		// `x_stage`: show the points in `first`; go on to the others only after a loss there or a failed check. Answers are kept.
++		const stage = (cfg.protocol as any).x_stage;
++		this.held = stage ? points.filter((p) => !stage.first.includes(p.id)) : [];
++		this.pass1Queue = orderWithQuadrantConstraint(points.filter((p) => !this.held.includes(p)), rng);
+ 		this.nextFixationGap = this.drawFixationGap();
+ 	}
+ 
+@@ -74,10 +81,17 @@
+ 		return true;
+ 	}
+ 
++	/** With `x_gate`, the extra misses are asked only of a point without a missed neighbour in the same hemifield. */
++	private missesNeeded(p: EyePoint): number {
++		const x_gate = (this.cfg.protocol as any).x_gate, x_misses = missesFor(p, this.cfg);
++		if (x_gate && neighbourIds(p, this.points, this.cfg.grid.spacing_deg).some((id) => { const s = this.states.get(id)!; return s.point.hemifield === p.hemifield && s.screenMisses > 0 && !s.screenSeen; })) return 2;
++		return x_misses;
++	}
++
+ 	private stimulusFor(point: EyePoint): MainTrialSpec {
+ 		const st = this.states.get(point.id)!;
+ 		st.queued = false;
+-		if (st.screenMisses >= 2) {
++		if (st.screenMisses >= this.missesNeeded(st.point)) {
+ 			return { kind: 'stimulus', point, x: point.x, y: point.y, contrast: this.cfg.protocol.c_max_device, passNumber: 2, classificationPass: 'cmax' };
+ 		}
+ 		const level = this.levels.get(point.id)!;
+@@ -91,6 +105,10 @@
+ 
+ 	private nextStimulus(): MainTrialSpec | null {
+ 		if (this.pass === 1) {
++			if ((this.cfg.protocol as any).x_interleave && this.pass1Queue.length) {
++				const due = [...this.states.values()].find((s) => s.screenMisses === 1 && !s.screenSeen && s.screenPresentations === 1 && this.pass1Presented - (s as any).at >= 6 && s.point.quadrant !== this.lastQuadrant);
++				if (due) { const spec = this.stimulusFor(due.point); spec.passNumber = 2; return spec; }
++			}
+ 			const p = this.pass1Queue.shift();
+ 			if (p) return this.stimulusFor(p);
+ 			this.beginPass2();
+@@ -100,6 +118,14 @@
+ 		const cmOther = this.cmaxQueue.some((p) => p.quadrant !== this.lastQuadrant);
+ 		if (this.pass2Queue.length && (p2Other || !cmOther)) return this.stimulusFor(takeNextDifferentQuadrant(this.pass2Queue, this.lastQuadrant, this.rng)!);
+ 		if (this.cmaxQueue.length) return this.stimulusFor(takeNextDifferentQuadrant(this.cmaxQueue, this.lastQuadrant, this.rng)!);
++		if (this.held.length) {
++			const any = (this.cfg.protocol as any).x_stage.any;
++			if (![...this.states.values()].some((s) => s.cmaxResult !== null || (any && s.screenMisses > 0)) && !this.checksFailed()) { this.stopped = true; return null; }
++			this.pass = 1;
++			this.pass1Queue = orderWithQuadrantConstraint(this.held, this.rng);
++			this.held = [];
++			return this.nextStimulus();
++		}
+ 		return null;
+ 	}
+ 
+@@ -108,11 +134,16 @@
+ 		const missedIds = new Set([...this.states.values()].filter((s) => s.screenMisses > 0).map((s) => s.point.id));
+ 		const minNeighbourMisses = this.cfg.protocol.pass2.lucky_hit_neighbour_misses;
+ 		for (const s of this.states.values()) {
++			if ((this.cfg.protocol as any).x_stage && (s.screenPresentations !== 1 || s.cmaxResult !== null)) continue;
+ 			if (s.screenMisses > 0) {
++				if (s.screenMisses === 1 && s.screenSeen) continue;
+ 				this.enqueue(s);
+ 				continue;
+ 			}
+-			const missedNeighbours = neighbourIds(s.point, this.points, this.cfg.grid.spacing_deg).filter((id) => missedIds.has(id)).length;
++			// `x_extraApart`: extra points neither cause nor get a recheck after being seen.
++			const apart = (this.cfg.protocol as any).x_extraApart;
++			if (apart && s.point.id[0] === 'C') continue;
++			const missedNeighbours = neighbourIds(s.point, apart ? this.points.filter((p) => p.id[0] !== 'C') : this.points, this.cfg.grid.spacing_deg).filter((id) => missedIds.has(id)).length;
+ 			if (missedNeighbours >= minNeighbourMisses) this.enqueue(s);
+ 		}
+ 	}
+@@ -120,7 +151,7 @@
+ 	private enqueue(s: PointState): void {
+ 		if (s.queued) return;
+ 		s.queued = true;
+-		if (s.screenMisses >= 2) this.cmaxQueue.push(s.point);
++		if (s.screenMisses >= this.missesNeeded(s.point)) this.cmaxQueue.push(s.point);
+ 		else this.pass2Queue.push(s.point);
+ 	}
+ 
+@@ -146,7 +177,7 @@
+ 		if (this.done || this.pending) return this.pending;
+ 		const r = this.cfg.protocol.reliability_trials;
+ 		let spec: MainTrialSpec | null = null;
+-		if (this.trialsSinceFixationCheck >= this.nextFixationGap) {
++		if (this.trialsSinceFixationCheck >= this.nextFixationGap && !(this.cfg.protocol as any).x_noFix) {
+ 			spec = { kind: 'fixation_check', point: null, x: this.blindSpot.x, y: this.blindSpot.y, contrast: this.cfg.protocol.c_max_device, passNumber: this.pass, classificationPass: null };
+ 		} else {
+ 			const draw = this.rng.next();
+@@ -187,8 +218,11 @@
+ 		const st = this.states.get(spec.point.id)!;
+ 		this.lastQuadrant = spec.point.quadrant;
+ 		if (spec.passNumber === 1) this.pass1Presented++;
++		if (spec.passNumber === 1 && !seen) (st as any).at = this.pass1Presented;
+ 		if (spec.classificationPass === 'cmax') {
+ 			st.cmaxResult = seen;
++			// `x_absTwice`: a missed brightest spot is shown once more; the last answer counts.
++			if (!seen && (this.cfg.protocol as any).x_absTwice && !(st as any).again) { (st as any).again = true; this.enqueue(st); }
+ 			return;
+ 		}
+ 		st.screenPresentations++;
+--- a/psychophysics/phases/xanchor.ts	1970-01-01 05:30:00
++++ b/psychophysics/phases/xanchor.ts	2026-12-23 09:30:04
+@@ -0,0 +1,57 @@
++import type { ConfigBundle } from '../config';
++import { hillDelta } from '../screening';
++import { realisableContrast } from '../luminance';
++/** Index ladder of distinct contrasts an 8-bit panel can show; coarse = 2 rungs, fine = 1 rung. */
++const NOMINAL = [0.035, 0.07, 0.105, 0.14, 0.21, 0.3, 0.42, 0.6, 0.85, 1.2, 1.7, 2.4, 3.4, 4.8, 6.8, 9.6, 13.6, 19];
++export const LADDER = NOMINAL.map((c) => realisableContrast(c, 2.2, 0.05));
++if (LADDER.some((c, i) => !(c > 0) || (i > 0 && c <= LADDER[i - 1] * 1.05))) throw new Error('ladder not distinct');
++class Stair {
++	i: number; fine = false; n = 0; warm = 0; res: { logC: number; status: string } | null = null;
++	t = LADDER.map(() => [0, 0]);
++	constructor(private lo: number, start: number, private k: number, private warmups: number) { this.i = start; }
++	record(seen: boolean) {
++		this.n++;
++		if (this.warmups > 0 && (seen || ++this.warm < 2)) { if (seen && --this.warmups === 0) this.i -= 2; return; }
++		this.warmups = 0;
++		this.t[this.i][seen ? 0 : 1]++;
++		const k = this.k, L = (i: number) => Math.log10(LADDER[i]), top = LADDER.length - 1;
++		if (seen && this.i === this.lo && this.t[this.i][0] >= Math.max(2, k)) this.res = { logC: L(this.lo), status: 'floor' };
++		else if (!seen && this.i === top && this.t[top][1] >= Math.max(2, k)) this.res = { logC: L(top), status: 'high' };
++		else {
++			const s = this.t.findIndex((q) => q[0] >= k), m = this.t.reduce((a, q, j) => (q[1] >= k ? j : a), -1);
++			if (s >= 0 && m === s - 1) this.res = { logC: (L(s) + L(m)) / 2, status: 'ok' };
++			else if (this.n >= 24) this.res = { logC: Math.log10(0.25), status: 'unreliable' };
++		}
++		if (!seen) this.fine = true;
++		this.i = Math.min(top, Math.max(this.lo, this.i + (seen ? (this.fine ? -1 : -2) : 1)));
++	}
++}
++/** mode 'fovea': one central staircase; 'four': four points at (+-3,+-3); 'fallback': fovea, then four when it ends at the floor. */
++export class XAnchor {
++	private s: { x: number; y: number; st: Stair }[]; private four = false; private cur: { st: Stair } | null = null; private before = 0; private tries = 1;
++	constructor(private o: { mode: string; lo: number; k4: number }, private cfg: ConfigBundle, private age: number, private rng: { pick<T>(a: readonly T[]): T }) { this.s = []; o.mode === 'four' ? this.go4() : this.go1(); }
++	private go1() { this.four = false; this.s = [{ x: 0, y: 0, st: new Stair(this.o.lo, 11, 2, 2) }]; }
++	private go4() { this.four = true; this.s = [[-3, 3], [3, 3], [-3, -3], [3, -3]].map(([x, y]) => ({ x, y, st: new Stair(this.o.lo, 9, this.o.k4, 0) })); }
++	private n() { return this.s.reduce((a, q) => a + q.st.n, 0); }
++	nextSpec() {
++		let open = this.s.filter((q) => !q.st.res);
++		if (!open.length && !this.four) {
++			const r = this.s[0].st.res!;
++			if (r.status === 'floor' && this.o.mode === 'fallback') { this.before += this.n(); this.go4(); }
++			else if (Math.pow(10, r.logC) > this.cfg.protocol.anchor.high_threshold_contrast && this.tries < 2) { this.before += this.n(); this.tries++; this.go1(); }
++			open = this.s.filter((q) => !q.st.res);
++		}
++		if (!open.length) return null;
++		const q = this.rng.pick(open); this.cur = q;
++		return { x: q.x, y: q.y, c: LADDER[q.st.i] };
++	}
++	record(seen: boolean) { this.cur!.st.record(seen); }
++	result() {
++		const presentations = this.before + this.n();
++		if (!this.four) { const r = this.s[0].st.res!; const cF = Math.pow(10, r.logC); return { cF, status: r.status === 'ok' && cF > 1.5 ? 'high' : r.status, presentations }; }
++		const best = this.s.map((q) => q.st.res!).filter((r) => r.status !== 'unreliable').sort((a, b) => a.logC - b.logC).slice(0, 3);
++		if (best.length < 2) return { cF: 0.25, status: 'unreliable', presentations };
++		const cF = Math.pow(10, best.reduce((a, r) => a + r.logC, 0) / best.length - hillDelta(Math.hypot(3, 3), this.age, this.cfg));
++		return { cF, status: cF > 1.5 ? 'high' : 'ok', presentations };
++	}
++}
+--- a/psychophysics/runner.ts	2026-12-23 09:30:04
++++ b/psychophysics/runner.ts	2026-12-23 09:30:04
+@@ -7,6 +7,7 @@
+ import { DEFAULT_CONFIG, configVersion } from './config';
+ import { computeResult } from './classification';
+ import { AnchorPhase } from './phases/anchor';
++import { XAnchor } from './phases/xanchor';
+ import { BlindSpotPhase } from './phases/blindspot';
+ import { DemoPhase } from './phases/demo';
+ import { GrossPhase } from './phases/gross';
+@@ -88,7 +89,8 @@
+ 		this.rng = createRng(opts.seed ?? 1);
+ 		this.cF = this.cfg.protocol.anchor.fallback_c_f;
+ 		this.demo = new DemoPhase(opts.points, opts.ageYears, this.cfg, this.rng);
+-		this.anchor = new AnchorPhase(this.cfg, opts.gamma);
++		const xa = (this.cfg.protocol as any).x_anchor;
++		this.anchor = xa ? (new XAnchor(xa, this.cfg, opts.ageYears, this.rng) as any) : new AnchorPhase(this.cfg, opts.gamma);
+ 		this.blind = new BlindSpotPhase(opts.eye, this.cfg, this.rng);
+ 		if (opts.startWithGross) {
+ 			this.abortReason = 'gross_recheck';
+@@ -116,6 +118,20 @@
+ 		return { type: 'trial', trial: this.current };
+ 	}
+ 
++	/**
++	 * Pace from the patient's own speed. 1: from the practice and the anchor only. 2: from the latest twelve spots seen, so it
++	 * follows the patient through the test, and the gap between spots changes too.
++	 */
++	private paced(): { windowMs?: number; isiScale?: number } {
++		const mode = (this.cfg.protocol as any).x_pace;
++		if (!mode) return {};
++		let t = this.presentations.filter((r) => r.contrast !== null && r.responseMs !== null && r.kind !== 'blindspot' && r.kind !== 'fixation_check' && (mode === 2 || r.kind === 'demo' || r.kind === 'anchor')).map((r) => r.responseMs!);
++		if (t.length < 6) return {};
++		if (mode === 2) t = t.slice(-12);
++		const median = t.sort((x, y) => x - y)[Math.floor(t.length / 2)];
++		return { windowMs: Math.min(2500, Math.max(1000, 3 * median)), isiScale: mode === 2 ? Math.min(1.4, Math.max(0.7, median / 500)) : 1 };
++	}
++
+ 	private announce(phase: PhaseName): RunnerStep | null {
+ 		if (this.announced.has(phase)) return null;
+ 		this.announced.add(phase);
+@@ -165,8 +181,8 @@
+ 		if (this.phase === 'anchor') {
+ 			const a = this.announce('anchor');
+ 			if (a) return a;
+-			const c = this.anchor.nextContrast();
+-			if (c !== null) return this.trial({ kind: 'anchor', pointId: null, xDeg: 0, yDeg: 0, contrast: c, passNumber: 0, classificationPass: null });
++			const spec = (this.anchor as any).nextSpec ? (this.anchor as any).nextSpec() : ((c) => (c === null ? null : { c, x: 0, y: 0 }))(this.anchor.nextContrast());
++			if (spec) return this.trial({ kind: 'anchor', pointId: null, xDeg: spec.x, yDeg: spec.y, contrast: spec.c, passNumber: 0, classificationPass: null });
+ 			const r = this.anchor.result();
+ 			this.cF = r.cF;
+ 			this.anchorStatus = r.status;
+@@ -180,8 +196,10 @@
+ 			if (probe) return this.trial({ kind: 'blindspot', pointId: null, xDeg: probe.x, yDeg: probe.y, contrast: this.blind.contrast, passNumber: 0, classificationPass: null });
+ 			this.blindSpot = this.blind.centre;
+ 			this.blindSpotStatus = this.blind.status;
++			if ((this.cfg.protocol as any).x_bsConfirm && this.blind.status === 'not_found') (this.cfg.protocol as any).x_noFix = true;
+ 			this.plan = planScreeningLevels(this.opts.points, this.cF, this.opts.ageYears, this.cfg);
+ 			this.main = new MainPhase(this.opts.points, this.plan.levels, this.blindSpot, this.cfg, this.rng);
++			this.main.checksFailed = () => !computeResult(this.presentations, { points: this.shown(), angleOk: true, blindSpotStatus: this.blindSpotStatus, pauses: this.pauses, abortReason: null, anchorStatus: this.anchorStatus, cfg: this.cfg }).reliability.reliable;
+ 			this.phase = 'main';
+ 		}
+ 		if (this.phase === 'main') {
+@@ -198,7 +216,10 @@
+ 			}
+ 			const spec = m.nextTrial();
+ 			if (spec) {
+-				return this.trial({ kind: spec.kind, pointId: spec.point?.id ?? null, xDeg: spec.x, yDeg: spec.y, contrast: spec.contrast, passNumber: spec.passNumber, classificationPass: spec.classificationPass });
++				const { isiScale, ...pace } = this.paced();
++				const step = this.trial({ ...pace, kind: spec.kind, pointId: spec.point?.id ?? null, xDeg: spec.x, yDeg: spec.y, contrast: spec.contrast, passNumber: spec.passNumber, classificationPass: spec.classificationPass });
++				if (isiScale && this.current) this.current.isiMs = Math.round(this.current.isiMs * isiScale);
++				return step;
+ 			}
+ 			this.phase = 'done';
+ 		}
+@@ -213,6 +234,11 @@
+ 			throw new Error('report() without an outstanding trial');
+ 		}
+ 		this.current = null;
++		// A press too soon after a spot to be a response to it: neither seen nor missed, so the same spot is asked again.
++		if (t.contrast !== null && outcome.responseMs !== null && outcome.responseMs < ((this.cfg.protocol as any).x_minLatencyMs ?? 0)) {
++			this.current = { ...t, seq: this.seq++, isiMs: this.isi() };
++			return null;
++		}
+ 		const seen = outcome.responseMs !== null;
+ 		const rec: PresentationRecord = { ...t, ...outcome };
+ 		this.presentations.push(rec);
+@@ -330,9 +356,15 @@
+ 		return this.phase === 'done' && !this.current;
+ 	}
+ 
++	/** The points shown so far when the test may stop after its first part. */
++	private shown() {
++		const ids = new Set(this.presentations.filter((r) => r.kind === 'stimulus').map((r) => r.pointId));
++		return this.opts.points.filter((p) => ids.has(p.id));
++	}
++
+ 	result(): TestResult {
+ 		const computed = computeResult(this.presentations, {
+-			points: this.opts.points,
++			points: this.main?.stopped ? this.shown() : this.opts.points,
+ 			angleOk: this.opts.angleOk,
+ 			blindSpotStatus: this.blindSpotStatus,
+ 			pauses: this.pauses,
+--- a/psychophysics/screening.ts	2026-12-23 09:30:04
++++ b/psychophysics/screening.ts	2026-12-23 09:30:04
+@@ -58,7 +58,8 @@
+ 	const levels = new Map<string, ScreeningLevel>();
+ 	let clampedHighCount = 0;
+ 	for (const pt of points) {
+-		const { contrast, raw } = screeningContrast(cF, pt.eccentricity, ageYears, cfg);
++		const off = (cfg.protocol as any).x_offsets?.[pt.id] ?? 0;
++		const { contrast, raw } = screeningContrast(cF * Math.pow(10, -off / 10), pt.eccentricity, ageYears, cfg);
+ 		const clampedHigh = raw > cfg.protocol.c_max_device;
+ 		if (clampedHigh) clampedHighCount++;
+ 		levels.set(pt.id, { pointId: pt.id, contrast, rawContrast: raw, clampedHigh, clampedLow: raw < cfg.protocol.c_min });
+--- a/psychophysics/simulation/observer.ts	2026-12-23 09:30:04
++++ b/psychophysics/simulation/observer.ts	2026-12-23 09:30:04
+@@ -40,6 +40,7 @@
+ 	saccadeAmplitudeDeg?: number;
+ 	/** Probability per trial of an extra press outside any response window (anxious / trigger-happy). */
+ 	spuriousPressRate?: number;
++	sigmaFor?: (logT: number) => number;
+ }
+ 
+ export function normalCdf(z: number): number {
+@@ -92,7 +93,8 @@
+ 	/** Threshold at a retinal location: exact grid id when the eye is steady, nearest grid point otherwise. */
+ 	private thresholdFor(trial: Trial, x: number, y: number, displaced: boolean): number {
+ 		const p = this.params;
+-		if (trial.kind === 'anchor' && !displaced) return p.fovealLogThreshold;
++		if (trial.kind === 'anchor' && !displaced && Math.hypot(trial.xDeg, trial.yDeg) < 1) return p.fovealLogThreshold;
++		if (p.sigmaFor && Math.hypot(x, y) < 2) return p.fovealLogThreshold + 0.09 * Math.hypot(x, y);
+ 		if (!displaced && trial.pointId && p.logThresholdByPoint.has(trial.pointId)) return p.logThresholdByPoint.get(trial.pointId)!;
+ 		const t = p.logThresholdAt?.(x, y);
+ 		if (t !== undefined) return t;
+@@ -119,7 +121,7 @@
+ 		} else {
+ 			let logT = this.thresholdFor(trial, rx, ry, displaced);
+ 			if (trial.sizeDeg > 1 && logT !== Infinity) logT -= p.largeStimulusGainLog ?? 0.6;
+-			const detect = logT === Infinity ? 0 : normalCdf((Math.log10(trial.contrast) - logT) / p.sigma);
++			const detect = logT === Infinity ? 0 : normalCdf((Math.log10(trial.contrast) - logT) / (p.sigmaFor ? p.sigmaFor(logT) : p.sigma));
+ 			prob = p.falsePositiveRate + (1 - p.falsePositiveRate - lapse) * detect;
+ 		}
+ 		if (this.rng.next() >= prob) return null;

@@ -25,14 +25,14 @@ describe('stationary display plan (protocol 1.6.0: centred fixation, 350 mm, 5 m
 		}
 	});
 
-	it('23.5 inch and larger 16:9 panels host the full 54-point 24-2 with the margin; 22 inch loses the 21 degree rows', () => {
+	it('23.5 inch and larger 16:9 panels host the full 24-2 with the margin; 22 inch loses the 21 degree rows', () => {
 		for (const diagonalIn of [23.5, 24, 27]) {
 			const plan = planDisplayGeometry('OD', panel(diagonalIn), false);
-			expect(plan.fit.points.length, `${diagonalIn} inch`).toBe(54);
+			expect(plan.fit.points.length, `${diagonalIn} inch`).toBe(52);
 			expect(plan.grossDrawable).toBe(true);
 		}
 		const small = planDisplayGeometry('OD', panel(22), false);
-		expect(small.fit.points.length).toBe(46);
+		expect(small.fit.points.length).toBe(44);
 		expect(small.fit.omitted.every((id) => Math.abs(small.fit.points.length) >= 0 && /^P/.test(id))).toBe(true);
 		expect(small.fit.variant).toBe('24-2-reduced');
 	});

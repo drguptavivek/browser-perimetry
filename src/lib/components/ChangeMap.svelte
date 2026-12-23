@@ -4,7 +4,7 @@
 	 * the earlier and later test (improved / same / worse / new absolute), with a legend. Reuses
 	 * `diffPoints()` so the map and the summary counts on the compare page never disagree.
 	 */
-	import { gridForVariant } from '#lib/psychophysics/grid.js';
+	import { gridForResults } from '#lib/psychophysics/grid.js';
 	import { DEFAULT_CONFIG } from '#lib/psychophysics/config.js';
 	import type { Eye, GridVariant } from '#lib/psychophysics/types.js';
 	import type { PointResult } from '#lib/psychophysics/types.js';
@@ -30,7 +30,7 @@
 	const diffById = $derived(new Map(diffs.map((d) => [d.pointId, d])));
 
 	const pointVms = $derived(
-		gridForVariant(eye, gridVariant ?? '24-2-custom-central', DEFAULT_CONFIG.grid).map((gp) => {
+		gridForResults(eye, gridVariant ?? '24-2-custom-central', diffs, DEFAULT_CONFIG.grid).map((gp) => {
 			const kind: PointDiffKind = diffById.get(gp.id)?.kind ?? 'same';
 			return { id: gp.id, x: gp.x, y: -gp.y, kind };
 		})

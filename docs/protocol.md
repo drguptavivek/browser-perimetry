@@ -77,7 +77,9 @@ A test stores its own calibration ID/date, visible bounds, pixel scale, eye orig
 the horizontal and vertical meridians (rows/columns at ±3°, ±9°, ±15°, ±21°), plus two additional nasal
 points at ±27° on the ±3° rows — the standard Humphrey/Octopus 24-2 pattern. Row point counts:
 21°-row 4, 15°-row 6, 9°-row 8, 3°-row 9 (includes the ±27° pair) per hemifield-pair, mirrored top and
-bottom, totalling 54.
+bottom, totalling 54. **52 of them are tested** since protocol 1.8.0: `P26` and `P35`, beside the blind spot, never counted
+towards a result, so they are no longer shown. They stay in the grid file so that older tests can still be read
+(`gridForResults()`).
 
 **Frame and point-ID scheme:** coordinates are stored once, **in the OD (right eye) frame**, `+x`
 temporal (screen right for OD), `+y` superior. Point IDs are `P01`…`P54`, assigned anatomically — the
@@ -93,9 +95,9 @@ including diagonals.
 
 ### 1.5 Coverage and separate protocols
 
-Plain **24-2** is the primary selectable protocol and intended primary SAP comparator. An additional **24-2 + custom central** protocol preserves the existing ten research points; it is explicitly not the manufacturer's 24-2C coordinate set. Historical 24-2C-labelled records remain readable. A manufacturer-matched 24-2C protocol and additional temporal coordinates still need an explicit grid definition.
+The standard test since protocol 1.8.0 is **24-2 with ten extra central points** (`24-2-custom-central`, 62 points tested: 22 inside 10° instead of 12). The ten points are our own selection and explicitly not the manufacturer's 24-2C coordinate set. Plain **24-2** (52 points tested) stays selectable; its points are part of the standard test, so either can be compared with SAP 24-2. Historical 24-2C-labelled records remain readable. A manufacturer-matched 24-2C protocol and additional temporal coordinates still need an explicit grid definition.
 
-Fit uses actual projected whole-circle bounds inside the calibrated rectangle less the 5 mm inner margin, not stimulus centres alone. Fixation is centred (§1.2); the eye-specific offset search remains in the code but is capped at `setup.max_gaze_yaw_deg` (0). Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. On the target display (§1.3) the full 54-point grid fits; on a 27″ the temporal side has room to 40° without any offset, so future temporal points need no offset either.
+Fit uses actual projected whole-circle bounds inside the calibrated rectangle less the 5 mm inner margin, not stimulus centres alone. Fixation is centred (§1.2); the eye-specific offset search remains in the code but is capped at `setup.max_gaze_yaw_deg` (0). Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. On the target display (§1.3) the full grid fits; on a 27″ the temporal side has room to 40° without any offset, so future temporal points need no offset either.
 
 The coarse gross phase requires all twelve large spots to fit. It is disabled when this cannot be achieved; its regional denominators are never reduced. No positive or negative conclusion is made about unmeasured regions.
 
@@ -208,7 +210,9 @@ above C_max — about 9 at 45 years, 11 at 60, 13 at 70, 16 at 80 (a fixed C = 4
 70-year-old with a modest anchor only ~1 dB of margin on a comprehension check). One
 point drawn per quadrant where the pool allows it so a single quadrant's field defect cannot by itself
 fail the demonstration. **≥ 4 of 5 correct** (`min_correct = 4`) passes; one retry is allowed
-(`max_attempts = 2`); failing both attempts sets `abortReason = 'demo_failed'`: the anchor, blind-spot
+(`max_attempts = 2`). The retry shows its five spots at the **four standard points nearest fixation**, (±3°, ±3°)
+(`retry_eccentricity_min/max_deg = 4–4.5`, protocol 1.7.0; the first of them is shown again as the fifth spot),
+so that an eye with severe peripheral loss can still show that it understands the task. Failing both attempts sets `abortReason = 'demo_failed'`: the anchor, blind-spot
 and main phases are skipped and the **gross field check** (§5.11) runs in their place, so the tier is RED
 when that check finds a dense region of loss with confirmed vision elsewhere and RETEST otherwise (§5.9
 rule 1). See [Known consequences](#known-consequences-of-the-starting-constants)(c) for how often this
@@ -407,6 +411,8 @@ meridian, even between two vertically-adjacent points that straddle it (`classif
 not connect across the horizontal meridian"), matching the physiological convention that a nerve-fibre-
 bundle defect respects the horizontal raphe.
 
+(Since protocol 1.8.0 these two points are not shown at all. The rules below still apply when an older test is read or rescored.)
+
 The two points adjacent to the mapped blind spot, **`P26` and `P35`** (`grid_24-2.json`'s
 `blind_spot_adjacent_ids`, at `(15, 3)` and `(15, -3)` in the OD frame — immediately either side of the
 blind spot's expected `(15.5°, -1.5°)` centre), are **unconditionally excluded from cluster membership**,
@@ -423,7 +429,7 @@ Evaluated in this order; the first matching rule wins:
 3. Any other abort, incomplete standard field, unreliable anchor or absent blank-catch evidence → **RETEST**.
 4. Both FP and FN failed with the retained combined gate → **RETEST**.
 5. Failed FN index with the retained FN gate → **RED** only when a cluster contains an absolute point; otherwise **RETEST**.
-6. Any cluster, ≥6 non-normal points or ≥2 absolute points → **RED**.
+6. Any cluster, ≥7 non-normal points or ≥3 absolute points → **RED** (≥6 or ≥2 before protocol 1.9.0). Two absolute points are also **RED** when they are connected (§5.8's definition: neighbours in one hemifield; `tier.red_connected_absolute_min`, protocol 1.10.0). The same limits apply to the plain 24-2.
 7. ≥3 non-normal points, ≥1 absolute point, or ≥2 non-normal points within 10° in one hemifield → **AMBER**. The central-10° clause applies to every tested point inside 10°, so on the plain 24-2 it covers the twelve standard points there (six per hemifield) as well as the custom central supplement (owner decision 2026-09-12; up to 1.5.0 the documentation said "central protocol only" while the code already applied it everywhere).
 8. Other unreliable tests with ≥2 non-normal points → caveated **AMBER**; other unreliable tests → **RETEST**.
 9. Otherwise → **GREEN**.
@@ -455,14 +461,16 @@ false-positive catch "seen" rate (`fpCount`/`fpTotal`), false-negative check "mi
 (`fnCount`/`fnTotal`) — note the asymmetry: FL and FP reliability count *responses* (over-responding),
 while FN reliability counts *misses* (under-responding).
 
-A test is **unreliable** if any of:
+A test is **unreliable** if false positives or false negatives exceed their limit, or it has no blank catches, an unreliable
+anchor or untested points. Fixation losses and pauses are **warnings only** (`reliability.warning_only`, protocol 1.11.0): they are
+reported on the result and in the PDF and do not change the tier.
 
 | Metric | Threshold | Rationale |
 |---|---|---|
-| Fixation losses | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
+| Fixation losses (warning) | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
 | False positives | `> 15 %` (`fp_max_fraction`) | ditto. |
 | False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with 12–16 FN checks per eye for most patients under 1.6.0 (12 % of trials at eligible locations, §5.6), 20 % means three misses. FN checks re-present points the patient has already seen at +0.3 log, but disease-related variability may also affect responses. The threshold and gate remain provisional (sections 5.9 and 5.14). |
-| Pauses taken | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
+| Pauses taken (warning) | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
 
 **Interventions**, tracked live during the main test (`runner.ts:trackIntervention`), pause the test and
 replay the last instruction audio before resuming:
@@ -474,8 +482,8 @@ replay the last instruction audio before resuming:
 - Both counters reset to zero whenever a pause is granted.
 - Up to **3 pauses** (`max_pauses_before_unreliable`) are granted per test; a 4th trigger is **not**
   paused — the test runs to completion instead of pausing indefinitely — but by then `pauses ≥ 3`
-  already satisfies the reliability table's own pause threshold, so the test is marked unreliable
-  regardless of the FL/FP/FN fractions individually (`runner.test.ts`, "3 pauses -> unreliable").
+  already satisfies the pause threshold, so the result carries that warning (it made the test unreliable
+  before protocol 1.11.0). Pauses caused by false positives still end in RETEST, through the false-positive limit.
 
 ### 5.11 Gross field check and linked recovery (`phases/gross.ts`, `classifyGrossField`)
 
@@ -533,7 +541,9 @@ the receiving clinician, never a diagnosis. Rules, in order:
 | paracentral | largest cluster entirely within 10° |
 | nasal step | largest cluster entirely nasal, ≥ 15°, within 9° of the horizontal meridian |
 | arcuate | any other cluster of ≥ 3 (the hemifield and nasal/temporal side are named) |
-| diffuse / scattered | ≥ 6 defects without a cluster / fewer, isolated points |
+| diffuse | ≥ 6 defects without a cluster |
+| connected absolute | fewer defects, no cluster, but two or more connected absolute points (the hemifield is named) |
+| scattered | fewer, isolated points |
 
 When the anchor is `high` (§5.3) a caveat sentence is appended to every completed-field interpretation:
 "Central sensitivity was reduced (anchor high on repeat), so most locations were screened near the display
@@ -556,7 +566,7 @@ The legacy index calculation is retained only as a unitless weighted defect scor
 configVersion(cfg) = `protocol@${cfg.protocol.version}+hov@${cfg.hillOfVision.version}+grid@${cfg.grid.version}`
 ```
 
-Currently `protocol@1.6.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
+Currently `protocol@1.11.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
 the `configVersion` string of the constants that scored it (`domain.ts:TestRecord.configVersion`), so a
 future change to any of the three files is traceable to exactly which historical tests it would have
 scored differently, and `POST /api/reprocess` can re-run `computeResult()` against a *different*
@@ -646,7 +656,9 @@ to weed out patients who do not understand the task, instead disproportionately 
 conditions the tool most needs to catch. A generalised depression sits in an uncomfortable middle: mostly
 testable, but with a non-trivial chance of a spurious RETEST that a technician might reasonably (and
 wrongly) attribute to patient unreliability rather than the demo's fixed, non-eccentricity/age-corrected
-contrast.
+contrast. Protocol 1.6.0 scaled the contrast for age, and 1.7.0 moved the retry to the four central points: tunnel
+fields and central islands now reach the main test. A complete hemianopia still fails, because two of the four central
+points are in the blind half, and goes to the gross field check.
 
 **(d) Generalised depression cannot be distinguished, by this protocol's own outputs, from an artefact
 of the device ceiling — both present identically as `range_limited = true` with a RED/AMBER periphery.**
@@ -677,7 +689,7 @@ adequate sensitivity with the highest achievable specificity.
 | Date | Decision | Effect |
 |---|---|---|
 | 2026-09-11 | **Demonstration gate kept as written** (4 of 5, one repeat, then `demo_failed` → RETEST). RETEST is understood to partly mean "possible severe loss". | No code change. The result screen and operator guide instruct: repeat the demonstration once the same day; if it fails again, treat as possible severe field loss and refer for formal perimetry rather than repeating further. |
-| 2026-09-11 | **Blank catch-trial rate raised from 8 % to 15 %** (`reliability_trials.fp_catch_rate`, protocol config 1.1.0). | About 13 blanks per eye instead of 6, so the 15 % false-positive flag now needs two stray presses. Adds roughly 12 s per eye. Rationale: the Humphrey full-threshold programs used few blanks with a 33 % flag; SITA uses every button press against listening windows so the 15 % flag has a large denominator. Raising the blank rate is the simplest way to give the 15 % flag a usable denominator. |
+| 2026-09-11 | **Blank catch-trial rate raised from 8 % to 15 %** (`reliability_trials.fp_catch_rate`, protocol config 1.1.0). | About 13 blanks per eye instead of 6, so the 15 % false-positive flag now needs two stray presses. Adds roughly 12 s per eye. Rationale: the Humphrey full-threshold programs used few blanks with a 33 % flag; SITA uses every button press against listening windows so the 15 % flag has a large denominator. Raising the blank rate is the simplest way to give the 15 % flag a usable denominator. **Added 2026-12-23:** the same commit also restored three misses, instead of two, for points already at C_max, which this row did not record. On real fields that change, not the blanks, cut false referral from 19 % to 2 % and raised missed loss from 15 % to 25 % (`studies/README.md` section 1). |
 | 2026-09-11 | **Gross field check added after a failed demonstration** (protocol config 1.2.0, section 5.11), with a constant-size Goldmann V-equivalent spot at C_max. | A hemianope who cannot pass the demonstration is now routed to RED instead of RETEST; RETEST after `demo_failed` carries the gross-check outcome and the same-day repeat instruction. |
 | 2026-09-11 | **False-negative index strengthened and made to gate RED** (protocol config 1.3.0): `fn_check_rate` 0.06 → 0.12, `fn_max_fraction` 0.33 → 0.20, and two tier flags: `fn_failure_requires_absolute_cluster_for_red` (a false-negative failure means the misses are untrustworthy: RED stands only when a cluster contains an absolute point, any other non-normal pattern becomes RETEST) and `unusable_when_fp_and_fn_fail` (both indices failed: the presses carry no information, RETEST regardless of pattern). Originally proposed from persona simulation; retained as a provisional prior by owner approval in protocol 1.5.0 below. | Fatigued and inattentive healthy eyes: false RED roughly halved (26 % → 12 %, 20 % → 7 % in the experiment); random pressers: RED 68 % → 0 %. Cost: about 6 more trials (~15 s) per eye, and patients with scattered defects who also lapse heavily are sent to RETEST instead of RED. Cooperative patients are unaffected. |
 | 2026-09-11 | **Central supplement (24-2C-style) added** (protocol config 1.4.0, grid 1.1.0): ten own-selection points inside 10 deg, five per hemifield, weighted to the nasal paracentral region (Hood 2013; Traynis 2014); grid variant `24-2C`; supplement points join clusters within 6.1 deg; two or more non-normal central points in one hemifield are AMBER (`central_supplement.relative_amber_min_per_hemifield`). Owner's emphasis on the central 10 deg. | A ~4 deg paracentral scotoma that the plain 24-2 sees as one absolute point (AMBER) is resolved as a 3-point cluster (RED). Adds about 25 s per eye; healthy-eye main test now ~4.3 min instead of the prompt's 4 min target. `central_supplement.enabled` turns it off per deployment. |
@@ -693,3 +705,9 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-09-12 | **Anchor bracket estimator** (`anchor.estimator = "bracket"`, `bracket_confirmations = 2`, `max_presentations = 24`; replaces the four-reversal mean chosen earlier the same day). The staircase stops when the dimmest level seen twice sits one fine step above the brightest level missed twice; C_f is the log midpoint. | A single lapse or stray press cannot move the estimate, only delay it. Simulation (150 seeded runs, true anchor 0.15): ideal persona mean 0.166 / median 0.173; typical persona (4 % lapses) mean 0.26 / median 0.21, against 0.29 with the reversal mean and 0.33 under 1.5.0. About 11.5 anchor presentations per eye on average (7 under 1.5.0). `temporal_wedge`/typical detection recovers from 74 % to 83 % in the report's seeds (the cell varies by ±5 points with the seed set); `arcuate`/ideal RETEST falls from 10 % to 1 % together with the demonstration change below. |
 | 2026-09-12 | **Age-scaled demonstration contrast** (`demo.reference_foveal_contrast 0.15`, `reference_eccentricity_deg 16`, `margin_log 1.0`, `contrast_min 4`; replaces the fixed C = 4). | The practice spots sit 1.0 log above the expected threshold at 16° for a normal fovea of the patient's age: about 9 at 45, 11 at 60, 13 at 70, 16 at 80. A 70-year-old with a modest anchor (0.4) had ~1 dB of margin on a comprehension check under the fixed value; it is now ~6 dB. Simulation: `arcuate` ideal/typical detection 90/91 % → 99/97 % because the demonstration no longer fails on sensitivity; `elderly_cataract` healthy GREEN 69 % → 78 %. |
 | 2026-09-12 | **Display heterogeneity accepted.** One monitor model per fleet is not achievable; models will vary between sites and over time. | The per-display calibration every test carries (ruler and corner geometry, technician gamma match, model and brightness setting in the profile name) is what makes displays comparable; the display is a covariate in validation, not a fixed factor; the phone checks in `docs/validation-plan.md` are done once per model. |
+| 2026-12-23 | **Second demonstration attempt moved to the four central points** (`demo.retry_eccentricity_min_deg 4`, `retry_eccentricity_max_deg 4.5`, protocol config 1.7.0). The first attempt, the pass mark (4 of 5), the contrast and the gross check after two failures are unchanged. | About 40 % of simulated clinic eyes with moderate or worse loss failed both attempts and got no field, because practice spots fell in blind areas. In 595 real fields with simulated cooperative patients, referral after a completed test rises from 55 to 68 % and failure of both attempts falls from 43 to 30 %; normal eyes are unchanged within noise (referred 12 and 13 %). Cost: these eyes now take the full test, so the mean time per eye rises from 3.4 to 4.4 minutes in moderate or worse loss and from 3.5 to 6.3 in tunnel, island and half-field patterns. Not known: how often a real patient who does not understand the task passes the easier retry; watch this in the pilot. Evidence: `studies/README.md` section 2. |
+| 2026-12-23 | **The two points beside the blind spot are no longer shown** (`P26`, `P35`; protocol config 1.8.0). Owner: the number of points is not fixed; evidence decides it. | They never counted towards a result. In simulation with real fields, leaving them out changed no outcome beyond noise and saved about 0.4 minutes per normal eye. Older tests keep them on the map and in rescoring. |
+| 2026-12-23 | **Ten extra central points become part of the standard test** (`default_pattern = "24-2-custom-central"`, protocol config 1.8.0). Owner: if published work says the centre needs more points, use more. The points themselves and all tier rules are unchanged; plain 24-2 stays selectable. | For: in eyes with mild glaucoma, 22 central points found upper central loss better than 12 (area under the curve 0.85 against 0.75), with no gain below on one of the two plots (Nishijima 2024); a review of eight studies found more central defects with the extra points (Jin 2025); 10-2 tests show defects in many eyes with a normal 24-2 (De Moraes 2017). Against: at matched specificity the 12 points of the 24-2 did as well as a full 10-2 (Wu 2018), and one direct comparison found no significant gain (Phu 2020). Those studies used threshold tests and other coordinates. In simulation with real normal fields: normal eyes referred 14 against 13 % (noise), central defects 7° wide referred 76 against 57 %, 4° wide 37 against 28 %, and 0.2 minutes more per normal eye than 1.7.0 after both changes. Cost: tired normal eyes are referred more often (43 to 49 %; RED 17 to 24 %). Evidence: `studies/real-fields/results/points.md` and `protocol-1.8.0.md`. |
+| 2026-12-23 | **RED needs 7 non-normal or 3 absolute points, not 6 or 2** (`tier.red_non_normal_min`, `tier.red_absolute_min`, protocol config 1.9.0). Owner decision. Clusters, all AMBER rules and all reliability rules are unchanged. | The old limits were set for fewer points and were kept when ten were added in 1.8.0. In simulation with real normal fields, tired normal eyes called RED fall from 34 to 26 %. Who is referred does not change, because the eyes concerned become AMBER; in moderate or worse loss that is at most 1 % of eyes. **Price: small deep defects are more often a routine referral than a referral within two weeks.** This includes two neighbouring absolute points. Called RED: central defects 7° wide 42 to 27 %, early loss 43 to 35 % (real fields, cooperative patients); three-point nasal step 89 to 74 % (invented field, typical patient), all still referred as often as before. A rule that keeps two connected absolute points RED would restore most of this (next row). Fewer repeats of seen points, and a quick part followed by detail, were studied at the same time and are not adopted. Evidence: `studies/real-fields/results/tired.md`. |
+| 2026-12-23 | **Two connected absolute points are RED** (`tier.red_connected_absolute_min = 2`, protocol config 1.10.0). Owner decision, the same day as 1.9.0. Connected means neighbours in one hemifield, as for clusters. After a failed false-negative check the older, stricter rule still applies: only a cluster of three with an absolute point is RED. The report names such points instead of calling them isolated. | Real defects are connected; chance misses are usually apart. In simulation it restores most of what 1.9.0 took from small deep defects (7° central defects called RED: 42 % in 1.8.0, 27 % in 1.9.0, 40 % now) and tired normal eyes called RED stay at 26 %. Early loss called RED recovers little (43, 35, 37 %). Who is referred does not change. The rule was thought of after the 1.9.0 result was seen. Evidence: `studies/real-fields/results/tired.md`. |
+| 2026-12-24 | **Fixation losses and three pauses are warnings, not a reason for RETEST** (`reliability.warning_only`, protocol config 1.11.0). Owner decision. The limits (20 %, three pauses) and the pauses themselves stay. The fixation warning on the result and in the PDF now appears above 20 %, not 50 %. The pause rule had to change with it: three pauses for false presses already mean a failed false-positive check, so in practice that rule only added fixation losses. | A high fixation-loss score is often an artefact of the check and says little about the field (Sanabria 1991; Yohannan 2017). Three outside AI reviewers advised it; that is opinion, not evidence. In simulation with cooperative patients, RETEST in normal eyes falls from 13 to 14 % to 9 %, and referral does not change. **Price:** early loss called GREEN rises by 2 points (28 to 30 and 31 to 33 %) and central defects 4° wide by 3 to 4 points; moderate or worse loss does not change. Tired and difficult patients hardly change. **The price is larger in a patient who really cannot hold fixation** (invented fields, `docs/simulation-report.md`, unsteady and searching patients): normal eyes go from almost all RETEST to 94 % GREEN, but small defects are then often GREEN too, mostly instead of RETEST: one paracentral defect 57 to 73 %, a temporal wedge 39 to 47 %, a three-point nasal step 0 to 11 %. Large defects do not change. The result carries the fixation warning in most of these tests. The limits for acceptance (2 points for moderate or worse loss, 5 for early loss) were set before this run. The gain depends on an invented rate of fixation loss. Evidence: `studies/real-fields/results/tired.md`. |

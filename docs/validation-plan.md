@@ -4,7 +4,7 @@ Decision with the clinical owner, 2026-09-11: stimulus levels, hill-of-vision co
 
 ## Reference and protocol separation
 
-Plain **SAP 24-2** is the primary reference for the primary browser 24-2 protocol. Record instrument, software, threshold strategy, eye, date, optical correction and raw pointwise results; the grid name does not specify SITA Standard/Fast/Faster. An additional 24-2C protocol should be evaluated separately against a matching reference. The current browser central supplement is custom and cannot be assumed coordinate-equivalent to manufacturer 24-2C.
+Plain **SAP 24-2** is the primary reference for the 52 points it shares with the browser test. The ten extra central points, standard since protocol 1.8.0, need a reference that measures the centre, such as a 10-2 test. Record instrument, software, threshold strategy, eye, date, optical correction and raw pointwise results; the grid name does not specify SITA Standard/Fast/Faster. An additional 24-2C protocol should be evaluated separately against a matching reference. The current browser central supplement is custom and cannot be assumed coordinate-equivalent to manufacturer 24-2C.
 
 Match actual coordinates before pointwise analysis. Additional temporal locations outside the SAP grid require a separate reference that measures those locations; they cannot inherit validation from the central comparison. Analyse full and reduced browser fields separately. For reduced fields, distinguish agreement within shared measured locations from whole-eye detection: a defect confined to an omitted region may still be missed by the screening workflow.
 
@@ -21,6 +21,51 @@ Check ruler calibration, visible bounds, tested-eye position at 350 mm ± 30 mm,
 Two effects of the 1.6.0 constants must be measured rather than assumed. First, with the doubled ceiling the outer ring is screened at the intended +0.6 log margin instead of at the old ceiling, so shallow outer-ring loss (about 1 log or less at 21°) is nearer the detection boundary than the earlier simulations suggested; the paired SAP sample must include such eyes. Second, the bracket anchor estimator removes the single-lapse bias in simulation, but its repeatability on real eyes and its relation to the SAP foveal threshold are unmeasured; test–retest of the anchor on the same eye is part of the normative work.
 
 The present two-reversal anchor is not an independently validated threshold measurement. Establish a defensible threshold/reference procedure, its precision and floor/ceiling handling before using it to collect normal thresholds. Do not infer accurate normal tails from a small pilot. Include normal participants across age and display types, while recording acuity and relevant ocular/media conditions. Estimate variability as well as the mean hill. Avoid fully confounding participant, age and display.
+
+## Staged evaluation: screens, set-up aids and test changes (proposed 2026-12-23)
+
+Status: proposal for the clinical owner. None of it is in protocol 1.6.0. Numbers marked † are starting values for a
+statistician, not calculated sample sizes. The evidence on screens is in `docs/scientific-basis.md` section 4.
+
+**Principle.** The accuracy study tests one frozen version of the test. Anything that only records is added to that
+study. Anything that changes what the patient sees, hears or does is tried earlier and is then frozen in or left out.
+
+| Stage | Question | Content | Passes when |
+|---|---|---|---|
+| A. Reference screen | Does the test work when the screen is not the problem? | One uniform IPS model in a dim room, metered once in the laboratory: background, maximum, contrast steps, centre against top, bottom and sides from the eye position, and the 200 ms waveform | Contrast error at most 0.5 dB at the centre and 1 dB across the field† |
+| B. Normal eyes | Are the assumed normal values right on this screen? | About 100 normal eyes over the age range†; thresholds at several points and the anchor; how often the anchor ends at the panel minimum | Hill, foveal floor and variability estimated, with a decision on each |
+| C. Changes to the test | Which changes help first-time and tired patients? | Current against changed version in the same people, order randomised (list below) | The owner's criteria, set before the data are seen |
+| D. Repeatability | How much does the result vary? | The same eye twice: about 30 normal and 30 glaucoma participants† | Variation known for tier, points and depth |
+| E. Accuracy, frozen version | How well does it detect loss in the intended patients? | Consecutive patients, masked SAP 24-2, as described below | Pre-specified sensitivity and specificity, with RETEST counted |
+| F. Other screens | Does it still work on ordinary monitors? | The same people on the reference screen and on graded monitors, including poor ones | Difference within the limit set from stage D |
+
+**Recorded for every test in stages B to F, without affecting the result**
+
+- Screen: model, panel type if known, room-light check, warm-up time, phone-match result at the centre, top, bottom and
+  sides, the technician's match by eye, and the resulting grade (depth and screening / screening only / reject).
+- Position: distance by strip or string at the start and after each pause; marker-based drift where a camera exists.
+  Only distances are kept, never images. Camera processing must first be shown not to disturb stimulus timing.
+- Responses: every response time, early and stray presses, pauses, technician interventions with a reason, and time on
+  test.
+- Patient: near lens, near acuity at the test distance, pupil size, previous field tests and reason for stopping.
+
+**Candidate changes for stage C, simulated first where possible**
+
+Items 1 and 2 have been simulated in part. Only fixation loss as a warning met the acceptance rule and is in protocol 1.11.0; see
+[`studies/README.md`](../studies/README.md) section 2.
+
+1. Blind spot confirmed by repeated misses, no fixation checks when it is not found, and fixation loss reported as a
+   warning.
+2. Rechecks spread through the test, with a third presentation for one-seen, one-missed points.
+3. Practice in the patient's language that teaches both pressing and not pressing.
+4. A tiredness check at mid-test, with rest and a recovery measurement.
+5. A targeted recheck after lifting the lid or repositioning when only the top row or the outer ring is missed. The
+   original responses are kept.
+6. Never GREEN when the anchor is confirmed high.
+7. Known glaucoma only: depth measured at missed points, with a repeat of 8 to 10 points in the same sitting.
+
+Phone matching is judged against the laboratory meter on four to six monitors, with two inexpensive phones and three
+technicians, before it is used to accept any screen.
 
 ## Paired functional-loss study
 

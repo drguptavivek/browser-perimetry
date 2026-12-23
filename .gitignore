@@ -17,3 +17,6 @@ static/samples/
 # Local literature library; excluded from public source and future commits.
 [Ll][Ii][Tt]/
 .DS_Store
+
+# Study inputs and engine copies; rebuilt by each study's run.ts.
+/studies/*/.work/

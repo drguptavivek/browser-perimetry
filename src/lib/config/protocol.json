@@ -1,7 +1,7 @@
 {
-  "version": "1.6.0",
+  "version": "1.11.0",
   "validation_status": "Provisional priors accepted for development; final levels and decision cutoffs require prospective paired SAP validation.",
-  "default_pattern": "24-2",
+  "default_pattern": "24-2-custom-central",
   "setup": {
     "reference_length_mm": 150,
     "min_grid_points": 24,
@@ -42,7 +42,9 @@
     "min_correct": 4,
     "max_attempts": 2,
     "eccentricity_min_deg": 9,
-    "eccentricity_max_deg": 16
+    "eccentricity_max_deg": 16,
+    "retry_eccentricity_min_deg": 4,
+    "retry_eccentricity_max_deg": 4.5
   },
   "anchor": {
     "start_contrast": 2.0,
@@ -150,11 +152,13 @@
   "reliability": {
     "fl_max_fraction": 0.2,
     "fp_max_fraction": 0.15,
-    "fn_max_fraction": 0.2
+    "fn_max_fraction": 0.2,
+    "warning_only": ["fixation_losses", "too_many_pauses"]
   },
   "tier": {
-    "red_non_normal_min": 6,
-    "red_absolute_min": 2,
+    "red_non_normal_min": 7,
+    "red_absolute_min": 3,
+    "red_connected_absolute_min": 2,
     "amber_non_normal_min": 3,
     "amber_unreliable_non_normal_min": 2,
     "cluster_min_size": 3,
@@ -168,6 +172,6 @@
     "enabled": true,
     "central_deg": 10,
     "relative_amber_min_per_hemifield": 2,
-    "description": "Optional separate custom central protocol, not the manufacturer's 24-2C coordinates. Plain 24-2 is the default. The central rule applies to every tested point inside central_deg, so it also covers the twelve standard 24-2 points inside 10 degrees (owner decision 2026-09-12): two or more non-normal points inside central_deg in one hemifield are AMBER; an absolute central point is AMBER as elsewhere; clusters may include supplement points. All cutoffs are provisional."
+    "description": "Ten extra central points, part of the default test since 1.8.0; not the manufacturer's 24-2C coordinates. Plain 24-2 stays selectable. The central rule applies to every tested point inside central_deg, so it also covers the twelve standard 24-2 points inside 10 degrees (owner decision 2026-09-12): two or more non-normal points inside central_deg in one hemifield are AMBER; an absolute central point is AMBER as elsewhere; clusters may include supplement points. All cutoffs are provisional."
   }
 }

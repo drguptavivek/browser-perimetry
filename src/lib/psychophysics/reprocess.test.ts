@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeResult } from './classification';
+import { computeResult, connectedAbsolute } from './classification';
 import { DEFAULT_CONFIG, configVersion, type ConfigBundle } from './config';
 import { FIELDS } from './fixtures/fields';
 import { simulateTest } from './simulation/harness';
@@ -40,7 +40,7 @@ describe('reprocessing under a modified config', () => {
 		runs.forEach((r, i) => {
 			expect(again[i].points).toEqual(r.result.points); // point classification never depends on tier constants
 			const hadOnlySmallClusters = r.result.clusters.length > 0 && r.result.clusters.every((c) => c.pointIds.length === 3);
-			const otherRedRule = r.result.nonNormalCount >= 6 || r.result.absoluteCount >= 2;
+			const otherRedRule = r.result.nonNormalCount >= cfg.protocol.tier.red_non_normal_min || r.result.absoluteCount >= cfg.protocol.tier.red_absolute_min || connectedAbsolute(r.result.points, r.runner.opts.points).length > 0;
 			if (r.result.tier === 'RED' && hadOnlySmallClusters && !otherRedRule) expect(again[i].tier).not.toBe('RED');
 			else expect(again[i].tier).toBe(r.result.tier);
 		});

@@ -10,7 +10,8 @@
  */
 import PDFDocument from 'pdfkit';
 import { actionSentence, assessTestReliability, findClusters } from '../../psychophysics/classification';
-import { blindSpotAdjacentIds, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
+import { blindSpotAdjacentIds, gridForResults, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
+import { DEFAULT_CONFIG } from '../../psychophysics/config';
 import { computeIndices, contrastToDb, type PointLevel } from '../../psychophysics/indices';
 import { grossCheckPoints, screeningLevelsFromPresentations } from '../../psychophysics/indices';
 import { interpretField } from '../../psychophysics/interpretation';
@@ -63,10 +64,10 @@ function drawHeader(doc: PDFKit.PDFDocument, data: ReportData): number {
 	const { test, patient, site } = data;
 	let y = PAGE.margin;
 	const custom = test.gridVariant.includes('central');
-	doc.fontSize(16).fillColor(INK).text(custom ? '24-2 + Custom Central Research Report' : '24-2 Perimetry Screening Report', PAGE.margin, y);
+	doc.fontSize(16).fillColor(INK).text('24-2 Perimetry Screening Report', PAGE.margin, y);
 	y += 22;
 	if (custom) {
-		doc.fontSize(9).fillColor(MUTED).text('Custom central research supplement; not the manufacturer 24-2C pattern', PAGE.margin, y);
+		doc.fontSize(9).fillColor(MUTED).text('With ten extra central points; not the manufacturer 24-2C pattern', PAGE.margin, y);
 		y += 16;
 	}
 	doc.fontSize(9).fillColor(MUTED).text(`${site.name} (${site.code})`, PAGE.margin, y);
@@ -232,7 +233,7 @@ function numberLabel(classification: PointClassification, level: PointLevel | un
 	return 'M0';
 }
 
-function drawLegend(doc: PDFKit.PDFDocument, x: number, y: number): number {
+function drawLegend(doc: PDFKit.PDFDocument, x: number, y: number, notCounted: boolean): number {
 	let legendY = y + 6;
 	const legendWidth = PAGE.width - PAGE.margin - x;
 	const textX = x + 20;
@@ -262,7 +263,9 @@ function drawLegend(doc: PDFKit.PDFDocument, x: number, y: number): number {
 	const blindSpotLabel = 'Blind spot';
 	const blindSpotHeight = doc.heightOfString(blindSpotLabel, { width: legendWidth - 20 });
 	doc.fillColor(INK).text(blindSpotLabel, textX, legendY, { width: legendWidth - 20 });
-	legendY += Math.max(12, blindSpotHeight) + 6;
+	legendY += Math.max(12, blindSpotHeight);
+	if (!notCounted) return legendY;
+	legendY += 6;
 	doc.fillColor(EXCLUDED_GREY).circle(x + 6, legendY + 5, 3.5).fill();
 	const excludedHeight = doc.heightOfString('Not counted (next to the blind spot)', { width: legendWidth - 20 });
 	doc.fillColor(INK).text('Not counted (next to the blind spot)', textX, legendY, { width: legendWidth - 20 });
@@ -286,7 +289,7 @@ function drawPointMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, leve
 	doc.text('Inferior', PAGE.margin, y + boxSize + 2, { width: boxSize, align: 'center' });
 
 	const excluded = new Set(blindSpotAdjacentIds());
-	const points = gridForVariant(test.eye, test.gridVariant);
+	const points = gridForResults(test.eye, test.gridVariant, data.pointResults);
 	const resultById = new Map(data.pointResults.map((r) => [r.pointId, r]));
 	for (const p of points) {
 		const px = centerX + p.x * scale;
@@ -326,7 +329,7 @@ function drawPointMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, leve
 		doc.restore();
 	}
 
-	const legendEnd = drawLegend(doc, PAGE.margin + boxSize + 20, y);
+	const legendEnd = drawLegend(doc, PAGE.margin + boxSize + 20, y, points.some((p) => excluded.has(p.id)));
 	let sideEnd = legendEnd;
 	if (gross.length) {
 		const seen = gross.filter((g) => g.status === 'seen').length;
@@ -360,7 +363,7 @@ function drawNumbersMap(doc: PDFKit.PDFDocument, data: ReportData, y: number, le
 	drawMapBackground(doc, centerX, centerY, scale);
 
 	const excluded = new Set(blindSpotAdjacentIds());
-	const points = gridForVariant(test.eye, test.gridVariant);
+	const points = gridForResults(test.eye, test.gridVariant, data.pointResults);
 	const resultById = new Map(data.pointResults.map((r) => [r.pointId, r]));
 	for (const p of points) {
 		const px = centerX + p.x * scale;
@@ -409,7 +412,6 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 		test.pauses,
 		{ points: pointResults, anchorStatus: test.anchorStatus, abortReason: test.abortReason }
 	);
-	const flFraction = test.flTotal > 0 ? test.flCount / test.flTotal : 0;
 
 	y = ensureSpace(doc, y, 30);
 	doc.fontSize(12).fillColor(INK).text('Field summary', PAGE.margin, y);
@@ -419,13 +421,13 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 		y = ensureSpace(doc, y, 40);
 		y = drawWarningBox(
 			doc,
-			"Blind-spot probes were all seen: check chin-rest distance (38 cm), the display ruler calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
+			"Blind-spot probes were all seen: check the viewing distance (35 cm), the display ruler calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
 			y
 		);
 	}
-	if (flFraction > 0.5) {
+	if (reliability.reasons.includes('fixation_losses')) {
 		y = ensureSpace(doc, y, 30);
-		y = drawWarningBox(doc, 'Fixation losses exceed 50% — the patient may not have maintained fixation; interpret peripheral results with caution.', y);
+		y = drawWarningBox(doc, `Fixation losses exceed ${DEFAULT_CONFIG.protocol.reliability.fl_max_fraction * 100}% — the patient may not have maintained fixation; interpret peripheral results with caution.`, y);
 	}
 	if (test.rangeLimited) {
 		y = ensureSpace(doc, y, 30);
@@ -499,7 +501,7 @@ function drawReliabilityTable(doc: PDFKit.PDFDocument, data: ReportData, y: numb
 		doc.fillColor(INK).text(value, valueX, y, { width: valueWidth });
 		y += lineHeight + 2;
 	}
-	const reliabilityText = reliability.reliable ? 'Reliable' : `Unreliable: ${reliability.reasons.join(', ')} (${test.pauses} pause(s))`;
+	const reliabilityText = reliability.reliable ? `Reliable${reliability.reasons.length ? ` (warning: ${reliability.reasons.join(', ')})` : ''}` : `Unreliable: ${reliability.reasons.join(', ')} (${test.pauses} pause(s))`;
 	doc.fillColor(reliability.reliable ? '#1e8449' : '#c0392b').text(reliabilityText, PAGE.margin, y, { width: PAGE.width - 2 * PAGE.margin });
 	doc.fillColor(INK);
 	return y + Math.max(12, doc.heightOfString(reliabilityText, { width: PAGE.width - 2 * PAGE.margin })) + 12;

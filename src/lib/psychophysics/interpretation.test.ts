@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gridForEye } from './grid';
 import { interpretField } from './interpretation';
 import { simulateTest } from './simulation/harness';
 import { FIELDS, type FieldName } from './fixtures/fields';
@@ -20,6 +21,13 @@ describe('field interpretation', () => {
 			expect(['arcuate', 'nasal_step']).toContain(i.pattern);
 			expect(i.summary).toMatch(/superior/);
 		}
+	});
+	it('two connected absolute points are named, not called isolated', () => {
+		const points = gridForEye('OD'), at = (x: number, y: number) => points.find((p) => p.x === x && p.y === y)!.id, lost = [at(-27, -3), at(-21, -3)];
+		const results = points.map((p) => ({ pointId: p.id, classification: lost.includes(p.id) ? ('absolute' as const) : ('normal' as const), confidence: 'normal' as const, presentationsCount: 1 }));
+		const i = interpretField({ eye: 'OD', points, results, clusters: [], presentations: [], abortReason: null });
+		expect(i.pattern).toBe('connected_absolute');
+		expect(i.summary).toMatch(/inferior field/);
 	});
 	it('paracentral defect within 10 degrees', () => {
 		const { run, i } = interpret('paracentral_mvz', 3);
