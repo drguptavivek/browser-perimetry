@@ -30,6 +30,7 @@ needed.
 | `engine.patch`, `simulate.ts` | Candidate changes to 1.6.0, all off by default: `results/simulation.md` |
 | `scenario.ts` | Assumptions and rules with their limits; eyes with built defects |
 | `uncertainty.ts` | Varies them: `results/assumptions.md`, `limits.md`, `trade-offs.md`, `proposals.md` |
+| `points.ts` | Other numbers of points and a two-stage test: `results/points.md` |
 | `checks.ts` | Proves the patched engine with all changes off equals the original in 4,800 runs |
 
 ## Data, not included here
@@ -39,7 +40,7 @@ needed.
 | 91 normal eyes, 263 tests (SUNY) | Normal eyes | [`vfctrSunyiu24d2.pkl`](https://github.com/mohaEs/PyVisualField/blob/3445476bfacb65a8af1155491ecfa69cbad56b70/src/PyVisualFields/pkl_files/vfctrSunyiu24d2.pkl) in PyVisualFields | Code BSD-3; terms of the data itself not verified |
 | 30 glaucoma eyes, 12 tests each | Eyes with loss | [`vfpwgRetest24d2.pkl`](https://github.com/mohaEs/PyVisualField/blob/3445476bfacb65a8af1155491ecfa69cbad56b70/src/PyVisualFields/pkl_files/vfpwgRetest24d2.pkl), same project | As above |
 | 30,620 response times, 12 people (McKendrick 2014) | Response window | [`RtDbUnits.RData`](https://github.com/turpinandrew/OPI/blob/dd9dbf97914d23c387bb2889b6e57e03bc30b115/pkg/OPI/data/RtDbUnits.RData) in OPI | Apache-2.0 |
-| 1,998 clinic eyes, three tests each (Montesano 2022) | Early, moderate and advanced loss | [`VF_Data.csv`](https://github.com/uw-biomedical-ml/uwhvf/blob/0c07384b1345aca702f503a959d8815ff0bfa17a/CSV/VF_Data.csv) in UWHVF, 34 MB | BSD-3 |
+| 1,998 clinic eyes, three tests each ([UWHVF dataset](https://github.com/uw-biomedical-ml/uwhvf), Montesano 2022) | Early, moderate and advanced loss | [`VF_Data.csv`](https://github.com/uw-biomedical-ml/uwhvf/blob/0c07384b1345aca702f503a959d8815ff0bfa17a/CSV/VF_Data.csv) in UWHVF, 34 MB | BSD-3 |
 | 98 healthy eyes tested twice, size V (Marín-Franch 2018) | Whether the fovea predicts the field | Second supplementary file of [doi:10.1016/j.dib.2018.09.079](https://doi.org/10.1016/j.dib.2018.09.079) | CC BY 4.0 |
 
 Save the last file by hand as `Lit/1-s2.0-S2352340918311570-mmc2.xlsx`. Without it, only that section of `data.md` is

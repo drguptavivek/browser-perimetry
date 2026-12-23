@@ -543,10 +543,14 @@ constant changed.
 
 `studies/README.md` is the single record of what has been assessed: every protocol version on the same real Humphrey
 fields, the changes tried on 1.6.0, assumptions that failed, evidence gaps and decisions waiting for the owner. Read it
-before proposing a protocol change, and add a row after each new version or trial. No protocol constant or live code
-changed. The project is now under the MIT licence (`LICENSE`).
+before proposing a protocol change, and add a row after each new version or trial. The study itself changes no
+live code; protocol 1.7.0 below is the only change that came from it so far. The project is now under the MIT licence (`LICENSE`).
 
 Its second round (section 2 there) maps which loss the test can and cannot find, varies every assumption and rule, and records
 the council's advice. Best change, adopted by the owner as **protocol 1.7.0**: second practice attempt at the four central points, confirmed
 on 595 real eyes with moderate or worse loss. Three misses instead of two cuts false alarms but costs early loss; the owner decides. Work on
 speed comes after accuracy.
+
+The owner has said that the number of points is not fixed and evidence decides it. First results (`real-fields/results/points.md`):
+the two points beside the blind spot can go; 30 points miss much more early loss; passing the practice at 3 of 5 lets more
+severe loss through to a full test. None is adopted.

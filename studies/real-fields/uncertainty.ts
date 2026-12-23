@@ -12,35 +12,15 @@
 import { readFileSync } from 'node:fs';
 import { createRng, type Rng } from './.work/engine/psychophysics/rng';
 import { mean, normals, sorted, type EyeRecord } from './fields';
-import { ASSUMPTIONS, ATTENTIVE, OUTCOMES, PLACES, RULES, configFor, early, focal, middle, moderate, atMd, pattern, pick, simulate, uniformLoss, worse, type Assumptions, type PatternName, type Rules } from './scenario';
+import { ASSUMPTIONS, ATTENTIVE, BEHAVIOUR, BUILT, OUTCOMES, PATIENTS, PLACES, RULES, configFor, drawPatient, early, focal, keys, middle, moderate, atMd, near, pattern, pick, simulate, uniformLoss, worse, type Assumptions, type PatternName, type Rules } from './scenario';
 
 const JOINT = 200, CONTEXTS = 60, RULE_SETS = 120;
 type Outcome = { counts: number[]; minutes: number };
 type Row = { kind: string; label: string; assumptions?: Assumptions; rules?: Rules; groups: Outcome[] };
 const MID = middle(ASSUMPTIONS), NOW = middle(RULES);
-const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
 
-/** Whole-number draw between the limits, values near the middle likelier. */
-const near = (rng: Rng, [lo, mid, hi]: readonly [number, number, number, ...string[]]) => {
-	const u = rng.next(), a = lo - 0.5, c = hi + 0.5, f = (mid - a) / (c - a);
-	return Math.min(hi, Math.max(lo, Math.round(u < f ? a + Math.sqrt(u * (c - a) * (mid - a)) : c - Math.sqrt((1 - u) * (c - a) * (c - mid)))));
-};
 const drawRules = (rng: Rng) => Object.fromEntries(keys(RULES).map((k) => [k, near(rng, RULES[k])])) as Rules;
-/**
- * Two kinds of patient. The eye and the screen vary in the same way for both. Every kind of behaviour lies between the
- * attentive and the middle value (cooperative), or between the middle value and the upper limit (difficult).
- */
-const BEHAVIOUR = ['falsePress', 'eager', 'hunting', 'lapse', 'fatigue', 'fixationLoss', 'jitter', 'latency', 'late'] as const;
-const PATIENTS = ['cooperative', 'difficult'] as const;
-function drawPatient(rng: Rng, kind: (typeof PATIENTS)[number]): Assumptions {
-	return Object.fromEntries(keys(ASSUMPTIONS).map((k) => {
-		const [, mid, hi] = ASSUMPTIONS[k];
-		if (!(BEHAVIOUR as readonly string[]).includes(k)) return [k, near(rng, ASSUMPTIONS[k])];
-		return [k, kind === 'cooperative' ? rng.int(ATTENTIVE[k], mid) : rng.int(mid, hi)];
-	})) as Assumptions;
-}
 type Eye = (rng: Rng) => EyeRecord;
-const BUILT: PatternName[] = ['tunnel', 'central_island', 'concentric_peripheral', 'double_arcuate', 'altitudinal_superior', 'hemianopia'];
 const GROUPS: [string, Eye][] = [
 	['Normal', (r) => pick(r, normals)],
 	[`Early, ${early.length} clinic eyes`, (r) => pick(r, early)],

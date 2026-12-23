@@ -10,7 +10,7 @@ export type Mapping = 'direct' | 'aligned';
 /** dB added when Humphrey sensitivity is converted to contrast on our screen (docs/scientific-basis.md section 5). */
 export const SHIFT: Record<Mapping, number> = { direct: 0, aligned: 4.7 };
 
-export function testEye(Runner: any, cfg: any, e: EyeRecord, o: { persona: Persona; shift: number; gap: number; seed: number; isNormal: boolean; behaviour?: Partial<ObserverParams>; spread?: number; hunting?: number; eager?: number; late?: number; haze?: number }) {
+export function testEye(Runner: any, cfg: any, e: EyeRecord, o: { persona: Persona; shift: number; gap: number; seed: number; isNormal: boolean; behaviour?: Partial<ObserverParams>; spread?: number; hunting?: number; eager?: number; late?: number; haze?: number; tested?: typeof points }) {
 	// 0 dB is 3183 cd/m2 on 10 cd/m2, a contrast of 318 (log 2.503).
 	const toLog = (db: number) => 2.503 - (db - o.shift) / 10, toDb = (log: number) => (2.503 - log) * 10 + o.shift;
 	const byPoint = new Map(ids.map((p) => [p, e.db[p] <= 0 ? Infinity : toLog(e.db[p])]));
@@ -33,7 +33,7 @@ export function testEye(Runner: any, cfg: any, e: EyeRecord, o: { persona: Perso
 		},
 		createRng(o.seed ^ 0x9e3779b9)
 	);
-	const test = new Runner({ eye: 'OD', ageYears: e.age, points, gridVariant: '24-2', omittedPoints: [], angleOk: true, seed: o.seed, cfg });
+	const test = new Runner({ eye: 'OD', ageYears: e.age, points: o.tested ?? points, gridVariant: '24-2', omittedPoints: [], angleOk: true, seed: o.seed, cfg });
 	const { falsePositiveRate, fixationLossRate } = observer.params;
 	const extra = createRng(o.seed ^ 0x51ed270b);
 	let ms = 0, unanswered = 0, pending: number[] = [];

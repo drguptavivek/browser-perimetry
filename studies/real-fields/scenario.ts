@@ -55,6 +55,26 @@ export const middle = <T extends Record<string, Limits>>(t: T) => Object.fromEnt
 /** Rates close to the median of the practised normal subjects: the limit of the method, not of the patient. */
 export const ATTENTIVE: Assumptions = { ...middle(ASSUMPTIONS), falsePress: 1, eager: 0, hunting: 0, late: 0, lapse: 1, fatigue: 0, fixationLoss: 2 };
 
+export const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
+/** Whole-number draw between the limits, values near the middle likelier. */
+export const near = (rng: Rng, [lo, mid, hi]: readonly [number, number, number, ...string[]]) => {
+	const u = rng.next(), a = lo - 0.5, c = hi + 0.5, f = (mid - a) / (c - a);
+	return Math.min(hi, Math.max(lo, Math.round(u < f ? a + Math.sqrt(u * (c - a) * (mid - a)) : c - Math.sqrt((1 - u) * (c - a) * (c - mid)))));
+};
+/**
+ * Two kinds of patient. The eye and the screen vary in the same way for both. Every kind of behaviour lies between the
+ * attentive and the middle value (cooperative), or between the middle value and the upper limit (difficult).
+ */
+export const BEHAVIOUR = ['falsePress', 'eager', 'hunting', 'lapse', 'fatigue', 'fixationLoss', 'jitter', 'latency', 'late'] as const;
+export const PATIENTS = ['cooperative', 'difficult'] as const;
+export function drawPatient(rng: Rng, kind: (typeof PATIENTS)[number]): Assumptions {
+	return Object.fromEntries(keys(ASSUMPTIONS).map((k) => {
+		const [, mid, hi] = ASSUMPTIONS[k];
+		if (!(BEHAVIOUR as readonly string[]).includes(k)) return [k, near(rng, ASSUMPTIONS[k])];
+		return [k, kind === 'cooperative' ? rng.int(ATTENTIVE[k], mid) : rng.int(mid, hi)];
+	})) as Assumptions;
+}
+
 export function configFor(r: Rules) {
 	const c = structuredClone(DEFAULT_CONFIG), p = c.protocol;
 	p.screening.margin_log = r.margin / 10;
@@ -69,11 +89,11 @@ export function configFor(r: Rules) {
 
 const yOf = new Map(points.map((p) => [p.id, p.y]));
 export const OUTCOMES = ['RED', 'AMBER', 'Failed demonstration', 'Other RETEST', 'GREEN, raised anchor', 'GREEN'] as const;
-export function simulate(e: EyeRecord, a: Assumptions, cfg: ReturnType<typeof configFor>, isNormal: boolean, seed: number) {
+export function simulate(e: EyeRecord, a: Assumptions, cfg: ReturnType<typeof configFor>, isNormal: boolean, seed: number, tested = points) {
 	const db = Object.fromEntries(ids.map((p) => [p, e.db[p] <= 0 ? 0 : e.db[p] - a.dimming - (a.tilt * yOf.get(p)!) / 21]));
 	const ms = a.latency * 50, lapseRateAt = (i: number) => (a.lapse + a.fatigue * Math.min(1, i / 120)) / 100;
 	const r = testEye(TestRunner, cfg, { ...e, db }, {
-		persona: 'typical', shift: a.shift, gap: a.gap - (isNormal ? 0 : a.fovealLoss), seed, isNormal, spread: a.spread / 10, hunting: a.hunting / 100, eager: a.eager / 100, late: a.late / 100, haze: a.dimming,
+		persona: 'typical', shift: a.shift, gap: a.gap - (isNormal ? 0 : a.fovealLoss), seed, isNormal, spread: a.spread / 10, hunting: a.hunting / 100, eager: a.eager / 100, late: a.late / 100, haze: a.dimming, tested,
 		behaviour: { falsePositiveRate: a.falsePress / 100, lapseRateAt, fixationLossRate: a.fixationLoss / 100, fixationJitterSdDeg: a.jitter / 2, latencyMeanMs: ms, latencySdMs: ms / 4, largeStimulusGainLog: a.sizeGain / 10 }
 	});
 	return { ms: r.ms, out: r.tier === 'RED' ? 0 : r.tier === 'AMBER' ? 1 : r.tier === 'RETEST' ? (r.demoFailed ? 2 : 3) : r.high ? 4 : 5 };
@@ -110,3 +130,4 @@ export function focal(rng: Rng, size: number, depth: number, place: keyof typeof
 		if (hit.length === size) { const set = new Set(hit.map((p) => p.id)); return lose(pick(rng, normals), (p) => (set.has(p) ? depth : 0)); }
 	}
 }
+export const BUILT: PatternName[] = ['tunnel', 'central_island', 'concentric_peripheral', 'double_arcuate', 'altitudinal_superior', 'hemianopia'];

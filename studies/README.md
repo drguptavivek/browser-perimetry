@@ -15,6 +15,7 @@ real Humphrey fields with invented patient behaviour. They compare versions; the
 | What loss the test can and cannot find | [`real-fields/results/limits.md`](real-fields/results/limits.md) |
 | Trade-offs between protocol rules | [`real-fields/results/trade-offs.md`](real-fields/results/trade-offs.md) |
 | Council proposals, tested | [`real-fields/results/proposals.md`](real-fields/results/proposals.md) |
+| Other numbers of points | [`real-fields/results/points.md`](real-fields/results/points.md) |
 | Method, data sources, how to repeat | [`real-fields/README.md`](real-fields/README.md) |
 | The approved rules and their decision log | [`docs/protocol.md`](../docs/protocol.md) section 8 |
 | Published evidence and references | [`docs/scientific-basis.md`](../docs/scientific-basis.md) |
@@ -36,7 +37,8 @@ may lie between them.
 | [1.4.0](real-fields/results/protocol-1.4.0.md) | Central points and central AMBER rule | 1.4 | 8.3 | 19.1 | 25.7 | 10.1 | 40.4 | 35.6 | 3.4 |
 | [1.4.0, hill 1.1.0](real-fields/results/protocol-1.4.0-hill-1.1.0.md) | Gentler hill of vision | 1.9 | 9.0 | 19.1 | 22.8 | 10.2 | 40.8 | 35.5 | 3.4 |
 | [1.5.0](real-fields/results/protocol-1.5.0.md) | False-positive failure means RETEST | 1.9 | 7.7 | 18.3 | 23.8 | 10.7 | 42.0 | 32.1 | 3.3 |
-| [1.6.0](real-fields/results/protocol-1.6.0.md) (current) | Darker background, new anchor and demonstration | 2.0 | 4.1 | 18.6 | 23.5 | 18.6 | 43.3 | 37.2 | 3.5 |
+| [1.6.0](real-fields/results/protocol-1.6.0.md) | Darker background, new anchor and demonstration | 2.0 | 4.1 | 18.6 | 23.5 | 18.6 | 43.3 | 37.2 | 3.5 |
+| [1.7.0](real-fields/results/protocol-1.7.0.md) (current) | Second practice attempt at the four central points | 2.0 | 4.1 | 18.6 | 23.3 | 18.9 | 43.2 | 37.3 | 3.5 |
 
 What the table says:
 
@@ -49,7 +51,8 @@ What the table says:
 - **Tired patients remain the largest source of false alarms.** The 1.3.0 rules moved about 19 points from referral to
   RETEST. They did not make tired patients testable.
 - The table cannot show the value of the gross check, random-press protection, screen geometry or the central points.
-  These eyes and patients do not exercise them; see the invented fields in `docs/simulation-report.md`.
+  These eyes and patients do not exercise them. Nor can it show the gain from 1.7.0: only four of these eyes have severe
+  loss. For that see section 2; for the rest see the invented fields in `docs/simulation-report.md`.
 
 ## 2. Changes tried on 1.6.0, none adopted
 
@@ -126,7 +129,7 @@ not exclude early glaucoma. Early loss stays a target.
 | Change | Normal referred | Early referred | Early GREEN | Three points, 12 dB, acted on | Moderate or worse referred | Verdict |
 |---|---|---|---|---|---|---|
 | Protocol 1.6.0 | 12 | 56 | 31 | 58 | 55 | |
-| Second practice attempt at the four central points | 13 | 59 | 31 | 58 | 68 | **Best change, confirmed on new eyes.** More eyes with severe loss get a field; no clear cost |
+| Second practice attempt at the four central points | 13 | 59 | 31 | 58 | 68 | **Best change, confirmed on new eyes; adopted in 1.7.0.** More eyes with severe loss get a field. Cost: time per eye in moderate or worse loss 3.4 to 4.4 min, tunnel or half field 3.5 to 6.3 min |
 | Both attempts in the centre | 12 | 56 | 32 | 59 | 70 | Much the same |
 | Three misses, not two, before the brightest spot | 5 | 42 | 43 | 44 | 55 | Fewer false alarms, paid for with early loss |
 | Four misses | 3 | 36 | 49 | 33 | 53 | Costs too much early loss |
@@ -144,6 +147,30 @@ and is not: 56 to 42 %, probably because these eyes have more scattered, shallow
 
 Random sets of rules (`trade-offs.md`) only confirm that false alarms, missed early loss and RETEST trade against each other.
 None is a candidate: they were chosen and reported on the same eyes.
+
+**How many points?** The owner's rule is that the number of points is not fixed and evidence decides it. Protocol 1.7.0 on the
+same eyes, cooperative patients, % (`points.md`):
+
+| Points tested | Normal referred | Normal RETEST | Early referred | Three points, 12 dB, referred | Moderate or worse referred | failed practice | Minutes, normal | Minutes, moderate or worse |
+|---|---|---|---|---|---|---|---|---|
+| All 54 | 13 | 15 | 58 | 56 | 69 | 29 | 3.9 | 4.5 |
+| 52, without the two beside the blind spot | 12 | 14 | 57 | 57 | 68 | 30 | 3.5 | 4.3 |
+| 44, without the outer edge | 8 | 19 | 41 | 46 | 67 | 29 | 3.2 | 3.8 |
+| 30, every second point, rules scaled down | 8 | 25 | 45 | 32 | 63 | 31 | 2.3 | 2.9 |
+| 30, then all 54 unless GREEN | 7 | 6 | 46 | 33 | 68 | 29 | 2.9 | 4.5 |
+| All 54, practice passed at 3 of 5 | 13 | 15 | 60 | 56 | 81 | 16 | 3.9 | 5.7 |
+
+- **The two points beside the blind spot can go.** They never count towards a result. Leaving them out saves about 0.4 minutes
+  in a normal eye and changes nothing else beyond noise.
+- **Fewer points find moderate or worse loss almost as well, but miss much more early and small loss.** With 30 points the test
+  is about 40 % shorter; more normal eyes need a RETEST, because there are fewer checks.
+- **Starting with 30 and adding the rest only when needed** keeps the detection of severe loss and saves a minute in normal eyes,
+  but still loses early and small defects. Its low RETEST is partly an artefact: the simulation gives a fresh test after a poor
+  first stage.
+- **Passing the practice at 3 of 5 raises moderate or worse referred by 12 points**, with no change in normal eyes. We cannot
+  tell how many patients who do not understand the task would then pass, because no simulated patient misunderstands it.
+- More than 54 points, or points in other places, cannot be judged with these data. Published work says the centre needs more
+  (De Moraes 2017).
 
 **Council of 2026-12-23** (Codex, Gemini and Claude models; opinions, not evidence). They saw the first run, not the clinic
 eyes. All three agreed:
@@ -183,7 +210,7 @@ false presses are as slow as true ones), and a rule that keeps RED when presses 
 | A sound method gives a useful test | A tablet test close to ours found 35 % of moderate or worse glaucoma at 90 % specificity in South India | Richardson 2023 | The reason for the accuracy study |
 
 | The test refers few normal eyes (about 2 %) | Only if the patient seldom errs. With plausible lapses, late presses and tiredness it is 12 % or more | Section 2, second round | Open |
-| Eyes with severe loss are found by their field | About 40 % never reach the field test: they fail the practice | Section 2, second round | Central second attempt proposed |
+| Eyes with severe loss are found by their field | About 40 % never reach the field test: they fail the practice | Section 2, second round | Partly corrected in 1.7.0 |
 
 What held: threshold-related suprathreshold testing is an accepted screening method (IPS 1990, 2010); age changes the
 level of the hill much more than its shape (Marín-Franch 2018); the 1.5 s response window is long enough for visible
@@ -220,13 +247,16 @@ spots (12 people, McKendrick 2014).
 ## 6. Decisions waiting for the clinical owner
 
 1. Fixation loss as a warning instead of RETEST.
-2. How clear glaucoma that fails the demonstration should be handled. Proposed: hold the second practice attempt at the four
-   central points.
+2. Decided 2026-12-23: the second practice attempt is held at the four central points (protocol 1.7.0). Still open: how to
+   handle the 30 % of eyes with moderate or worse loss that fail both attempts.
 3. Whether to correct the simulator (anchor and variability) and regenerate `docs/simulation-report.md`.
 4. Regional normal values: wait for our own normal data, or adopt provisionally.
 5. Three misses instead of two: false referral 12 to 5 %, but early loss referred 56 to 42 % and three-point 12 dB defects
    found 58 to 44 %.
-6. The targets for false referral and detection (5 % and 80 % are provisional).
+6. The two points beside the blind spot: leave them out (saves about 0.4 minutes, no loss found).
+7. Practice passed at 3 of 5 instead of 4: more severe loss gets a field, but the practice becomes a weaker test of
+   understanding.
+8. The targets for false referral and detection (5 % and 80 % are provisional).
 
 ## 7. Adding a version or a study
 
