@@ -5,7 +5,7 @@
  * Sides are given in visual-field terms for the tested eye (nasal / temporal, superior / inferior).
  */
 import { DEFAULT_CONFIG, type ConfigBundle } from './config';
-import { analyseGrossField, countablePoints, type GrossRegion, type GrossRowLike } from './classification';
+import { analyseGrossField, connectedAbsolute, countablePoints, type GrossRegion, type GrossRowLike } from './classification';
 import { englishText, type Message } from './messages';
 import type { AnchorStatus, Cluster, Eye, EyePoint, PointResult } from './types';
 
@@ -20,6 +20,7 @@ export interface Interpretation {
 	/** Machine-readable pattern label. */
 	pattern:
 		| 'normal'
+		| 'connected_absolute'
 		| 'scattered'
 		| 'paracentral'
 		| 'nasal_step'
@@ -180,5 +181,7 @@ function interpretTested(eye: Eye, points: readonly EyePoint[], results: readonl
 		return { pattern: 'arcuate', messages: [{ key, params: { n: members.length, others }, terms: { v: hemi, s: nasalCount >= members.length / 2 ? 'nasal' : 'temporal' } }] };
 	}
 	if (n >= 6) return { pattern: 'diffuse', messages: [{ key: 'clinical.interpret.diffuse', params: { n } }] };
+	const [pair] = connectedAbsolute(counted, points, cfg);
+	if (pair) return { pattern: 'connected_absolute', messages: [{ key: 'clinical.interpret.connected_absolute', params: { n }, terms: { v: pair.hemifield === 'upper' ? 'superior' : 'inferior' } }] };
 	return { pattern: 'scattered', messages: [{ key: n > 1 ? 'clinical.interpret.scattered' : 'clinical.interpret.scattered_one', params: { n, central } }] };
 }

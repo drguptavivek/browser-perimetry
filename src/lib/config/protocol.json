@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "validation_status": "Provisional priors accepted for development; final levels and decision cutoffs require prospective paired SAP validation.",
   "default_pattern": "24-2-custom-central",
   "setup": {
@@ -157,6 +157,7 @@
   "tier": {
     "red_non_normal_min": 7,
     "red_absolute_min": 3,
+    "red_connected_absolute_min": 2,
     "amber_non_normal_min": 3,
     "amber_unreliable_non_normal_min": 2,
     "cluster_min_size": 3,

@@ -5,7 +5,7 @@
 anchor rules, centred fixation) plus the CI fixes, section 12's data-durability/runtime hardening and
 section 13's dependency update. Section 10 records publication and the failed remote CI run; section 14 is
 the latest engineering state and lists what is waiting on the owner.
-The live protocol is **1.9.0** since 2026-12-23 (section 16).
+The live protocol is **1.10.0** since 2026-12-23 (section 16).
 Sections 1–8 are historical baseline notes, with section 6 reconciled against the latest fixes.
 
 State of the perimetry screening tool at commit `f1edaed` on `main` (2026-09-11), for whoever picks it up
@@ -544,7 +544,7 @@ constant changed.
 `studies/README.md` is the single record of what has been assessed: every protocol version on the same real Humphrey
 fields, the changes tried on 1.6.0, assumptions that failed, evidence gaps and decisions waiting for the owner. Read it
 before proposing a protocol change, and add a row after each new version or trial. The study itself changes no
-live code; protocols 1.7.0, 1.8.0 and 1.9.0 below came from it. The project is now under the MIT licence (`LICENSE`).
+live code; protocols 1.7.0 to 1.10.0 below came from it. The project is now under the MIT licence (`LICENSE`).
 
 Its second round (section 2 there) maps which loss the test can and cannot find, varies every assumption and rule, and records
 the council's advice. Best change, adopted by the owner as **protocol 1.7.0**: second practice attempt at the four central points, confirmed
@@ -556,5 +556,5 @@ The owner has said that the number of points is not fixed and evidence decides i
 (not adopted). Adopted as **protocol 1.8.0**: the two points beside the blind spot are no longer shown, and the ten extra
 central points are part of the standard test (62 points tested). Its cost, more false RED in tired patients, was then studied
 (`studies/real-fields/results/tired.md`): adopted as **protocol 1.9.0**: RED needs 7 defective or 3 absolute
-points, not 6 or 2. Fewer repeats of seen points and a quick-then-detail test are not adopted; the owner may return to them.
+points, not 6 or 2; and **1.10.0**: two connected absolute points are RED as well. Fewer repeats of seen points and a quick-then-detail test are not adopted; the owner may return to them.
 The short list of what all studies taught us is `studies/LESSONS.md`.

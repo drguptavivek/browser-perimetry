@@ -486,6 +486,7 @@
       "arcuate_plus_one": "A cluster of {n} defective points in the {v} {s} field (plus {others} more cluster): a pattern consistent with arcuate (nerve-fibre-bundle) loss.",
       "arcuate_plus_many": "A cluster of {n} defective points in the {v} {s} field (plus {others} more clusters): a pattern consistent with arcuate (nerve-fibre-bundle) loss.",
       "diffuse": "{n} defective points spread across the field without a connected cluster: a diffuse or scattered pattern.",
+      "connected_absolute": "{n} defective points, with neighbouring points in the {v} field not seen at maximum contrast.",
       "scattered": "{n} isolated defective points ({central} within 10 degrees) without a connected cluster.",
       "scattered_one": "{n} isolated defective point ({central} within 10 degrees) without a connected cluster."
     }

@@ -209,6 +209,13 @@ describe('central 10 degree rule', () => {
 		expect(tierAll({ [idAt(-27, 3)]: 'relative', [idAt(-21, 3)]: 'relative' })).toBe('GREEN');
 		expect(tierAll({ [idAt(-3, 3)]: 'relative', C02: 'relative', C04: 'absolute' })).toBe('RED');
 	});
+	it('two absolute points: RED when connected in one hemifield, otherwise AMBER', () => {
+		expect(tierAll({ [idAt(-27, 3)]: 'absolute', [idAt(-21, 3)]: 'absolute' })).toBe('RED');
+		expect(tierAll({ [idAt(-3, 3)]: 'absolute', C02: 'absolute' })).toBe('RED');
+		expect(tierAll({ [idAt(-27, 3)]: 'absolute', [idAt(9, 3)]: 'absolute' })).toBe('AMBER');
+		expect(tierAll({ [idAt(-27, 3)]: 'absolute', [idAt(-27, -3)]: 'absolute' })).toBe('AMBER'); // across the horizontal meridian
+		expect(tierAll({ [idAt(-15, 9)]: 'absolute', [idAt(-9, 9)]: 'relative' })).toBe('AMBER');
+	});
 	it('without point geometry the rule is skipped', () => {
 		const r = all({ C01: 'relative', C02: 'relative' });
 		expect(assignTier({ results: r, clusters: [], reliable: true, abortReason: null })).toBe('GREEN');

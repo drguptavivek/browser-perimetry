@@ -159,8 +159,8 @@ The typical patient was rerun with that variability: age 45, 500 tests per cell,
 on where our levels sit on the Humphrey scale (section 4), so two mappings are shown. "Direct" uses the contrast
 conversion and is the harsher case. "Aligned" shifts it by 4.7 dB so that our assumed normal fovea equals the published
 normal of 38 dB. Each cell is RED / AMBER / GREEN / RETEST in %.
-These runs used the earlier RED limits (6 defective or 2 absolute points). With protocol 1.9.0 (7 or 3) more small defects are AMBER
-instead of RED; see `docs/simulation-report.md`.
+These runs used the earlier RED limits (6 defective or 2 absolute points). Since protocol 1.10.0 the limits are 7 defective,
+3 absolute or 2 connected absolute points; see `docs/simulation-report.md`.
 
 | Field | Current model | Aligned | Direct |
 |---|---|---|---|
