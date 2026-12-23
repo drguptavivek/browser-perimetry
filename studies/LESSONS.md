@@ -37,7 +37,7 @@ at the ten extra central points, are assumed. The lessons compare versions of th
 | Leaving out the two points beside the blind spot | 0.4 minutes | None found | In use since 1.8.0 |
 | Ten extra central points | Central defect 7° wide referred 57 to 76 % | Tired normal eyes RED 17 to 24 % | In use since 1.8.0 |
 | RED at 7 defective or 3 absolute points | Tired normal eyes RED 34 to 26 % | None in who is referred, but small deep defects become less urgent: 7° central defects RED 42 to 27 % | In use since 1.9.0 |
-| The same, but two connected absolute points stay RED | Tired normal eyes RED 34 to 26 %; 7° central defects RED 40 % | Early loss RED 43 to 37 % | Awaits decision |
+| The same, but two connected absolute points stay RED | Tired normal eyes RED 34 to 26 %; 7° central defects RED 40 % | Early loss RED 43 to 37 % | In use since 1.10.0 |
 | The same limits, and fewer repeats of seen points | Tired normal eyes RED 34 to 18 %, referred 56 to 51 %; 0.2 to 0.8 minutes shorter | Small and central defects referred 4 points less | Awaits decision |
 | Quick part of 36 points, all 62 after a confirmed loss | Normal eye 4.1 to 3.3 minutes; normal eyes GREEN 72 to 80 % | Three-point 12 dB defects referred 61 to 51 %, central 7° 77 to 70 %, early loss 61 to 58 % | Awaits decision |
 | All of the last three together | Normal eye 3.2 minutes; tired normal eyes RED 34 to 15 %, referred 56 to 42 % | Three-point 12 dB defects referred 61 to 48 %, central 7° 77 to 67 %, early loss 61 to 55 % | Awaits decision |
