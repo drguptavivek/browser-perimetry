@@ -178,7 +178,8 @@ export function assessReliability(
 	// A field without a blank catch has no evidence against anticipatory/random pressing. One catch is
 	// the minimum observable denominator; the rate and thresholds remain config priors.
 	if (counts.fpTotal === 0) addReason('insufficient_catch_trials');
-	return { ...counts, pauses, reliable: reasons.length === 0, reasons };
+	// Some reasons are only reported: they do not make the test unreliable or change the tier.
+	return { ...counts, pauses, reliable: reasons.every((r) => t.warning_only.includes(r)), reasons };
 }
 
 /**

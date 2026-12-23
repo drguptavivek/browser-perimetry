@@ -134,7 +134,7 @@
       "blind_spot_mapped": "Mapped at ({x}°, {y}°)",
       "blind_spot_not_found": "Not found",
       "blind_spot_not_found_warning": "Blind-spot probes were all seen: check the viewing distance (35 cm), the display calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
-      "high_fixation_loss_warning": "Fixation losses exceed 50% — the patient may not have maintained fixation; interpret peripheral results with caution.",
+      "high_fixation_loss_warning": "Fixation losses exceed {limit}% — the patient may not have maintained fixation; interpret peripheral results with caution.",
       "unreliable_warning": "This test is flagged unreliable — interpret the field result with caution.",
       "reliable_label": "Reliable",
       "reliable_yes": "Yes",

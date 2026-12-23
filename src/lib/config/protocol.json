@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "validation_status": "Provisional priors accepted for development; final levels and decision cutoffs require prospective paired SAP validation.",
   "default_pattern": "24-2-custom-central",
   "setup": {
@@ -152,7 +152,8 @@
   "reliability": {
     "fl_max_fraction": 0.2,
     "fp_max_fraction": 0.15,
-    "fn_max_fraction": 0.2
+    "fn_max_fraction": 0.2,
+    "warning_only": ["fixation_losses", "too_many_pauses"]
   },
   "tier": {
     "red_non_normal_min": 7,

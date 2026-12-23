@@ -104,8 +104,9 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
   suggest they have lost fixation repeatedly, or pressed the button too many times when nothing was
   shown (`docs/protocol.md` §5.10). When this happens, reassure the patient verbally as needed, let the
   replayed audio instruction finish, and let the test resume on its own — do not restart the test. Up to
-  3 such pauses are built into the protocol; if it pauses a 4th time, the test will complete anyway but
-  will be marked unreliable (**RETEST**) — this is expected behaviour, not a bug.
+  3 such pauses are built into the protocol; after that the test runs to the end without pausing. Too many
+  presses when nothing was shown give **RETEST**. Repeated loss of fixation gives a warning on the result, not a
+  RETEST: check that the patient looked at the centre, and read the outer points with caution.
 - **Rest offer**: partway through the main test, the patient is offered a short break. If they take it,
   simply wait — the test resumes automatically when the rest period ends. If they decline, the test
   continues immediately.

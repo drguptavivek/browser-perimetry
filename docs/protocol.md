@@ -461,14 +461,16 @@ false-positive catch "seen" rate (`fpCount`/`fpTotal`), false-negative check "mi
 (`fnCount`/`fnTotal`) — note the asymmetry: FL and FP reliability count *responses* (over-responding),
 while FN reliability counts *misses* (under-responding).
 
-A test is **unreliable** if any of:
+A test is **unreliable** if false positives or false negatives exceed their limit, or it has no blank catches, an unreliable
+anchor or untested points. Fixation losses and pauses are **warnings only** (`reliability.warning_only`, protocol 1.11.0): they are
+reported on the result and in the PDF and do not change the tier.
 
 | Metric | Threshold | Rationale |
 |---|---|---|
-| Fixation losses | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
+| Fixation losses (warning) | `> 20 %` (`fl_max_fraction`) | Standard HFA-era reliability convention (Heijl, Lindgren & Olsson) for the blind-spot method. |
 | False positives | `> 15 %` (`fp_max_fraction`) | ditto. |
 | False negatives | `> 20 %` (`fn_max_fraction`; the prompt's 33 % was tightened in config 1.3.0) | with 12–16 FN checks per eye for most patients under 1.6.0 (12 % of trials at eligible locations, §5.6), 20 % means three misses. FN checks re-present points the patient has already seen at +0.3 log, but disease-related variability may also affect responses. The threshold and gate remain provisional (sections 5.9 and 5.14). |
-| Pauses taken | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
+| Pauses taken (warning) | `≥ 3` (`max_pauses_before_unreliable`) | See intervention rules below. |
 
 **Interventions**, tracked live during the main test (`runner.ts:trackIntervention`), pause the test and
 replay the last instruction audio before resuming:
@@ -480,8 +482,8 @@ replay the last instruction audio before resuming:
 - Both counters reset to zero whenever a pause is granted.
 - Up to **3 pauses** (`max_pauses_before_unreliable`) are granted per test; a 4th trigger is **not**
   paused — the test runs to completion instead of pausing indefinitely — but by then `pauses ≥ 3`
-  already satisfies the reliability table's own pause threshold, so the test is marked unreliable
-  regardless of the FL/FP/FN fractions individually (`runner.test.ts`, "3 pauses -> unreliable").
+  already satisfies the pause threshold, so the result carries that warning (it made the test unreliable
+  before protocol 1.11.0). Pauses caused by false positives still end in RETEST, through the false-positive limit.
 
 ### 5.11 Gross field check and linked recovery (`phases/gross.ts`, `classifyGrossField`)
 
@@ -564,7 +566,7 @@ The legacy index calculation is retained only as a unitless weighted defect scor
 configVersion(cfg) = `protocol@${cfg.protocol.version}+hov@${cfg.hillOfVision.version}+grid@${cfg.grid.version}`
 ```
 
-Currently `protocol@1.10.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
+Currently `protocol@1.11.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
 the `configVersion` string of the constants that scored it (`domain.ts:TestRecord.configVersion`), so a
 future change to any of the three files is traceable to exactly which historical tests it would have
 scored differently, and `POST /api/reprocess` can re-run `computeResult()` against a *different*
@@ -708,3 +710,4 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-12-23 | **Ten extra central points become part of the standard test** (`default_pattern = "24-2-custom-central"`, protocol config 1.8.0). Owner: if published work says the centre needs more points, use more. The points themselves and all tier rules are unchanged; plain 24-2 stays selectable. | For: in eyes with mild glaucoma, 22 central points found upper central loss better than 12 (area under the curve 0.85 against 0.75), with no gain below on one of the two plots (Nishijima 2024); a review of eight studies found more central defects with the extra points (Jin 2025); 10-2 tests show defects in many eyes with a normal 24-2 (De Moraes 2017). Against: at matched specificity the 12 points of the 24-2 did as well as a full 10-2 (Wu 2018), and one direct comparison found no significant gain (Phu 2020). Those studies used threshold tests and other coordinates. In simulation with real normal fields: normal eyes referred 14 against 13 % (noise), central defects 7° wide referred 76 against 57 %, 4° wide 37 against 28 %, and 0.2 minutes more per normal eye than 1.7.0 after both changes. Cost: tired normal eyes are referred more often (43 to 49 %; RED 17 to 24 %). Evidence: `studies/real-fields/results/points.md` and `protocol-1.8.0.md`. |
 | 2026-12-23 | **RED needs 7 non-normal or 3 absolute points, not 6 or 2** (`tier.red_non_normal_min`, `tier.red_absolute_min`, protocol config 1.9.0). Owner decision. Clusters, all AMBER rules and all reliability rules are unchanged. | The old limits were set for fewer points and were kept when ten were added in 1.8.0. In simulation with real normal fields, tired normal eyes called RED fall from 34 to 26 %. Who is referred does not change, because the eyes concerned become AMBER; in moderate or worse loss that is at most 1 % of eyes. **Price: small deep defects are more often a routine referral than a referral within two weeks.** This includes two neighbouring absolute points. Called RED: central defects 7° wide 42 to 27 %, early loss 43 to 35 % (real fields, cooperative patients); three-point nasal step 89 to 74 % (invented field, typical patient), all still referred as often as before. A rule that keeps two connected absolute points RED would restore most of this (next row). Fewer repeats of seen points, and a quick part followed by detail, were studied at the same time and are not adopted. Evidence: `studies/real-fields/results/tired.md`. |
 | 2026-12-23 | **Two connected absolute points are RED** (`tier.red_connected_absolute_min = 2`, protocol config 1.10.0). Owner decision, the same day as 1.9.0. Connected means neighbours in one hemifield, as for clusters. After a failed false-negative check the older, stricter rule still applies: only a cluster of three with an absolute point is RED. The report names such points instead of calling them isolated. | Real defects are connected; chance misses are usually apart. In simulation it restores most of what 1.9.0 took from small deep defects (7° central defects called RED: 42 % in 1.8.0, 27 % in 1.9.0, 40 % now) and tired normal eyes called RED stay at 26 %. Early loss called RED recovers little (43, 35, 37 %). Who is referred does not change. The rule was thought of after the 1.9.0 result was seen. Evidence: `studies/real-fields/results/tired.md`. |
+| 2026-12-24 | **Fixation losses and three pauses are warnings, not a reason for RETEST** (`reliability.warning_only`, protocol config 1.11.0). Owner decision. The limits (20 %, three pauses) and the pauses themselves stay. The fixation warning on the result and in the PDF now appears above 20 %, not 50 %. The pause rule had to change with it: three pauses for false presses already mean a failed false-positive check, so in practice that rule only added fixation losses. | A high fixation-loss score is often an artefact of the check and says little about the field (Sanabria 1991; Yohannan 2017). Three outside AI reviewers advised it; that is opinion, not evidence. In simulation with cooperative patients, RETEST in normal eyes falls from 13 to 14 % to 9 %, and referral does not change. **Price:** early loss called GREEN rises by 2 points (28 to 30 and 31 to 33 %) and central defects 4° wide by 3 to 4 points; moderate or worse loss does not change. Tired and difficult patients hardly change. **The price is larger in a patient who really cannot hold fixation** (invented fields, `docs/simulation-report.md`, unsteady and searching patients): normal eyes go from almost all RETEST to 94 % GREEN, but small defects are then often GREEN too, mostly instead of RETEST: one paracentral defect 57 to 73 %, a temporal wedge 39 to 47 %, a three-point nasal step 0 to 11 %. Large defects do not change. The result carries the fixation warning in most of these tests. The limits for acceptance (2 points for moderate or worse loss, 5 for early loss) were set before this run. The gain depends on an invented rate of fixation loss. Evidence: `studies/real-fields/results/tired.md`. |

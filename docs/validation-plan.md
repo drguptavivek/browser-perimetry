@@ -51,7 +51,7 @@ study. Anything that changes what the patient sees, hears or does is tried earli
 
 **Candidate changes for stage C, simulated first where possible**
 
-Items 1 and 2 have been simulated in part. Only fixation loss as a warning met the acceptance rule; see
+Items 1 and 2 have been simulated in part. Only fixation loss as a warning met the acceptance rule and is in protocol 1.11.0; see
 [`studies/README.md`](../studies/README.md) section 2.
 
 1. Blind spot confirmed by repeated misses, no fixation checks when it is not found, and fixation loss reported as a

@@ -160,7 +160,7 @@ describe('TestRunner', () => {
 		expect(r2.presentations.filter((p) => p.kind === 'blindspot')).toHaveLength(9);
 	});
 
-	it('pauses after 2 consecutive fixation losses and after 3 false positives; 3 pauses -> unreliable', () => {
+	it('pauses after 2 consecutive fixation losses and after 3 false positives; at most 3 pauses', () => {
 		const r = makeRunner();
 		const pauses: string[] = [];
 		drive(r, (t) => t.kind !== 'blindspot', (s) => s.type === 'pause' && pauses.push(s.reason));

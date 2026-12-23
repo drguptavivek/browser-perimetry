@@ -11,6 +11,7 @@
 import PDFDocument from 'pdfkit';
 import { actionSentence, assessTestReliability, findClusters } from '../../psychophysics/classification';
 import { blindSpotAdjacentIds, gridForResults, gridForVariant, isSupplementPoint } from '../../psychophysics/grid';
+import { DEFAULT_CONFIG } from '../../psychophysics/config';
 import { computeIndices, contrastToDb, type PointLevel } from '../../psychophysics/indices';
 import { grossCheckPoints, screeningLevelsFromPresentations } from '../../psychophysics/indices';
 import { interpretField } from '../../psychophysics/interpretation';
@@ -411,7 +412,6 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 		test.pauses,
 		{ points: pointResults, anchorStatus: test.anchorStatus, abortReason: test.abortReason }
 	);
-	const flFraction = test.flTotal > 0 ? test.flCount / test.flTotal : 0;
 
 	y = ensureSpace(doc, y, 30);
 	doc.fontSize(12).fillColor(INK).text('Field summary', PAGE.margin, y);
@@ -421,13 +421,13 @@ function drawFieldSummaryTable(doc: PDFKit.PDFDocument, data: ReportData, y: num
 		y = ensureSpace(doc, y, 40);
 		y = drawWarningBox(
 			doc,
-			"Blind-spot probes were all seen: check chin-rest distance (38 cm), the display ruler calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
+			"Blind-spot probes were all seen: check the viewing distance (35 cm), the display ruler calibration, and fixation. Fixation-loss counts are not meaningful for this test.",
 			y
 		);
 	}
-	if (flFraction > 0.5) {
+	if (reliability.reasons.includes('fixation_losses')) {
 		y = ensureSpace(doc, y, 30);
-		y = drawWarningBox(doc, 'Fixation losses exceed 50% — the patient may not have maintained fixation; interpret peripheral results with caution.', y);
+		y = drawWarningBox(doc, `Fixation losses exceed ${DEFAULT_CONFIG.protocol.reliability.fl_max_fraction * 100}% — the patient may not have maintained fixation; interpret peripheral results with caution.`, y);
 	}
 	if (test.rangeLimited) {
 		y = ensureSpace(doc, y, 30);
@@ -501,7 +501,7 @@ function drawReliabilityTable(doc: PDFKit.PDFDocument, data: ReportData, y: numb
 		doc.fillColor(INK).text(value, valueX, y, { width: valueWidth });
 		y += lineHeight + 2;
 	}
-	const reliabilityText = reliability.reliable ? 'Reliable' : `Unreliable: ${reliability.reasons.join(', ')} (${test.pauses} pause(s))`;
+	const reliabilityText = reliability.reliable ? `Reliable${reliability.reasons.length ? ` (warning: ${reliability.reasons.join(', ')})` : ''}` : `Unreliable: ${reliability.reasons.join(', ')} (${test.pauses} pause(s))`;
 	doc.fillColor(reliability.reliable ? '#1e8449' : '#c0392b').text(reliabilityText, PAGE.margin, y, { width: PAGE.width - 2 * PAGE.margin });
 	doc.fillColor(INK);
 	return y + Math.max(12, doc.heightOfString(reliabilityText, { width: PAGE.width - 2 * PAGE.margin })) + 12;
