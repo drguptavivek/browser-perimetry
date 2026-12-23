@@ -82,7 +82,8 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
   and occlude the fellow eye.
 - **Demonstration**: a short practice round at a bright, easy contrast (brighter for older patients, since it
   is a check of the task, not of sensitivity). If the patient does not respond
-  correctly to enough of the practice flashes, it repeats once automatically; if it fails a second time,
+  correctly to enough of the practice flashes, it repeats once automatically, this time close to the centre,
+  so that a patient with narrowed vision can still show that they understand; if it fails a second time,
   the test ends and reports **RETEST** — this usually means the instructions were not understood (try
   re-explaining, more slowly, in the patient's preferred language) rather than a field defect
   (`docs/protocol.md` §7c covers a specific, important exception: real hemianopia very often fails this

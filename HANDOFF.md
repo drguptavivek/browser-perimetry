@@ -5,6 +5,7 @@
 anchor rules, centred fixation) plus the CI fixes, section 12's data-durability/runtime hardening and
 section 13's dependency update. Section 10 records publication and the failed remote CI run; section 14 is
 the latest engineering state and lists what is waiting on the owner.
+The live protocol is **1.7.0** since 2026-12-23 (section 16).
 Sections 1–8 are historical baseline notes, with section 6 reconciled against the latest fixes.
 
 State of the perimetry screening tool at commit `f1edaed` on `main` (2026-09-11), for whoever picks it up
@@ -546,6 +547,6 @@ before proposing a protocol change, and add a row after each new version or tria
 changed. The project is now under the MIT licence (`LICENSE`).
 
 Its second round (section 2 there) maps which loss the test can and cannot find, varies every assumption and rule, and records
-the council's advice. Best change, not adopted: second practice attempt at the four central points, confirmed on 595 real eyes
-with moderate or worse loss. Three misses instead of two cuts false alarms but costs early loss; the owner decides. Work on
+the council's advice. Best change, adopted by the owner as **protocol 1.7.0**: second practice attempt at the four central points, confirmed
+on 595 real eyes with moderate or worse loss. Three misses instead of two cuts false alarms but costs early loss; the owner decides. Work on
 speed comes after accuracy.

@@ -208,7 +208,9 @@ above C_max — about 9 at 45 years, 11 at 60, 13 at 70, 16 at 80 (a fixed C = 4
 70-year-old with a modest anchor only ~1 dB of margin on a comprehension check). One
 point drawn per quadrant where the pool allows it so a single quadrant's field defect cannot by itself
 fail the demonstration. **≥ 4 of 5 correct** (`min_correct = 4`) passes; one retry is allowed
-(`max_attempts = 2`); failing both attempts sets `abortReason = 'demo_failed'`: the anchor, blind-spot
+(`max_attempts = 2`). The retry shows its five spots at the **four standard points nearest fixation**, (±3°, ±3°)
+(`retry_eccentricity_min/max_deg = 4–4.5`, protocol 1.7.0; the first of them is shown again as the fifth spot),
+so that an eye with severe peripheral loss can still show that it understands the task. Failing both attempts sets `abortReason = 'demo_failed'`: the anchor, blind-spot
 and main phases are skipped and the **gross field check** (§5.11) runs in their place, so the tier is RED
 when that check finds a dense region of loss with confirmed vision elsewhere and RETEST otherwise (§5.9
 rule 1). See [Known consequences](#known-consequences-of-the-starting-constants)(c) for how often this
@@ -556,7 +558,7 @@ The legacy index calculation is retained only as a unitless weighted defect scor
 configVersion(cfg) = `protocol@${cfg.protocol.version}+hov@${cfg.hillOfVision.version}+grid@${cfg.grid.version}`
 ```
 
-Currently `protocol@1.6.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
+Currently `protocol@1.7.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
 the `configVersion` string of the constants that scored it (`domain.ts:TestRecord.configVersion`), so a
 future change to any of the three files is traceable to exactly which historical tests it would have
 scored differently, and `POST /api/reprocess` can re-run `computeResult()` against a *different*
@@ -646,7 +648,9 @@ to weed out patients who do not understand the task, instead disproportionately 
 conditions the tool most needs to catch. A generalised depression sits in an uncomfortable middle: mostly
 testable, but with a non-trivial chance of a spurious RETEST that a technician might reasonably (and
 wrongly) attribute to patient unreliability rather than the demo's fixed, non-eccentricity/age-corrected
-contrast.
+contrast. Protocol 1.6.0 scaled the contrast for age, and 1.7.0 moved the retry to the four central points: tunnel
+fields and central islands now reach the main test. A complete hemianopia still fails, because two of the four central
+points are in the blind half, and goes to the gross field check.
 
 **(d) Generalised depression cannot be distinguished, by this protocol's own outputs, from an artefact
 of the device ceiling — both present identically as `range_limited = true` with a RED/AMBER periphery.**
@@ -693,3 +697,4 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-09-12 | **Anchor bracket estimator** (`anchor.estimator = "bracket"`, `bracket_confirmations = 2`, `max_presentations = 24`; replaces the four-reversal mean chosen earlier the same day). The staircase stops when the dimmest level seen twice sits one fine step above the brightest level missed twice; C_f is the log midpoint. | A single lapse or stray press cannot move the estimate, only delay it. Simulation (150 seeded runs, true anchor 0.15): ideal persona mean 0.166 / median 0.173; typical persona (4 % lapses) mean 0.26 / median 0.21, against 0.29 with the reversal mean and 0.33 under 1.5.0. About 11.5 anchor presentations per eye on average (7 under 1.5.0). `temporal_wedge`/typical detection recovers from 74 % to 83 % in the report's seeds (the cell varies by ±5 points with the seed set); `arcuate`/ideal RETEST falls from 10 % to 1 % together with the demonstration change below. |
 | 2026-09-12 | **Age-scaled demonstration contrast** (`demo.reference_foveal_contrast 0.15`, `reference_eccentricity_deg 16`, `margin_log 1.0`, `contrast_min 4`; replaces the fixed C = 4). | The practice spots sit 1.0 log above the expected threshold at 16° for a normal fovea of the patient's age: about 9 at 45, 11 at 60, 13 at 70, 16 at 80. A 70-year-old with a modest anchor (0.4) had ~1 dB of margin on a comprehension check under the fixed value; it is now ~6 dB. Simulation: `arcuate` ideal/typical detection 90/91 % → 99/97 % because the demonstration no longer fails on sensitivity; `elderly_cataract` healthy GREEN 69 % → 78 %. |
 | 2026-09-12 | **Display heterogeneity accepted.** One monitor model per fleet is not achievable; models will vary between sites and over time. | The per-display calibration every test carries (ruler and corner geometry, technician gamma match, model and brightness setting in the profile name) is what makes displays comparable; the display is a covariate in validation, not a fixed factor; the phone checks in `docs/validation-plan.md` are done once per model. |
+| 2026-12-23 | **Second demonstration attempt moved to the four central points** (`demo.retry_eccentricity_min_deg 4`, `retry_eccentricity_max_deg 4.5`, protocol config 1.7.0). The first attempt, the pass mark (4 of 5), the contrast and the gross check after two failures are unchanged. | About 40 % of simulated clinic eyes with moderate or worse loss failed both attempts and got no field, because practice spots fell in blind areas. In 595 real fields with simulated cooperative patients, referral after a completed test rises from 55 to 68 % and failure of both attempts falls from 43 to 30 %; normal eyes are unchanged within noise (referred 12 and 13 %). Cost: these eyes now take the full test, so the mean time per eye rises from 3.4 to 4.4 minutes in moderate or worse loss and from 3.5 to 6.3 in tunnel, island and half-field patterns. Not known: how often a real patient who does not understand the task passes the easier retry; watch this in the pilot. Evidence: `studies/README.md` section 2. |

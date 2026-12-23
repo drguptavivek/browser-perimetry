@@ -130,6 +130,25 @@ describe('TestRunner', () => {
 		expect(demoCount).toBe(10);
 	});
 
+	it('repeats a failed demo at the four points nearest fixation, so a tunnel field still reaches the main test (protocol 1.7.0)', () => {
+		for (const eye of ['OD', 'OS'] as const) for (const central of [false, true]) {
+			const r = makeRunner(3, { eye, points: gridForEye(eye, DEFAULT_CONFIG.grid, { central }), gridVariant: central ? '24-2-custom-central' : '24-2' });
+			const demo: Trial[] = [];
+			drive(r, (t) => {
+				if (t.kind === 'demo') demo.push(t);
+				return t.contrast !== null && t.kind !== 'fixation_check' && t.kind !== 'blindspot' && Math.hypot(t.xDeg, t.yDeg) < 8;
+			});
+			expect(r.abortReason).toBeNull();
+			expect(demo).toHaveLength(10);
+			expect(demo.slice(0, 5).every((t) => Math.hypot(t.xDeg, t.yDeg) >= 9)).toBe(true);
+			const retry = demo.slice(5);
+			expect(retry.every((t) => Math.abs(t.xDeg) === 3 && Math.abs(t.yDeg) === 3)).toBe(true);
+			expect(new Set(retry.map((t) => t.pointId)).size).toBe(4);
+			expect(retry.every((t, i) => i === 0 || t.pointId !== retry[i - 1].pointId)).toBe(true);
+			expect(r.result().tier).toBe('RED');
+		}
+	});
+
 	it('maps the blind spot to the unseen probes and falls back to the expected location', () => {
 		const r = makeRunner();
 		drive(r, (t) => t.kind !== 'fp_catch' && t.kind !== 'fixation_check' && !(t.kind === 'blindspot' && t.xDeg === 17.5));

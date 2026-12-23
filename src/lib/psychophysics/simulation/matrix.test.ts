@@ -120,7 +120,7 @@ describe('persona x field matrix', () => {
 				expect(cell(field, persona).meanMainDurationMs, `${field}/${persona}`).toBeLessThan(300_000);
 			}
 		}
-		expect(cell('arcuate', 'fatigued').meanMainDurationMs).toBeLessThan(400_000); // slow, lapse-heavy: many repeats
+		expect(cell('arcuate', 'fatigued').meanMainDurationMs).toBeLessThan(420_000); // slow, lapse-heavy: many repeats; 400 s in 1.6.0, 407 s in 1.7.0, where fewer runs stop at the demonstration
 	});
 
 	it('writes docs/simulation-report.md when WRITE_SIM_REPORT=1', () => {

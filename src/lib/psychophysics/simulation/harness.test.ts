@@ -97,7 +97,8 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		for (const f of [FIELDS.arcuate, FIELDS.nasal_step]) {
 			const s = simulateBatch({ field: f }, 300);
 			expect(s.meanMainDurationMs).toBeLessThan(300_000);
-			expect(s.meanTrials).toBeLessThan(170);
+			// 1.7.0: more arcuate fields pass the repeated demonstration and take the full test (mean 168 to 169 trials).
+			expect(s.meanTrials).toBeLessThan(175);
 		}
 	});
 

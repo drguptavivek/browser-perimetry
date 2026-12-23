@@ -181,7 +181,7 @@ export const FIELDS: Record<Exclude<FieldName, 'random_noise'>, SyntheticField> 
 		elevation: pointsWhere((x, y) => !(Math.abs(x) === 3 && Math.abs(y) === 3), Infinity),
 		uniform: 0.3,
 		expectedTiers: ['RED'],
-		description: 'End-stage: only the four central points survive, with a 0.3 log general depression. The demonstration (mid-eccentricity spots) will fail; the gross check must carry it.'
+		description: 'End-stage: only the four central points survive, with a 0.3 log general depression. The first demonstration attempt (mid-eccentricity spots) will fail; the second, at the four central points, can pass.'
 	},
 	concentric_peripheral: {
 		name: 'concentric_peripheral',
