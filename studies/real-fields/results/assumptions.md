@@ -30,9 +30,9 @@ Protocol 1.6.0 is fixed. "Acted on" is RED, AMBER or a failed demonstration (bot
 | Eyes | RED | AMBER | Failed demonstration | Other RETEST | GREEN, raised anchor | GREEN | Acted on | Minutes |
 |---|---|---|---|---|---|---|---|---|
 | Normal | 1 | 3 | 0 | 1 | 0 | 95 | 4 | 3.4 |
-| Early, 14 measured eyes | 48 | 16 | 3 | 1 | 0 | 32 | 67 | 4.0 |
-| Moderate, 4 measured eyes | 55 | 0 | 44 | 1 | 0 | 0 | 99 | 3.8 |
-| Moderate or worse, built (MD -6 to -25) | 48 | 0 | 51 | 0 | 0 | 0 | 100 | 2.8 |
+| Early, 614 clinic eyes | 32 | 20 | 1 | 1 | 1 | 46 | 53 | 3.8 |
+| Moderate, 307 clinic eyes | 71 | 2 | 26 | 0 | 0 | 1 | 99 | 4.4 |
+| Moderate or worse, 595 clinic eyes | 59 | 1 | 40 | 0 | 0 | 0 | 99 | 3.3 |
 | Tunnel, island, half field, built | 97 | 0 | 3 | 0 | 0 | 0 | 100 | 3.5 |
 
 ## Every assumption at its middle value
@@ -40,9 +40,9 @@ Protocol 1.6.0 is fixed. "Acted on" is RED, AMBER or a failed demonstration (bot
 | Eyes | RED | AMBER | Failed demonstration | Other RETEST | GREEN, raised anchor | GREEN | Acted on | Minutes |
 |---|---|---|---|---|---|---|---|---|
 | Normal | 3 | 18 | 1 | 34 | 0 | 44 | 22 | 4.3 |
-| Early, 14 measured eyes | 44 | 16 | 5 | 22 | 0 | 12 | 66 | 4.8 |
-| Moderate, 4 measured eyes | 47 | 0 | 46 | 7 | 0 | 0 | 93 | 4.1 |
-| Moderate or worse, built (MD -6 to -25) | 32 | 0 | 65 | 3 | 0 | 0 | 97 | 2.9 |
+| Early, 614 clinic eyes | 31 | 22 | 4 | 26 | 0 | 17 | 56 | 4.6 |
+| Moderate, 307 clinic eyes | 61 | 1 | 29 | 9 | 0 | 0 | 91 | 4.7 |
+| Moderate or worse, 595 clinic eyes | 45 | 0 | 50 | 4 | 0 | 0 | 96 | 3.4 |
 | Tunnel, island, half field, built | 67 | 0 | 29 | 4 | 0 | 0 | 96 | 3.8 |
 
 ## All assumptions varied together: cooperative patients
@@ -52,9 +52,9 @@ Protocol 1.6.0 is fixed. "Acted on" is RED, AMBER or a failed demonstration (bot
 | Eyes | RED or AMBER | Acted on | Other RETEST | GREEN | Minutes |
 |---|---|---|---|---|---|
 | Normal | 10 (2 to 44) | 11 (3 to 46) | 15 (5 to 25) | 73 (38 to 88) | 3.8 (3.5 to 4.3) |
-| Early, 14 measured eyes | 63 (45 to 78) | 72 (50 to 97) | 8 (0 to 18) | 20 (0 to 40) | 4.3 (3.8 to 4.8) |
-| Moderate, 4 measured eyes | 47 (23 to 65) | 98 (93 to 100) | 2 (0 to 7) | 0 (0 to 0) | 3.8 (2.5 to 4.5) |
-| Moderate or worse, built (MD -6 to -25) | 38 (22 to 53) | 100 (95 to 100) | 0 (0 to 5) | 0 (0 to 0) | 2.6 (2.0 to 3.5) |
+| Early, 614 clinic eyes | 57 (33 to 78) | 62 (35 to 93) | 8 (0 to 18) | 30 (2 to 53) | 4.2 (3.7 to 4.7) |
+| Moderate, 307 clinic eyes | 63 (30 to 83) | 97 (88 to 100) | 2 (0 to 8) | 0 (0 to 5) | 4.3 (3.0 to 5.1) |
+| Moderate or worse, 595 clinic eyes | 52 (28 to 68) | 98 (93 to 100) | 2 (0 to 7) | 0 (0 to 2) | 3.3 (2.3 to 4.0) |
 | Tunnel, island, half field, built | 82 (65 to 93) | 100 (95 to 100) | 0 (0 to 5) | 0 (0 to 0) | 3.5 (2.8 to 4.2) |
 
 Combinations that meet the provisional targets: normal eyes acted on in at most 5 %: 22 %; moderate or worse acted on in at least 80 %: 100 %; both: 22 %.
@@ -66,12 +66,12 @@ Combinations that meet the provisional targets: normal eyes acted on in at most 
 | Eyes | RED or AMBER | Acted on | Other RETEST | GREEN | Minutes |
 |---|---|---|---|---|---|
 | Normal | 8 (2 to 31) | 16 (4 to 44) | 84 (56 to 96) | 0 (0 to 1) | 6.0 (5.1 to 6.9) |
-| Early, 14 measured eyes | 8 (0 to 37) | 27 (8 to 58) | 73 (42 to 92) | 0 (0 to 0) | 5.9 (4.9 to 6.7) |
-| Moderate, 4 measured eyes | 5 (0 to 22) | 58 (32 to 88) | 42 (12 to 68) | 0 (0 to 0) | 4.6 (3.1 to 5.8) |
-| Moderate or worse, built (MD -6 to -25) | 3 (0 to 13) | 75 (55 to 93) | 25 (7 to 45) | 0 (0 to 0) | 3.4 (2.4 to 4.5) |
+| Early, 614 clinic eyes | 10 (0 to 40) | 23 (7 to 60) | 77 (40 to 93) | 0 (0 to 2) | 5.9 (5.0 to 6.7) |
+| Moderate, 307 clinic eyes | 7 (0 to 32) | 48 (22 to 80) | 52 (20 to 78) | 0 (0 to 0) | 5.2 (3.5 to 6.2) |
+| Moderate or worse, 595 clinic eyes | 5 (0 to 22) | 63 (40 to 90) | 37 (10 to 60) | 0 (0 to 0) | 4.2 (2.9 to 5.1) |
 | Tunnel, island, half field, built | 7 (0 to 25) | 65 (47 to 83) | 35 (17 to 53) | 0 (0 to 0) | 4.3 (3.2 to 5.4) |
 
-Combinations that meet the provisional targets: normal eyes acted on in at most 5 %: 8 %; moderate or worse acted on in at least 80 %: 39 %; both: 0 %.
+Combinations that meet the provisional targets: normal eyes acted on in at most 5 %: 8 %; moderate or worse acted on in at least 80 %: 17 %; both: 0 %.
 
 ## Which assumption matters
 
@@ -79,19 +79,19 @@ One assumption moved to its lower, then its upper limit; the others stay at thei
 
 | Assumption | Normal acted on | Normal RETEST | Early acted on | Early GREEN | Moderate or worse acted on | Moderate or worse RETEST | Minutes, normal |
 |---|---|---|---|---|---|---|---|
-| Conversion of Humphrey dB to our contrast (dB) | 17 to 30 | 34 to 31 | 55 to 84 | 18 to 4 | 95 to 98 | 5 to 2 | 4.1 to 4.2 |
-| Dimming of the whole field, as by cataract (dB) | 21 to 34 | 33 to 31 | 63 to 89 | 14 to 1 | 97 to 98 | 3 to 2 | 4.3 to 4.2 |
-| Screen error at the top edge, reversed at the bottom (dB) | 23 to 38 | 31 to 30 | 66 to 73 | 12 to 8 | 98 to 98 | 2 to 3 | 4.3 to 4.6 |
-| Fovea above the four central points (dB) | 18 to 25 | 36 to 33 | 65 to 72 | 15 to 8 | 96 to 98 | 4 to 2 | 4.2 to 4.4 |
-| Extra foveal loss in eyes with a defect (dB) | 22 to 22 | 33 to 33 | 72 to 67 | 8 to 17 | 98 to 95 | 2 to 5 | 4.3 to 4.3 |
-| Gain from the large spot of the gross check (tenths of a log unit) | 22 to 22 | 33 to 33 | 64 to 64 | 13 to 13 | 97 to 97 | 3 to 3 | 4.3 to 4.3 |
-| Variability of responses (tenths of the published value) | 18 to 27 | 34 to 33 | 61 to 71 | 15 to 8 | 97 to 97 | 3 to 3 | 4.2 to 4.5 |
-| Presses when nothing is seen (%) | 23 to 7 | 27 to 80 | 71 to 19 | 14 to 5 | 99 to 71 | 1 to 29 | 4.3 to 4.4 |
-| Over-eager presses in the rhythm of the test, within 600 ms of any spot (%) | 23 to 4 | 27 to 92 | 72 to 16 | 13 to 1 | 99 to 66 | 2 to 34 | 4.3 to 4.1 |
-| Extra guessing after three spots without a press (%) | 22 to 21 | 32 to 35 | 67 to 62 | 13 to 12 | 99 to 92 | 1 to 8 | 4.3 to 4.3 |
-| Clear spots missed from the start (%) | 11 to 46 | 31 to 50 | 61 to 75 | 17 to 1 | 97 to 97 | 3 to 3 | 3.9 to 5.2 |
-| Extra clear spots missed once tired, after 120 spots (%) | 7 to 54 | 32 to 46 | 59 to 75 | 21 to 1 | 98 to 96 | 3 to 4 | 3.8 to 5.9 |
-| Presses to a spot in the blind spot (%) | 19 to 29 | 25 to 68 | 66 to 69 | 14 to 1 | 98 to 97 | 2 to 3 | 4.3 to 4.4 |
-| Unsteady fixation (SD, half degrees) | 23 to 26 | 34 to 63 | 66 to 65 | 11 to 3 | 97 to 97 | 3 to 3 | 4.3 to 4.3 |
-| Mean response time (units of 50 ms) | 21 to 27 | 33 to 38 | 64 to 68 | 14 to 8 | 97 to 97 | 3 to 3 | 4.1 to 5.3 |
-| Late presses, 1 to 3 s after the normal time, which can land on the next spot (%) | 15 to 41 | 29 to 57 | 66 to 65 | 17 to 1 | 97 to 97 | 3 to 3 | 4.0 to 5.4 |
+| Conversion of Humphrey dB to our contrast (dB) | 17 to 30 | 34 to 31 | 42 to 81 | 26 to 4 | 89 to 98 | 9 to 3 | 4.1 to 4.2 |
+| Dimming of the whole field, as by cataract (dB) | 21 to 34 | 33 to 31 | 56 to 87 | 19 to 2 | 95 to 98 | 5 to 2 | 4.3 to 4.2 |
+| Screen error at the top edge, reversed at the bottom (dB) | 23 to 38 | 31 to 30 | 62 to 73 | 16 to 7 | 95 to 96 | 5 to 4 | 4.3 to 4.6 |
+| Fovea above the four central points (dB) | 18 to 25 | 36 to 33 | 58 to 63 | 19 to 14 | 95 to 96 | 5 to 4 | 4.2 to 4.4 |
+| Extra foveal loss in eyes with a defect (dB) | 22 to 22 | 33 to 33 | 63 to 61 | 14 to 22 | 96 to 94 | 4 to 6 | 4.3 to 4.3 |
+| Gain from the large spot of the gross check (tenths of a log unit) | 22 to 22 | 33 to 33 | 57 to 57 | 17 to 17 | 96 to 96 | 4 to 4 | 4.3 to 4.3 |
+| Variability of responses (tenths of the published value) | 18 to 27 | 34 to 33 | 54 to 64 | 20 to 11 | 95 to 96 | 5 to 4 | 4.2 to 4.5 |
+| Presses when nothing is seen (%) | 23 to 7 | 27 to 80 | 67 to 19 | 19 to 5 | 99 to 61 | 1 to 39 | 4.3 to 4.4 |
+| Over-eager presses in the rhythm of the test, within 600 ms of any spot (%) | 23 to 4 | 27 to 92 | 65 to 15 | 18 to 2 | 98 to 57 | 2 to 43 | 4.3 to 4.1 |
+| Extra guessing after three spots without a press (%) | 22 to 21 | 32 to 35 | 61 to 56 | 17 to 15 | 98 to 90 | 2 to 10 | 4.3 to 4.3 |
+| Clear spots missed from the start (%) | 11 to 46 | 31 to 50 | 52 to 67 | 24 to 2 | 94 to 97 | 6 to 3 | 3.9 to 5.2 |
+| Extra clear spots missed once tired, after 120 spots (%) | 7 to 54 | 32 to 46 | 50 to 71 | 27 to 1 | 96 to 96 | 4 to 4 | 3.8 to 5.9 |
+| Presses to a spot in the blind spot (%) | 19 to 29 | 25 to 68 | 60 to 64 | 19 to 1 | 95 to 95 | 5 to 5 | 4.3 to 4.4 |
+| Unsteady fixation (SD, half degrees) | 23 to 26 | 34 to 63 | 61 to 61 | 17 to 5 | 95 to 95 | 5 to 5 | 4.3 to 4.3 |
+| Mean response time (units of 50 ms) | 21 to 27 | 33 to 38 | 57 to 60 | 17 to 12 | 96 to 95 | 4 to 5 | 4.1 to 5.3 |
+| Late presses, 1 to 3 s after the normal time, which can land on the next spot (%) | 15 to 41 | 29 to 57 | 57 to 63 | 23 to 0 | 96 to 93 | 5 to 7 | 4.0 to 5.4 |

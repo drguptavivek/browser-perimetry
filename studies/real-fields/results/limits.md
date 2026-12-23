@@ -8,23 +8,23 @@ Normal eyes acted on: attentive 4 %, middle 22 %. Normal eyes GREEN: attentive 9
 
 ## By mean deviation
 
-Measured glaucoma patterns made shallower or deeper to reach each value.
+Measured clinic eyes within 0.5 dB of each value (within 2 dB from -15 dB down).
 
-| Mean deviation (dB) | Attentive: acted on | RETEST | GREEN | Middle: acted on | RETEST | GREEN |
-|---|---|---|---|---|---|---|
-| -1 | 3 | 1 | 96 | 19 | 35 | 46 |
-| -2 | 26 | 1 | 73 | 41 | 30 | 29 |
-| -3 | 64 | 2 | 34 | 64 | 24 | 12 |
-| -4 | 88 | 1 | 11 | 78 | 18 | 4 |
-| -5 | 97 | 0 | 2 | 88 | 11 | 1 |
-| -6 | 99 | 1 | 0 | 89 | 11 | 0 |
-| -7 | 99 | 1 | 0 | 91 | 9 | 0 |
-| -8 | 100 | 0 | 0 | 93 | 7 | 0 |
-| -10 | 100 | 0 | 0 | 94 | 6 | 0 |
-| -12 | 100 | 0 | 0 | 97 | 3 | 0 |
-| -15 | 100 | 0 | 0 | 98 | 2 | 0 |
-| -20 | 100 | 0 | 0 | 99 | 1 | 0 |
-| -25 | 100 | 0 | 0 | 100 | 0 | 0 |
+| Mean deviation (dB) | Eyes | Attentive: acted on | RETEST | GREEN | Middle: acted on | RETEST | GREEN |
+|---|---|---|---|---|---|---|---|
+| -1 | 279 | 8 | 1 | 90 | 24 | 34 | 42 |
+| -2 | 253 | 21 | 1 | 78 | 34 | 31 | 36 |
+| -3 | 199 | 36 | 1 | 63 | 46 | 28 | 26 |
+| -4 | 129 | 63 | 1 | 36 | 65 | 22 | 13 |
+| -5 | 114 | 78 | 0 | 21 | 75 | 18 | 8 |
+| -6 | 81 | 95 | 0 | 5 | 84 | 14 | 1 |
+| -7 | 73 | 97 | 0 | 2 | 88 | 12 | 0 |
+| -8 | 55 | 99 | 1 | 0 | 91 | 9 | 0 |
+| -10 | 35 | 100 | 0 | 0 | 92 | 8 | 0 |
+| -12 | 35 | 100 | 0 | 0 | 94 | 6 | 0 |
+| -15 | 111 | 100 | 0 | 0 | 98 | 3 | 0 |
+| -20 | 53 | 100 | 0 | 0 | 99 | 1 | 0 |
+| -25 | 37 | 100 | 0 | 0 | 100 | 0 | 0 |
 
 ## One connected defect, attentive patient: acted on (GREEN), %
 

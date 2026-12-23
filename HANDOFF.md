@@ -546,5 +546,6 @@ before proposing a protocol change, and add a row after each new version or tria
 changed. The project is now under the MIT licence (`LICENSE`).
 
 Its second round (section 2 there) maps which loss the test can and cannot find, varies every assumption and rule, and records
-the council's advice. Leading candidate, not adopted: second practice attempt at the four central points, with three misses
-instead of two. It needs the owner's decision and a fresh test. Work on speed comes after accuracy.
+the council's advice. Best change, not adopted: second practice attempt at the four central points, confirmed on 595 real eyes
+with moderate or worse loss. Three misses instead of two cuts false alarms but costs early loss; the owner decides. Work on
+speed comes after accuracy.

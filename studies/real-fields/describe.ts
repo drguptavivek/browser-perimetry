@@ -1,6 +1,6 @@
 /** Describes the upstream data against the protocol's assumptions. Prints Markdown. */
 import { existsSync } from 'node:fs';
-import { WORK, dbPerYear, glaucoma, hillResiduals, load, mean, median, normals, points, scored, sd, sorted } from './fields';
+import { WORK, clinic, dbPerYear, glaucoma, hillResiduals, load, mean, median, normals, points, scored, sd, sorted } from './fields';
 
 const f1 = (v: number) => v.toFixed(1), row = (...c: unknown[]) => console.log(`| ${c.join(' | ')} |`);
 const head = (...c: string[]) => { row(...c); row(...c.map(() => '---')); };
@@ -10,6 +10,8 @@ console.log('## Eyes used\n');
 console.log(`${normals.length} normal eyes, ${load('normals').id.length} tests, median age ${median(normals.map((e) => e.age))}, ${f1(dbPerYear * 10)} dB per decade. ${glaucoma.length} glaucoma eyes, ${load('glaucoma').id.length} tests, median age ${median(glaucoma.map((e) => e.age))}.\n`);
 console.log(`Glaucoma mean deviation (dB): ${sorted(glaucoma.map((e) => e.md)).map(f1).join(', ')}.`);
 console.log(`${glaucoma.filter((e) => e.md <= -2).length} eyes are at -2 dB or worse, ${glaucoma.filter((e) => e.md <= -6).length} at -6 dB or worse.\n`);
+const band = (lo: number, hi: number) => clinic.filter((e) => e.md > lo && e.md <= hi).length;
+console.log(`${clinic.length} clinic eyes (University of Washington, routine care, any diagnosis), one per patient, three tests within three years, median age ${f1(median(clinic.map((e) => e.age)))}. Mean deviation better than -2 dB: ${band(-2, 99)}; -2 to -6: ${band(-6, -2)}; -6 to -12: ${band(-12, -6)}; -12 or worse: ${band(-99, -12)}.\n`);
 for (const k of ['normals', 'glaucoma']) { const D = load(k), n = D.id.length, s = (c: string, t: number) => ((100 * D[c].filter((v: number) => v > t).length) / n).toFixed(1); console.log(`- ${k}: tests with fixation losses > 20 %: ${s('fl', 0.2)} %; false positives > 15 %: ${s('fpr', 0.15)} %; false negatives > 20 %: ${s('fnr', 0.2)} %`); }
 
 console.log('\n## Test-retest variability by sensitivity (glaucoma eyes, 12 tests each)\n');

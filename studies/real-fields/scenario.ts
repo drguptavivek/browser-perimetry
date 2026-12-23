@@ -3,7 +3,7 @@ import { FIELDS } from './.work/base/psychophysics/fixtures/fields';
 import { DEFAULT_CONFIG } from './.work/engine/psychophysics/config';
 import type { Rng } from './.work/engine/psychophysics/rng';
 import { TestRunner } from './.work/engine/psychophysics/runner';
-import { glaucoma, ids, meanDeviation, normalDeviation, normals, points, scored, type EyeRecord } from './fields';
+import { clinic, ids, normals, points, scored, type EyeRecord } from './fields';
 import { testEye } from './patient';
 
 type Limits = readonly [lower: number, middle: number, upper: number, name: string, basis: string];
@@ -80,22 +80,10 @@ export function simulate(e: EyeRecord, a: Assumptions, cfg: ReturnType<typeof co
 }
 
 // ---- eyes ----
-export const early = glaucoma.filter((e) => e.md <= -2 && e.md > -6), moderate = glaucoma.filter((e) => e.md <= -6);
-const shapes = [...early, ...moderate], made = new Map<string, EyeRecord>();
+export const early = clinic.filter((e) => e.md <= -2 && e.md > -6), moderate = clinic.filter((e) => e.md <= -6 && e.md > -12), worse = clinic.filter((e) => e.md <= -6);
+/** Eyes within 0.5 dB of a mean deviation; within 2 dB from -15 dB down. */
+export const atMd = (md: number) => clinic.filter((e) => Math.abs(e.md - md) <= (md <= -15 ? 2 : 0.5));
 export const pick = <T,>(rng: Rng, a: readonly T[]) => a[rng.int(0, a.length - 1)];
-/** A measured glaucoma pattern made deeper or shallower until its mean deviation equals the target. Points within 2 dB of normal stay normal, unless the target cannot be reached without them. */
-export function scaled(rng: Rng, target: number): EyeRecord {
-	const i = rng.int(0, shapes.length - 1), key = `${i}|${target}`, e = shapes[i];
-	if (!made.has(key)) {
-		let least = 0;
-		const at = (k: number) => Object.fromEntries(ids.map((p) => { const d = normalDeviation(e, p); return [p, Math.max(0, e.db[p] - d + k * (d < -2 ? d : -least))]; }));
-		if (meanDeviation({ ...e, db: at(200) }) > target) least = 0.5;
-		let lo = 0, hi = 200;
-		for (let n = 0; n < 40; n++) { const k = (lo + hi) / 2; if (meanDeviation({ ...e, db: at(k) }) > target) lo = k; else hi = k; }
-		made.set(key, { ...e, db: at(hi), md: target });
-	}
-	return made.get(key)!;
-}
 const lose = (e: EyeRecord, loss: (id: string) => number): EyeRecord => ({ ...e, db: Object.fromEntries(ids.map((p) => [p, Math.max(0, e.db[p] - loss(p))])) });
 export type PatternName = keyof typeof FIELDS;
 export const pattern = (rng: Rng, name: PatternName) => lose(pick(rng, normals), (p) => 10 * ((FIELDS[name].elevation.get(p) ?? 0) + FIELDS[name].uniform));

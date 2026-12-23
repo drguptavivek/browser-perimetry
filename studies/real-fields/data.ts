@@ -11,7 +11,8 @@ const PYVF = `${RAW}/mohaEs/PyVisualField/3445476bfacb65a8af1155491ecfa69cbad56b
 export const SOURCES = {
 	normals: { url: `${PYVF}/vfctrSunyiu24d2.pkl`, sha256: '7b686ca4f6e9558597043567e9f27d2912be258207cad457c68d83bf80308878' },
 	glaucoma: { url: `${PYVF}/vfpwgRetest24d2.pkl`, sha256: '5b2599de61ebd492f84c251552ed1616920576a022c2f3722ffa5de7576e3ca6' },
-	responseTimes: { url: `${RAW}/turpinandrew/OPI/dd9dbf97914d23c387bb2889b6e57e03bc30b115/pkg/OPI/data/RtDbUnits.RData`, sha256: '168d52e3fb9a8adf0b7b531de62f34c3b9d7bb9566d682314661862c6c609db5' }
+	responseTimes: { url: `${RAW}/turpinandrew/OPI/dd9dbf97914d23c387bb2889b6e57e03bc30b115/pkg/OPI/data/RtDbUnits.RData`, sha256: '168d52e3fb9a8adf0b7b531de62f34c3b9d7bb9566d682314661862c6c609db5' },
+	clinic: { url: `${RAW}/uw-biomedical-ml/uwhvf/0c07384b1345aca702f503a959d8815ff0bfa17a/CSV/VF_Data.csv`, sha256: '5b6999ca0ca229a93b1aacc44bbac7f68eb28962ace0aa9ef31e7fca28fb6b0e' }
 };
 /** Supplement 2 of doi:10.1016/j.dib.2018.09.079; the publisher has no stable direct link, so save it under this name by hand. */
 export const IOWA = { file: 'Lit/1-s2.0-S2352340918311570-mmc2.xlsx', sha256: '13a6ff66583859c7c373869905d4af953e8bf96722da4246395a6f161bb8b737' };
@@ -143,6 +144,26 @@ export function xlsx(b: Buffer): Record<string, Record<string, string>[]> {
 	}));
 }
 
+/** One eye per patient: the latest three tests taken within three years. The eye is the right one for even patient numbers, if it qualifies. */
+function clinicEyes(b: Buffer): Table {
+	const [head, ...rows] = b.toString('utf8').trim().split(/\r?\n/).map((l) => l.replaceAll('"', '').split(','));
+	const col = (n: string) => head.indexOf(n), [pat, side, age, time, first] = ['PatID', 'Eye', 'Age', 'Time_from_Baseline', 'Sens_1'].map(col);
+	const eyes = new Map<string, string[][]>(), out: Table = { id: [], eye: [], age: [] };
+	for (const r of rows) eyes.set(r[pat] + r[side], [...(eyes.get(r[pat] + r[side]) ?? []), r]);
+	const latest = (k: string) => {
+		const t = (eyes.get(k) ?? []).sort((x, y) => +x[time] - +y[time]);
+		for (let i = t.length - 3; i >= 0; i--) if (+t[i + 2][time] - +t[i][time] <= 3 && +t[i][age] >= 18) return t.slice(i, i + 3);
+	};
+	for (const id of new Set(rows.map((r) => r[pat]))) {
+		const sides = +id % 2 ? ['Left', 'Right'] : ['Right', 'Left'];
+		for (const r of latest(id + sides[0]) ?? latest(id + sides[1]) ?? []) {
+			out.id.push(id); out.eye.push(r[side]); out.age.push(+r[age]);
+			for (let l = 1; l <= 54; l++) (out[`l${l}`] ??= []).push(+r[first + l - 1]);
+		}
+	}
+	return out;
+}
+
 export async function prepare(work: string): Promise<void> {
 	mkdirSync(`${work}/data`, { recursive: true });
 	const get = async (k: keyof typeof SOURCES) => {
@@ -154,10 +175,11 @@ export async function prepare(work: string): Promise<void> {
 		}
 		return check(readFileSync(f), SOURCES[k].sha256, k);
 	};
-	const [n, g, rt] = await Promise.all([get('normals'), get('glaucoma'), get('responseTimes')]);
+	const [n, g, rt, c] = await Promise.all([get('normals'), get('glaucoma'), get('responseTimes'), get('clinic')]);
 	const save = (k: string, v: unknown) => writeFileSync(`${work}/data/${k}.json`, JSON.stringify(v));
 	save('normals', pandasTable(n));
 	save('glaucoma', pandasTable(g));
+	save('clinic', clinicEyes(c));
 	const [Rt, Dist, Person] = rNumericColumns(rt);
 	save('responseTimes', { Rt, Dist, Person });
 	if (existsSync(IOWA.file)) save('iowa', xlsx(check(readFileSync(IOWA.file), IOWA.sha256, 'Iowa workbook')));

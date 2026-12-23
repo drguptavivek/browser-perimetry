@@ -82,7 +82,10 @@ Two faults found on the way, **not fixed**:
 ### Second round: limits, assumptions and council proposals (2026-12-23)
 
 Here every assumption about patient, eye and screen was varied between limits, and so was every protocol rule. Many limits
-are invented, so the spread shows how much we do not know; it is not a confidence interval. Moderate and advanced loss form
+are invented, so the spread shows how much we do not know; it is not a confidence interval. The eyes with loss are real: one
+eye each of 1,998 patients in routine care at the University of Washington, of whom 614 have early loss (mean deviation -2 to
+-6 dB) and 595 moderate or worse (below -6 dB). Their diagnosis is not recorded, and any eye disease can be the cause. The
+normal eyes are the same 91 as in section 1. Moderate and advanced loss form
 one group. Terms: **referred** is RED or AMBER after a completed test; **failed** is a demonstration in
 which both attempts failed. The protocol then gives RETEST, one repeat the same day, and referral if that also fails. **Acted
 on** is referred plus failed, so it assumes that the repeat fails too; this overstates it, most of all in normal eyes. Provisional targets, to be set by the clinical owner: normal eyes acted
@@ -92,8 +95,9 @@ on in at most 5 %, moderate or worse in at least 80 %.
 
 | Loss | Acted on (%) | Expectation |
 |---|---|---|
-| Mean deviation -5 dB or worse; arcuate, half-field, tunnel, island | 97 to 100 | Found |
-| Mean deviation -4, -3, -2 dB | 88, 64, 26 | Found often, sometimes, seldom |
+| Mean deviation -6 dB or worse | 95 to 100 | Found |
+| Mean deviation -5, -4, -3, -2 dB | 78, 63, 36, 21 | Found often to seldom |
+| Built arcuate, half-field, tunnel or island pattern | 100 | Found |
 | Three connected points, 20 / 15 / 12 / 8 dB deep | 99 / 79 / 55 / 16 | Deep found; 12 dB about half; 8 dB mostly missed |
 | One point, 20 / 12 dB deep | 73 / 23 | Often missed |
 | Three points, 12 dB: top two rows / bottom two rows | 71 / 52 | Loss in the lower field is easier to miss |
@@ -111,32 +115,38 @@ not exclude early glaucoma. Early loss stays a target.
   43 % (late presses) or 34 % (clear spots missed). False, over-eager and blind-spot presses and unsteady fixation cause RETEST
   instead (66 to 85 %). Slow but steady responses cost almost nothing.
 - **Patients who press where they see nothing** (guessing after three unseen spots, at its upper limit): moderate or worse loss
-  acted on falls from 99 to 92 %, and in an otherwise attentive patient referral after a completed test falls from 48 to 34 %.
-  The missing eyes become RETEST, not GREEN. Constant false or over-eager presses do more harm.
-- False presses hide loss: at their upper limit, moderate or worse loss acted on falls from 99 to 71 %.
-- **"Moderate or worse, 100 % acted on" is misleading.** About half of these eyes fail the demonstration and never get a field.
+  acted on falls from 98 to 90 %, and in an otherwise attentive patient referral after a completed test falls from 62 to 53 %.
+  The missing eyes become RETEST, not GREEN.
+- Constant false presses do more harm: at their upper limit, moderate or worse loss acted on falls from 99 to 61 %.
+- **"Moderate or worse, 99 % acted on" is misleading.** About 40 % of these eyes fail the demonstration and never get a field.
   No simulated patient misunderstands the task, so we cannot say how often a normal patient would fail for that reason.
 
 **Changes tested.** Cooperative patients, %. The full list is in `proposals.md`.
 
-| Change | Normal referred | Early referred | Three points, 12 dB, acted on | Moderate or worse, built, referred | Tunnel or half field referred | Verdict |
+| Change | Normal referred | Early referred | Early GREEN | Three points, 12 dB, acted on | Moderate or worse referred | Verdict |
 |---|---|---|---|---|---|---|
-| Protocol 1.6.0 | 12 | 63 | 58 | 40 | 83 | |
-| Second practice attempt at the four central points | 13 | 68 | 58 | 59 | 94 | **Best single change.** More eyes with severe loss get a field; no clear cost |
-| Both attempts in the centre | 12 | 69 | 59 | 63 | 93 | Four measured moderate eyes gain less (47 to 53, against 68) |
-| Three misses, not two, before the brightest spot | 5 | 54 | 44 | 40 | 83 | Fewer false alarms; more small and early loss missed |
-| Four misses | 3 | 50 | 33 | 39 | 83 | Costs too much early loss |
-| Extra misses only at isolated points (council's idea) | 7 | 58 | 49 | 40 | 83 | No better trade, and little gain in difficult patients. Withdrawn by its authors |
-| Second attempt in the centre + three misses | 5 | 60 | 43 | 59 | 95 | **Leading candidate.** Combined after seeing the first results, so it needs a fresh test |
-| Centre + three misses + fixation loss as a warning | 5 | 59 | 43 | 63 | 94 | RETEST in normal eyes 15 to 10 |
-| Pace from the patient's own speed, fixed or following | No change | No change | - | No change | No change | Saves 0.1 to 0.2 min in cooperative patients, adds 0.2 to 0.7 min in difficult ones. This version could cut the response window to 1 s, which the council now advises against. Its version (window never below 1.5 s, shorter gaps only) has not been run |
-| Repeat a spot after a press within 250 ms | No useful change | No useful change | - | No change | No change | Not useful as built |
-| Response window, RED and AMBER counts | Little change | Little change | - | No change | No change | These settings hardly matter to who is acted on |
+| Protocol 1.6.0 | 12 | 56 | 31 | 58 | 55 | |
+| Second practice attempt at the four central points | 13 | 59 | 31 | 58 | 68 | **Best change, confirmed on new eyes.** More eyes with severe loss get a field; no clear cost |
+| Both attempts in the centre | 12 | 56 | 32 | 59 | 70 | Much the same |
+| Three misses, not two, before the brightest spot | 5 | 42 | 43 | 44 | 55 | Fewer false alarms, paid for with early loss |
+| Four misses | 3 | 36 | 49 | 33 | 53 | Costs too much early loss |
+| Extra misses only at isolated points (council's idea) | 7 | 48 | 38 | 49 | 54 | An intermediate trade; little gain in difficult patients |
+| Second attempt in the centre + three misses | 5 | 44 | 44 | 43 | 67 | The practice gain holds; three misses costs more early loss than first thought |
+| Centre + three misses + fixation loss as a warning | 5 | 44 | 46 | 43 | 70 | RETEST in normal eyes 15 to 10 |
+| Pace from the patient's own speed, fixed or following | No change | No change | - | - | No change | Saves 0.1 to 0.2 min in cooperative patients, adds 0.2 to 0.7 min in difficult ones. This version could cut the response window to 1 s, which the council now advises against. Its version (window never below 1.5 s, shorter gaps only) has not been run |
+| Repeat a spot after a press within 250 ms | No useful change | No useful change | - | - | No change | Not useful as built |
+| Response window, RED and AMBER counts | Little change | Little change | - | - | No change | These settings hardly matter to who is acted on |
+
+**Why the eyes were changed.** The first run used 18 glaucoma eyes, only four at -6 dB or worse, and patterns made deeper by
+calculation. The changes were chosen there. On the clinic eyes, which played no part in that choice, moving the second practice
+attempt helped as before (moderate or worse referred 55 to 68 %). Three misses looked cheap at first (early referred 63 to 54 %)
+and is not: 56 to 42 %, probably because these eyes have more scattered, shallow loss. The first results are in commit `4db506d`.
 
 Random sets of rules (`trade-offs.md`) only confirm that false alarms, missed early loss and RETEST trade against each other.
-None is a candidate: they were chosen on the same few eyes.
+None is a candidate: they were chosen and reported on the same eyes.
 
-**Council of 2026-12-23** (Codex, Gemini and Claude models; opinions, not evidence). After seeing these runs all three agree:
+**Council of 2026-12-23** (Codex, Gemini and Claude models; opinions, not evidence). They saw the first run, not the clinic
+eyes. All three agreed:
 
 1. Move only the second practice attempt to the centre. Codex would put this forward alone first; Gemini and Claude with
    three misses.
@@ -173,7 +183,7 @@ false presses are as slow as true ones), and a rule that keeps RED when presses 
 | A sound method gives a useful test | A tablet test close to ours found 35 % of moderate or worse glaucoma at 90 % specificity in South India | Richardson 2023 | The reason for the accuracy study |
 
 | The test refers few normal eyes (about 2 %) | Only if the patient seldom errs. With plausible lapses, late presses and tiredness it is 12 % or more | Section 2, second round | Open |
-| Eyes with severe loss are found by their field | About half never reach the field test: they fail the practice | Section 2, second round | Central second attempt proposed |
+| Eyes with severe loss are found by their field | About 40 % never reach the field test: they fail the practice | Section 2, second round | Central second attempt proposed |
 
 What held: threshold-related suprathreshold testing is an accepted screening method (IPS 1990, 2010); age changes the
 level of the hill much more than its shape (Marín-Franch 2018); the 1.5 s response window is long enough for visible
@@ -188,7 +198,8 @@ spots (12 people, McKendrick 2014).
 4. How often real patients lose fixation, press by mistake or tire. Every such rate here is our assumption: the benefit
    of the fixation-loss change depends on an invented 10 % rate, and the tired patient on an invented 25 % lapse rate.
 5. Repeatability in the same eye.
-6. Advanced loss: only four eyes here are at -6 dB or worse.
+6. Eyes with a known diagnosis. The 595 with moderate or worse loss come from routine care, so other diseases are included, and
+   the hospital is in the United States.
 7. Rest breaks, lid recheck and taught practice. They were not simulated, because the result would only repeat whatever
    effect we assumed.
 
@@ -213,7 +224,8 @@ spots (12 people, McKendrick 2014).
    central points.
 3. Whether to correct the simulator (anchor and variability) and regenerate `docs/simulation-report.md`.
 4. Regional normal values: wait for our own normal data, or adopt provisionally.
-5. Three misses instead of two: false referral 12 to 5 %, but three-point 12 dB defects found 58 to 43 %.
+5. Three misses instead of two: false referral 12 to 5 %, but early loss referred 56 to 42 % and three-point 12 dB defects
+   found 58 to 44 %.
 6. The targets for false referral and detection (5 % and 80 % are provisional).
 
 ## 7. Adding a version or a study

@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { createRng, type Rng } from './.work/engine/psychophysics/rng';
 import { mean, normals, sorted, type EyeRecord } from './fields';
-import { ASSUMPTIONS, ATTENTIVE, OUTCOMES, PLACES, RULES, configFor, early, focal, middle, moderate, pattern, pick, scaled, simulate, uniformLoss, type Assumptions, type PatternName, type Rules } from './scenario';
+import { ASSUMPTIONS, ATTENTIVE, OUTCOMES, PLACES, RULES, configFor, early, focal, middle, moderate, atMd, pattern, pick, simulate, uniformLoss, worse, type Assumptions, type PatternName, type Rules } from './scenario';
 
 const JOINT = 200, CONTEXTS = 60, RULE_SETS = 120;
 type Outcome = { counts: number[]; minutes: number };
@@ -43,9 +43,9 @@ type Eye = (rng: Rng) => EyeRecord;
 const BUILT: PatternName[] = ['tunnel', 'central_island', 'concentric_peripheral', 'double_arcuate', 'altitudinal_superior', 'hemianopia'];
 const GROUPS: [string, Eye][] = [
 	['Normal', (r) => pick(r, normals)],
-	['Early, 14 measured eyes', (r) => pick(r, early)],
-	['Moderate, 4 measured eyes', (r) => pick(r, moderate)],
-	['Moderate or worse, built (MD -6 to -25)', (r) => scaled(r, -r.int(6, 25))],
+	[`Early, ${early.length} clinic eyes`, (r) => pick(r, early)],
+	[`Moderate, ${moderate.length} clinic eyes`, (r) => pick(r, moderate)],
+	[`Moderate or worse, ${worse.length} clinic eyes`, (r) => pick(r, worse)],
 	['Tunnel, island, half field, built', (r) => pattern(r, pick(r, BUILT))]
 ];
 /** One kind of behaviour at its upper limit in an otherwise attentive patient. */
@@ -90,7 +90,7 @@ function* jobs(): Generator<() => Row> {
 	for (const k of keys(ASSUMPTIONS)) for (const side of [0, 2]) yield () => ({ kind: 'one', label: `${k}:${side}`, groups: groups(1000, 11, () => always({ ...MID, [k]: ASSUMPTIONS[k][side] })) });
 	for (const kind of PATIENTS) for (let i = 0; i < JOINT; i++) yield () => { const a = drawPatient(createRng(9000 + i), kind); return { kind, label: String(i), assumptions: a, groups: groups(60, 20000 + 10 * i, () => always(a)) }; };
 	const both = (eye: Eye, n: number, seed: number) => [ATTENTIVE, MID].map((a) => test(eye, n, false, seed, always(a)));
-	for (const md of MDS) yield () => ({ kind: 'md', label: String(md), groups: both((r) => scaled(r, md), 2000, 31 - md) });
+	for (const md of MDS) yield () => ({ kind: 'md', label: String(md), groups: both((r) => pick(r, atMd(md)), 2000, 31 - md) });
 	for (const s of SIZES) for (const d of DEPTHS) yield () => ({ kind: 'focal', label: `${s}:${d}`, groups: both((r) => focal(r, s, d), 1000, 1000 + 100 * s + d) });
 	for (const place of keys(PLACES)) for (const d of [8, 12, 20]) yield () => ({ kind: 'place', label: `${place}:${d}`, groups: both((r) => focal(r, 3, d, place), 1500, 3000 + d) });
 	for (const [name, eye] of PATTERNS) yield () => ({ kind: 'pattern', label: name, groups: both(eye, 1500, 5000) });
@@ -135,7 +135,7 @@ const REPORTS: Record<string, (rows: Row[]) => void> = {
 		const base = (k: string) => rows.find((r) => r.kind === k)!.groups[0];
 		console.log(`Normal eyes acted on: attentive ${pct(acted(base('attentive')))} %, middle ${pct(acted(base('mid')))} %. Normal eyes GREEN: attentive ${pct(green(base('attentive')))} %, middle ${pct(green(base('mid')))} %.\n`);
 		const pair = (kind: string, label: string) => [0, 1].flatMap((i) => { const o = cell(kind, label, i); return [pct(acted(o)), pct(repeat(o)), pct(green(o))]; }), cols = ['Attentive: acted on', 'RETEST', 'GREEN', 'Middle: acted on', 'RETEST', 'GREEN'];
-		console.log('## By mean deviation\n\nMeasured glaucoma patterns made shallower or deeper to reach each value.\n'); head(['Mean deviation (dB)', ...cols]); for (const m of MDS) line([m, ...pair('md', String(m))]);
+		console.log('## By mean deviation\n\nMeasured clinic eyes within 0.5 dB of each value (within 2 dB from -15 dB down).\n'); head(['Mean deviation (dB)', 'Eyes', ...cols]); for (const m of MDS) line([m, atMd(m).length, ...pair('md', String(m))]);
 		for (const [i, who] of ['attentive', 'middle'].entries()) { console.log(`\n## One connected defect, ${who} patient: acted on (GREEN), %\n`); head(['Points', ...DEPTHS.map((d) => (d === 99 ? 'Total loss' : `${d} dB`))]); for (const s of SIZES) line([s, ...DEPTHS.map((d) => { const o = cell('focal', `${s}:${d}`, i); return `${pct(acted(o))} (${pct(green(o))})`; })]); }
 		console.log('\n## Three connected points, by place: acted on (GREEN), %\n'); head(['Place', ...['Attentive', 'Middle'].flatMap((w) => [8, 12, 20].map((d) => `${w}, ${d} dB`))]); for (const p of keys(PLACES)) line([p, ...[0, 1].flatMap((i) => [8, 12, 20].map((d) => { const o = cell('place', `${p}:${d}`, i); return `${pct(acted(o))} (${pct(green(o))})`; }))]);
 		console.log('\n## By pattern\n\nBuilt patterns from the repository. "Raised anchor" is GREEN with the note that central sensitivity is reduced.\n'); head(['Pattern', ...cols, 'Attentive: raised anchor', 'Middle: raised anchor']); for (const [n] of PATTERNS) line([n, ...pair('pattern', n), pct(cell('pattern', n, 0).counts[4]), pct(cell('pattern', n, 1).counts[4])]);
@@ -161,13 +161,13 @@ const REPORTS: Record<string, (rows: Row[]) => void> = {
 	},
 	proposals(rows) {
 		const at = (who: string, name: string) => rows.find((r) => r.kind === `proposal ${who}` && r.label === name)!.groups;
-		console.log(`Changes proposed by the council of 2026-12-23 and their combinations, listed before they were run, except the one marked *, which joins the two best. Every proposal meets the same simulated patients. Values are %. "Referred" is RED or AMBER after a completed test. "Failed" is a demonstration in which both attempts failed, so there is no field. "Acted on" is both. ${REPEAT} Differences under about 3 points are noise.`);
+		console.log(`Changes proposed by the council of 2026-12-23 and their combinations, listed before they were run, except the one marked *, which joins the two best. The changes were first chosen on 18 other eyes, so for them the clinic eyes are a new test. Every proposal meets the same simulated patients. Values are %. "Referred" is RED or AMBER after a completed test. "Failed" is a demonstration in which both attempts failed, so there is no field. "Acted on" is both. ${REPEAT} Differences under about 3 points are noise.`);
 		for (const [who, title] of [['attentive', 'Attentive patient'], ['cooperative', 'Cooperative patients'], ['difficult', 'Difficult patients, every difficulty at once']]) {
 			console.log(`\n## ${title}\n`);
-			head(['Proposal', 'Normal: referred', 'failed', 'RETEST', 'GREEN', 'Early: referred', 'failed', 'GREEN', 'Three points 12 dB: acted on', 'Moderate, 4 measured: referred', 'failed', 'Moderate or worse, built: referred', 'failed', 'RETEST', 'GREEN', 'Tunnel or half field: referred', 'failed', 'Minutes, normal']);
+			head(['Proposal', 'Normal: referred', 'failed', 'RETEST', 'GREEN', 'Early: referred', 'failed', 'GREEN', 'Three points 12 dB: acted on', 'Moderate: referred', 'failed', 'Moderate or worse: referred', 'failed', 'RETEST', 'GREEN', 'Tunnel or half field: referred', 'failed', 'Minutes, normal']);
 			for (const [name] of PROPOSALS) { const [n, e, m, w, t, f] = at(who, name), failed = (o: Outcome) => o.counts[2]; line([name, ...[referred(n), failed(n), repeat(n), green(n), referred(e), failed(e), green(e), acted(f), referred(m), failed(m), referred(w), failed(w), repeat(w), green(w), referred(t), failed(t)].map(pct), n.minutes.toFixed(1)]); }
 		}
-		for (const [title, g, f] of [['Normal eyes acted on', 0, acted], ['Normal eyes with a RETEST', 0, repeat], ['Early loss acted on', 1, acted], ['Moderate or worse, built: referred after a completed test', 3, referred]] as [string, number, (o: Outcome) => number][]) {
+		for (const [title, g, f] of [['Normal eyes acted on', 0, acted], ['Normal eyes with a RETEST', 0, repeat], ['Early loss acted on', 1, acted], ['Moderate or worse: referred after a completed test', 3, referred]] as [string, number, (o: Outcome) => number][]) {
 			console.log(`\n## One difficulty at a time: ${title}\n\nAn attentive patient with one behaviour at its upper limit.\n`);
 			const some = PROPOSALS.map((p) => p[0]).filter((n) => ['1.6.0', 'Second practice in the centre', '3 misses', '4 misses', 'Second in the centre + 3 misses *', 'Centre + 3 misses, fixation loss a warning'].includes(n));
 			head(['Behaviour', ...some]);
