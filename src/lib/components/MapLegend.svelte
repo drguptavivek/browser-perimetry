@@ -8,7 +8,7 @@
 	 */
 	import { t } from '#lib/i18n/index.js';
 
-	let { testid, gross = false }: { testid?: string; /** Show the gross-field-check rows. */ gross?: boolean } = $props();
+	let { testid, gross = false, notCounted = false }: { testid?: string; /** Show the gross-field-check rows. */ gross?: boolean; /** The test recorded points beside the blind spot (before protocol 1.8.0). */ notCounted?: boolean } = $props();
 </script>
 
 <ul class="map-legend" data-testid={testid}>
@@ -35,10 +35,12 @@
 		<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="10" rx="7" ry="5" class="legend-blindspot" /></svg>
 		<span>{t('operator.result.legend_blind_spot')}</span>
 	</li>
-	<li>
-		<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" class="legend-excluded" /></svg>
-		<span>{t('operator.result.legend_not_counted')}</span>
-	</li>
+	{#if notCounted}
+		<li>
+			<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" class="legend-excluded" /></svg>
+			<span>{t('operator.result.legend_not_counted')}</span>
+		</li>
+	{/if}
 	{#if gross}
 		<li>
 			<svg class="legend-swatch" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" class="legend-gross-seen" /></svg>

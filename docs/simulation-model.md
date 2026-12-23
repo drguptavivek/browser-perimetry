@@ -134,7 +134,7 @@ telemetry keeps the protocol's nominal ISI and window values. `window.__perimetr
 - **Difficult personas** mostly end in RETEST: unsteady fixation and searching eyes through fixation losses,
   anxious pressers through false positives. That is the intended failure mode: repeat, or refer for formal
   perimetry, rather than a wrong tier.
-- **Duration.** A healthy eye's main test averages about 4.3 minutes with the 24-2C grid, 15 % blanks and
+- **Duration.** A healthy eye's main test averages about 4 minutes with the standard grid, 15 % blanks and
   12 % false-negative checks; defect fields about 4.5 to 5 minutes. Disabling the central supplement
   (`protocol.central_supplement.enabled`) saves about 25 s; the reliability trials cost about 27 s.
 - **Known limits** (decision log, protocol.md section 8): total loss is indistinguishable from a

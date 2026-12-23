@@ -812,8 +812,8 @@
 
 		<label class="control field">{t('operator.session.protocol')}
 			<select data-testid="test-pattern" bind:value={selectedPattern}>
-				<option value="24-2">{t('operator.session.protocol_primary')}</option>
 				<option value="24-2-custom-central">{t('operator.session.protocol_central')}</option>
+				<option value="24-2">{t('operator.session.protocol_primary')}</option>
 			</select>
 		</label>
 		<p class="hint">{t('operator.session.central_note')}</p>

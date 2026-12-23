@@ -4,7 +4,7 @@ Decision with the clinical owner, 2026-09-11: stimulus levels, hill-of-vision co
 
 ## Reference and protocol separation
 
-Plain **SAP 24-2** is the primary reference for the primary browser 24-2 protocol. Record instrument, software, threshold strategy, eye, date, optical correction and raw pointwise results; the grid name does not specify SITA Standard/Fast/Faster. An additional 24-2C protocol should be evaluated separately against a matching reference. The current browser central supplement is custom and cannot be assumed coordinate-equivalent to manufacturer 24-2C.
+Plain **SAP 24-2** is the primary reference for the 52 points it shares with the browser test. The ten extra central points, standard since protocol 1.8.0, need a reference that measures the centre, such as a 10-2 test. Record instrument, software, threshold strategy, eye, date, optical correction and raw pointwise results; the grid name does not specify SITA Standard/Fast/Faster. An additional 24-2C protocol should be evaluated separately against a matching reference. The current browser central supplement is custom and cannot be assumed coordinate-equivalent to manufacturer 24-2C.
 
 Match actual coordinates before pointwise analysis. Additional temporal locations outside the SAP grid require a separate reference that measures those locations; they cannot inherit validation from the central comparison. Analyse full and reduced browser fields separately. For reduced fields, distinguish agreement within shared measured locations from whole-eye detection: a defect confined to an omitted region may still be missed by the screening workflow.
 

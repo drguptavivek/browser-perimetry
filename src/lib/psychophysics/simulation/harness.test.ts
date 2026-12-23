@@ -12,7 +12,7 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		cfg.protocol.central_supplement.enabled = false;
 		const run = simulateTest({ field: FIELDS.normal, seed: 1, cfg });
 		expect(run.result.gridVariant).toBe('24-2');
-		expect(run.runner.opts.points).toHaveLength(54);
+		expect(run.runner.opts.points).toHaveLength(52);
 	});
 	it('normal field: GREEN unless the reliability gate fires; never RED', () => {
 		const s = simulateBatch({ field: FIELDS.normal }, RUNS);
@@ -110,7 +110,7 @@ describe('simulation harness (1000 runs per fixture)', () => {
 		const small = simulateTest({ field: FIELDS.normal, seed: 9, screen: { diagonalIn: 21.5, cssWidth: 1920, cssHeight: 1080, dpr: 1 } });
 		expect(small.result.gridVariant).toBe('24-2-custom-central-reduced');
 		expect(small.result.omittedPoints).toHaveLength(8);
-		expect(small.result.points).toHaveLength(56);
+		expect(small.result.points).toHaveLength(54);
 	});
 
 	it('finds a displaced blind spot', () => {

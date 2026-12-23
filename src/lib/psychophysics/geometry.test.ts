@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { angularDiameterPx, computeCalibratedGeometry, computeGeometry, degToMm, degToPx, fitsOnScreen, withOptimalFixation, type ScreenSpec } from './geometry';
-import { fitGridToScreen, gridForEye, gridForVariant, neighbourIds, expectedBlindSpot } from './grid';
+import { fitGridToScreen, gridForEye, gridForResults, gridForVariant, neighbourIds, expectedBlindSpot } from './grid';
 import { DEFAULT_CONFIG } from './config';
 
 const fhd = (diagonalIn: number): ScreenSpec => ({ diagonalIn, cssWidth: 1920, cssHeight: 1080, dpr: 1 });
@@ -134,7 +134,19 @@ describe('screen-fit rule', () => {
 		expect(fit.variant).toBe(variant);
 		expect(fit.omitted).toHaveLength(omitted);
 		if (omitted) expect(fit.omitted.every((id) => Math.abs(gridForEye('OD').find((p) => p.id === id)!.y) === 21)).toBe(true);
-		expect(fit.points.length + fit.omitted.length).toBe(54);
+		expect(fit.points.length + fit.omitted.length).toBe(52); // 54 less the two beside the blind spot
+	});
+
+	it('does not test the two points beside the blind spot, but still reads them from older tests', () => {
+		for (const eye of ['OD', 'OS'] as const) {
+			const fit = fitGridToScreen(eye, computeGeometry(fhd(24)));
+			expect(fit.points).toHaveLength(62);
+			expect([...fit.points.map((p) => p.id), ...fit.omitted]).not.toEqual(expect.arrayContaining(['P26']));
+			expect([...fit.points.map((p) => p.id), ...fit.omitted]).not.toEqual(expect.arrayContaining(['P35']));
+		}
+		const older = gridForEye('OD').map((p) => ({ pointId: p.id }));
+		expect(gridForResults('OD', '24-2', older)).toHaveLength(54);
+		expect(gridForResults('OD', '24-2', older.filter((p) => p.pointId !== 'P26' && p.pointId !== 'P35'))).toHaveLength(52);
 	});
 
 	it('never rescales: remaining points keep their exact coordinates', () => {

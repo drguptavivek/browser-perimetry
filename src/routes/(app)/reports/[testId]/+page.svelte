@@ -13,7 +13,7 @@
 	import ReliabilityTable from '#lib/components/ReliabilityTable.svelte';
 	import TierBadge from '#lib/components/TierBadge.svelte';
 	import { assessTestReliability, findClusters } from '#lib/psychophysics/classification.js';
-	import { gridForVariant } from '#lib/psychophysics/grid.js';
+	import { blindSpotAdjacentIds, gridForVariant } from '#lib/psychophysics/grid.js';
 	import { grossCheckPoints, screeningLevelsFromPresentations } from '#lib/psychophysics/indices.js';
 	import { interpretField } from '#lib/psychophysics/interpretation.js';
 	import type { PatientRecord, TestBundle } from '#lib/domain.js';
@@ -187,7 +187,7 @@
 				gross={grossPoints}
 				mode={mapMode}
 			/>
-			<MapLegend gross={grossPoints.length > 0} />
+			<MapLegend gross={grossPoints.length > 0} notCounted={bundle.pointResults.some((p) => blindSpotAdjacentIds().includes(p.pointId))} />
 			<p class="interpretation" data-testid="report-interpretation">{tMessages(interpretation)}</p>
 		</section>
 

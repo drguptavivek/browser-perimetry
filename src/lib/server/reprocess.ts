@@ -7,7 +7,7 @@
 import { ulid } from 'ulid';
 import { computeResult } from '../psychophysics/classification';
 import type { ClassificationContext } from '../psychophysics/classification';
-import { gridForVariant } from '../psychophysics/grid';
+import { gridForResults } from '../psychophysics/grid';
 import type { ConfigBundle } from '../psychophysics/config';
 import { configVersion } from '../psychophysics/config';
 import type { PresentationRecord } from '../psychophysics/types';
@@ -68,7 +68,7 @@ export async function reprocessTests(repos: AppRepos, testIds: readonly string[]
 		const { test, presentations } = bundle;
 
 		const sessionCheck = await repos.sessionChecks.byId(test.sessionCheckId);
-		const points = gridForVariant(test.eye, test.gridVariant, config.grid).filter((p) => !test.omittedPoints.includes(p.id));
+		const points = gridForResults(test.eye, test.gridVariant, bundle.pointResults, config.grid).filter((p) => !test.omittedPoints.includes(p.id));
 
 		const ctx: ClassificationContext = {
 			points,

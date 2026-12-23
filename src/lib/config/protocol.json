@@ -1,7 +1,7 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "validation_status": "Provisional priors accepted for development; final levels and decision cutoffs require prospective paired SAP validation.",
-  "default_pattern": "24-2",
+  "default_pattern": "24-2-custom-central",
   "setup": {
     "reference_length_mm": 150,
     "min_grid_points": 24,
@@ -170,6 +170,6 @@
     "enabled": true,
     "central_deg": 10,
     "relative_amber_min_per_hemifield": 2,
-    "description": "Optional separate custom central protocol, not the manufacturer's 24-2C coordinates. Plain 24-2 is the default. The central rule applies to every tested point inside central_deg, so it also covers the twelve standard 24-2 points inside 10 degrees (owner decision 2026-09-12): two or more non-normal points inside central_deg in one hemifield are AMBER; an absolute central point is AMBER as elsewhere; clusters may include supplement points. All cutoffs are provisional."
+    "description": "Ten extra central points, part of the default test since 1.8.0; not the manufacturer's 24-2C coordinates. Plain 24-2 stays selectable. The central rule applies to every tested point inside central_deg, so it also covers the twelve standard 24-2 points inside 10 degrees (owner decision 2026-09-12): two or more non-normal points inside central_deg in one hemifield are AMBER; an absolute central point is AMBER as elsewhere; clusters may include supplement points. All cutoffs are provisional."
   }
 }

@@ -5,7 +5,7 @@
 anchor rules, centred fixation) plus the CI fixes, section 12's data-durability/runtime hardening and
 section 13's dependency update. Section 10 records publication and the failed remote CI run; section 14 is
 the latest engineering state and lists what is waiting on the owner.
-The live protocol is **1.7.0** since 2026-12-23 (section 16).
+The live protocol is **1.8.0** since 2026-12-23 (section 16).
 Sections 1–8 are historical baseline notes, with section 6 reconciled against the latest fixes.
 
 State of the perimetry screening tool at commit `f1edaed` on `main` (2026-09-11), for whoever picks it up
@@ -544,7 +544,7 @@ constant changed.
 `studies/README.md` is the single record of what has been assessed: every protocol version on the same real Humphrey
 fields, the changes tried on 1.6.0, assumptions that failed, evidence gaps and decisions waiting for the owner. Read it
 before proposing a protocol change, and add a row after each new version or trial. The study itself changes no
-live code; protocol 1.7.0 below is the only change that came from it so far. The project is now under the MIT licence (`LICENSE`).
+live code; protocols 1.7.0 and 1.8.0 below came from it. The project is now under the MIT licence (`LICENSE`).
 
 Its second round (section 2 there) maps which loss the test can and cannot find, varies every assumption and rule, and records
 the council's advice. Best change, adopted by the owner as **protocol 1.7.0**: second practice attempt at the four central points, confirmed
@@ -552,5 +552,6 @@ on 595 real eyes with moderate or worse loss. Three misses instead of two cuts f
 speed comes after accuracy.
 
 The owner has said that the number of points is not fixed and evidence decides it. First results (`real-fields/results/points.md`):
-the two points beside the blind spot can go; 30 points miss much more early loss; passing the practice at 3 of 5 lets more
-severe loss through to a full test. None is adopted.
+30 points miss much more early loss (not adopted); passing the practice at 3 of 5 lets more severe loss through to a full test
+(not adopted). Adopted as **protocol 1.8.0**: the two points beside the blind spot are no longer shown, and the ten extra
+central points are part of the standard test (62 points tested).

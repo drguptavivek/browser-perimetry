@@ -88,8 +88,8 @@ downstream:
 
 ### Components
 
-One `Observation.component` per point result (`point_result` rows for this test — 54, or fewer on a
-`24-2-reduced` grid):
+One `Observation.component` per point result (`point_result` rows for this test — 62 on the standard grid, 52 on the plain
+24-2, 54 or 64 before protocol 1.8.0, fewer on a `-reduced` grid):
 
 ```json
 {
@@ -113,7 +113,7 @@ abnormal flag without needing to understand the local code system. `confidence` 
 extension (`low-confidence`) on the component, since it changes how much weight a reader should give the
 value without itself being a different kind of finding.
 
-Beyond the 54 point components, add fixed summary components for everything `docs/protocol.md` §5.9–§5.10
+Beyond the point components, add fixed summary components for everything `docs/protocol.md` §5.9–§5.10
 scores from but that doesn't belong to any single point:
 
 | Component | Value | Source |

@@ -1,5 +1,6 @@
 /**
  * 24-2 grid: 54 points (52 on a 6-degree lattice offset 3 degrees from the meridians, plus two nasal points at 27 degrees).
+ * The two beside the blind spot are no longer shown (protocol 1.8.0); they stay in the grid so that older tests can be read.
  * Canonical coordinates live in grid_24-2.json in the OD frame (+x temporal). The left eye is the mirror image.
  * Point IDs are anatomical: the same ID refers to the mirrored location in the fellow eye.
  */
@@ -46,10 +47,16 @@ export function gridForEye(eye: Eye, grid: GridConfig = DEFAULT_CONFIG.grid, opt
 	});
 }
 
-/** Grid for a recorded test, from its stored grid variant. */
+/** Grid for a recorded test, from its stored grid variant. Includes the two points beside the blind spot; see `gridForResults`. */
 export function gridForVariant(eye: Eye, variant: GridVariant, grid: GridConfig = DEFAULT_CONFIG.grid): EyePoint[] {
 	const central = variant.startsWith('24-2-custom-central');
 	return gridForEye(eye, grid, { central });
+}
+
+/** As `gridForVariant`, without the points beside the blind spot unless this test recorded them (before protocol 1.8.0). */
+export function gridForResults(eye: Eye, variant: GridVariant, results: readonly { pointId: string }[], grid: GridConfig = DEFAULT_CONFIG.grid): EyePoint[] {
+	const recorded = new Set(results.map((r) => r.pointId));
+	return gridForVariant(eye, variant, grid).filter((p) => recorded.has(p.id) || !blindSpotAdjacentIds(grid).includes(p.id));
 }
 
 export interface GridFit {
@@ -59,7 +66,8 @@ export interface GridFit {
 }
 
 /**
- * Screen-fit rule: drop any point that does not fit on the panel (including the stimulus radius). Never rescale.
+ * The points to test. Screen-fit rule: drop any point that does not fit on the panel (including the stimulus radius). Never
+ * rescale. The two points beside the blind spot never count towards a result, so they are not shown (protocol 1.8.0).
  */
 export function fitGridToScreen(
 	eye: Eye,
@@ -68,7 +76,7 @@ export function fitGridToScreen(
 	grid: GridConfig = DEFAULT_CONFIG.grid,
 	central: boolean = DEFAULT_CONFIG.protocol.central_supplement.enabled
 ): GridFit {
-	const all = gridForEye(eye, grid, { central });
+	const all = gridForEye(eye, grid, { central }).filter((p) => !blindSpotAdjacentIds(grid).includes(p.id));
 	const margin = stimulusDiameterDeg / 2;
 	const points = all.filter((p) => fitsOnScreen(geom, p.x, p.y, margin));
 	const omitted = all.filter((p) => !points.includes(p)).map((p) => p.id);

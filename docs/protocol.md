@@ -77,7 +77,9 @@ A test stores its own calibration ID/date, visible bounds, pixel scale, eye orig
 the horizontal and vertical meridians (rows/columns at ±3°, ±9°, ±15°, ±21°), plus two additional nasal
 points at ±27° on the ±3° rows — the standard Humphrey/Octopus 24-2 pattern. Row point counts:
 21°-row 4, 15°-row 6, 9°-row 8, 3°-row 9 (includes the ±27° pair) per hemifield-pair, mirrored top and
-bottom, totalling 54.
+bottom, totalling 54. **52 of them are tested** since protocol 1.8.0: `P26` and `P35`, beside the blind spot, never counted
+towards a result, so they are no longer shown. They stay in the grid file so that older tests can still be read
+(`gridForResults()`).
 
 **Frame and point-ID scheme:** coordinates are stored once, **in the OD (right eye) frame**, `+x`
 temporal (screen right for OD), `+y` superior. Point IDs are `P01`…`P54`, assigned anatomically — the
@@ -93,9 +95,9 @@ including diagonals.
 
 ### 1.5 Coverage and separate protocols
 
-Plain **24-2** is the primary selectable protocol and intended primary SAP comparator. An additional **24-2 + custom central** protocol preserves the existing ten research points; it is explicitly not the manufacturer's 24-2C coordinate set. Historical 24-2C-labelled records remain readable. A manufacturer-matched 24-2C protocol and additional temporal coordinates still need an explicit grid definition.
+The standard test since protocol 1.8.0 is **24-2 with ten extra central points** (`24-2-custom-central`, 62 points tested: 22 inside 10° instead of 12). The ten points are our own selection and explicitly not the manufacturer's 24-2C coordinate set. Plain **24-2** (52 points tested) stays selectable; its points are part of the standard test, so either can be compared with SAP 24-2. Historical 24-2C-labelled records remain readable. A manufacturer-matched 24-2C protocol and additional temporal coordinates still need an explicit grid definition.
 
-Fit uses actual projected whole-circle bounds inside the calibrated rectangle less the 5 mm inner margin, not stimulus centres alone. Fixation is centred (§1.2); the eye-specific offset search remains in the code but is capped at `setup.max_gaze_yaw_deg` (0). Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. On the target display (§1.3) the full 54-point grid fits; on a 27″ the temporal side has room to 40° without any offset, so future temporal points need no offset either.
+Fit uses actual projected whole-circle bounds inside the calibrated rectangle less the 5 mm inner margin, not stimulus centres alone. Fixation is centred (§1.2); the eye-specific offset search remains in the code but is capped at `setup.max_gaze_yaw_deg` (0). Reduced fields are allowed when at least 24 planned locations fit; omitted locations are stored and labelled, never treated as misses or assumed normal. On the target display (§1.3) the full grid fits; on a 27″ the temporal side has room to 40° without any offset, so future temporal points need no offset either.
 
 The coarse gross phase requires all twelve large spots to fit. It is disabled when this cannot be achieved; its regional denominators are never reduced. No positive or negative conclusion is made about unmeasured regions.
 
@@ -409,6 +411,8 @@ meridian, even between two vertically-adjacent points that straddle it (`classif
 not connect across the horizontal meridian"), matching the physiological convention that a nerve-fibre-
 bundle defect respects the horizontal raphe.
 
+(Since protocol 1.8.0 these two points are not shown at all. The rules below still apply when an older test is read or rescored.)
+
 The two points adjacent to the mapped blind spot, **`P26` and `P35`** (`grid_24-2.json`'s
 `blind_spot_adjacent_ids`, at `(15, 3)` and `(15, -3)` in the OD frame — immediately either side of the
 blind spot's expected `(15.5°, -1.5°)` centre), are **unconditionally excluded from cluster membership**,
@@ -558,7 +562,7 @@ The legacy index calculation is retained only as a unitless weighted defect scor
 configVersion(cfg) = `protocol@${cfg.protocol.version}+hov@${cfg.hillOfVision.version}+grid@${cfg.grid.version}`
 ```
 
-Currently `protocol@1.7.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
+Currently `protocol@1.8.0+hov@1.1.0+grid@1.1.0`. Every `TestResult` and every stored `test` row carries
 the `configVersion` string of the constants that scored it (`domain.ts:TestRecord.configVersion`), so a
 future change to any of the three files is traceable to exactly which historical tests it would have
 scored differently, and `POST /api/reprocess` can re-run `computeResult()` against a *different*
@@ -698,3 +702,5 @@ adequate sensitivity with the highest achievable specificity.
 | 2026-09-12 | **Age-scaled demonstration contrast** (`demo.reference_foveal_contrast 0.15`, `reference_eccentricity_deg 16`, `margin_log 1.0`, `contrast_min 4`; replaces the fixed C = 4). | The practice spots sit 1.0 log above the expected threshold at 16° for a normal fovea of the patient's age: about 9 at 45, 11 at 60, 13 at 70, 16 at 80. A 70-year-old with a modest anchor (0.4) had ~1 dB of margin on a comprehension check under the fixed value; it is now ~6 dB. Simulation: `arcuate` ideal/typical detection 90/91 % → 99/97 % because the demonstration no longer fails on sensitivity; `elderly_cataract` healthy GREEN 69 % → 78 %. |
 | 2026-09-12 | **Display heterogeneity accepted.** One monitor model per fleet is not achievable; models will vary between sites and over time. | The per-display calibration every test carries (ruler and corner geometry, technician gamma match, model and brightness setting in the profile name) is what makes displays comparable; the display is a covariate in validation, not a fixed factor; the phone checks in `docs/validation-plan.md` are done once per model. |
 | 2026-12-23 | **Second demonstration attempt moved to the four central points** (`demo.retry_eccentricity_min_deg 4`, `retry_eccentricity_max_deg 4.5`, protocol config 1.7.0). The first attempt, the pass mark (4 of 5), the contrast and the gross check after two failures are unchanged. | About 40 % of simulated clinic eyes with moderate or worse loss failed both attempts and got no field, because practice spots fell in blind areas. In 595 real fields with simulated cooperative patients, referral after a completed test rises from 55 to 68 % and failure of both attempts falls from 43 to 30 %; normal eyes are unchanged within noise (referred 12 and 13 %). Cost: these eyes now take the full test, so the mean time per eye rises from 3.4 to 4.4 minutes in moderate or worse loss and from 3.5 to 6.3 in tunnel, island and half-field patterns. Not known: how often a real patient who does not understand the task passes the easier retry; watch this in the pilot. Evidence: `studies/README.md` section 2. |
+| 2026-12-23 | **The two points beside the blind spot are no longer shown** (`P26`, `P35`; protocol config 1.8.0). Owner: the number of points is not fixed; evidence decides it. | They never counted towards a result. In simulation with real fields, leaving them out changed no outcome beyond noise and saved about 0.4 minutes per normal eye. Older tests keep them on the map and in rescoring. |
+| 2026-12-23 | **Ten extra central points become part of the standard test** (`default_pattern = "24-2-custom-central"`, protocol config 1.8.0). Owner: if published work says the centre needs more points, use more. The points themselves and all tier rules are unchanged; plain 24-2 stays selectable. | For: in eyes with mild glaucoma, 22 central points found upper central loss better than 12 (area under the curve 0.85 against 0.75), with no gain below on one of the two plots (Nishijima 2024); a review of eight studies found more central defects with the extra points (Jin 2025); 10-2 tests show defects in many eyes with a normal 24-2 (De Moraes 2017). Against: at matched specificity the 12 points of the 24-2 did as well as a full 10-2 (Wu 2018), and one direct comparison found no significant gain (Phu 2020). Those studies used threshold tests and other coordinates. In simulation with real normal fields: normal eyes referred 14 against 13 % (noise), central defects 7° wide referred 76 against 57 %, 4° wide 37 against 28 %, and 0.2 minutes more per normal eye than 1.7.0 after both changes. Evidence: `studies/real-fields/results/points.md`. |

@@ -117,7 +117,7 @@ does not interact with any `check-*` selector for this reason; it goes directly 
 
 `display-setup.spec.ts` checks the centred ruler, fullscreen-unavailable fallback, resize invalidation, persisted calibration after reload, and reuse across application users. The non-responder scenario also checks one linked gross recovery and preservation of both records. `display-recovery.test.ts` checks SQLite round trips, duplicate/chained/cross-eye recovery rejection, and that the API rejects any test without display geometry. Presenter unit tests cover interrupted geometry and clipped-trial rejection. These software checks do not validate physical display scale or clinical sensitivity/specificity.
 
-The numeric map uses response codes S/R/M with recorded device-relative levels, not threshold inequalities or SAP dB. `npm run samples` includes an explicitly plain 24-2 example alongside the custom central research examples. `COMPARE_PRIORS=1 npx vitest run src/lib/psychophysics/simulation/prior-comparison.test.ts` regenerates the separate interim-policy comparison at fixed seeds; all attempts remain in its denominator.
+The numeric map uses response codes S/R/M with recorded device-relative levels, not threshold inequalities or SAP dB. `npm run samples` includes an explicitly plain 24-2 example alongside the standard examples with extra central points. `COMPARE_PRIORS=1 npx vitest run src/lib/psychophysics/simulation/prior-comparison.test.ts` regenerates the separate interim-policy comparison at fixed seeds; all attempts remain in its denominator.
 
 ## Navigation waits (Firefox)
 

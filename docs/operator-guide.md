@@ -79,7 +79,7 @@ Each step must **pass** before `check-done` is available. What "pass" looks like
 ## 4. Running the test
 
 - Select the eye (`start-test-OD` / `start-test-OS`), confirm near correction and fixation-target size,
-  and occlude the fellow eye.
+  and occlude the fellow eye. Leave the pattern on **24-2 with ten extra central points (standard)**.
 - **Demonstration**: a short practice round at a bright, easy contrast (brighter for older patients, since it
   is a check of the task, not of sensitivity). If the patient does not respond
   correctly to enough of the practice flashes, it repeats once automatically, this time close to the centre,
