@@ -16,6 +16,8 @@ The "quick part" rows show some points first and stop there if nothing is lost a
 | Plain 24-2, 52 points | 4 | 10 | 16 | 70 | 3.5 | 0 | 61 | 29 | 40 | 68 | 1 | 67 | 58 | 32 | 31 | 30 | 57 | 6 | 58 | 27 | 11 | 4.3 |
 | RED at 7 defective or 3 absolute points | 4 | 13 | 13 | 70 | 4.1 | 0 | 62 | 28 | 35 | 70 | 1 | 68 | 62 | 28 | 26 | 37 | 51 | 8 | 77 | 14 | 28 | 4.8 |
 | Added later: the same, and RED at 2 connected absolute points | 4 | 13 | 13 | 70 | 4.1 | 0 | 62 | 28 | 38 | 70 | 1 | 68 | 62 | 28 | 32 | 37 | 51 | 13 | 77 | 14 | 40 | 4.8 |
+| Protocol 1.10.0, and fixation loss as a warning | 4 | 13 | 9 | 75 | 4.1 | 0 | 62 | 30 | 38 | 70 | 1 | 68 | 62 | 30 | 32 | 37 | 54 | 13 | 77 | 14 | 40 | 4.8 |
+| Protocol 1.10.0, and fixation loss and three pauses as warnings | 4 | 13 | 9 | 75 | 4.1 | 0 | 62 | 30 | 38 | 70 | 1 | 68 | 62 | 30 | 32 | 37 | 54 | 13 | 77 | 14 | 40 | 4.8 |
 | Extra points left out of the point counts | 5 | 11 | 13 | 71 | 4.1 | 0 | 62 | 29 | 42 | 70 | 1 | 68 | 61 | 29 | 34 | 35 | 53 | 10 | 74 | 17 | 30 | 4.8 |
 | Extra points left out of clusters | 5 | 12 | 13 | 70 | 4.1 | 0 | 62 | 28 | 43 | 70 | 1 | 68 | 62 | 28 | 33 | 37 | 51 | 13 | 76 | 14 | 37 | 4.8 |
 | Extra points cause and get no recheck once seen | 4 | 12 | 13 | 71 | 4.0 | 0 | 61 | 29 | 42 | 70 | 1 | 68 | 61 | 28 | 34 | 36 | 50 | 12 | 75 | 15 | 38 | 4.7 |
@@ -42,6 +44,8 @@ The "quick part" rows show some points first and stop there if nothing is lost a
 | Plain 24-2, 52 points | 26 | 22 | 37 | 15 | 4.5 | 0 | 75 | 6 | 63 | 66 | 0 | 66 | 72 | 4 | 57 | 56 | 15 | 30 | 69 | 6 | 44 | 4.7 |
 | RED at 7 defective or 3 absolute points | 26 | 30 | 36 | 7 | 5.6 | 0 | 78 | 2 | 63 | 68 | 0 | 68 | 75 | 2 | 60 | 65 | 6 | 37 | 81 | 1 | 62 | 5.4 |
 | Added later: the same, and RED at 2 connected absolute points | 27 | 29 | 36 | 7 | 5.6 | 0 | 78 | 2 | 63 | 68 | 0 | 68 | 75 | 2 | 61 | 65 | 6 | 39 | 81 | 1 | 65 | 5.4 |
+| Protocol 1.10.0, and fixation loss as a warning | 27 | 29 | 36 | 8 | 5.6 | 0 | 78 | 3 | 63 | 68 | 0 | 68 | 75 | 2 | 61 | 65 | 6 | 39 | 81 | 2 | 65 | 5.4 |
+| Protocol 1.10.0, and fixation loss and three pauses as warnings | 27 | 29 | 36 | 8 | 5.6 | 0 | 78 | 3 | 63 | 68 | 0 | 68 | 75 | 2 | 61 | 65 | 6 | 39 | 81 | 2 | 65 | 5.4 |
 | Extra points left out of the point counts | 32 | 22 | 36 | 9 | 5.6 | 0 | 77 | 3 | 67 | 68 | 0 | 68 | 74 | 3 | 64 | 64 | 7 | 42 | 80 | 2 | 65 | 5.4 |
 | Extra points left out of clusters | 33 | 22 | 38 | 7 | 5.6 | 0 | 77 | 2 | 68 | 68 | 0 | 67 | 72 | 2 | 62 | 61 | 6 | 42 | 71 | 1 | 60 | 5.4 |
 | Extra points cause and get no recheck once seen | 32 | 23 | 36 | 9 | 5.3 | 0 | 77 | 3 | 67 | 68 | 0 | 67 | 73 | 2 | 63 | 62 | 7 | 42 | 76 | 2 | 64 | 5.2 |
@@ -68,6 +72,8 @@ The "quick part" rows show some points first and stop there if nothing is lost a
 | Plain 24-2, 52 points | 12 | 3 | 85 | 0 | 5.8 | 0 | 19 | 0 | 17 | 13 | 0 | 13 | 16 | 0 | 14 | 16 | 0 | 14 | 19 | 0 | 16 | 5.0 |
 | RED at 7 defective or 3 absolute points | 14 | 2 | 84 | 0 | 7.0 | 0 | 18 | 0 | 16 | 12 | 0 | 12 | 16 | 0 | 14 | 17 | 0 | 13 | 19 | 0 | 17 | 5.7 |
 | Added later: the same, and RED at 2 connected absolute points | 14 | 2 | 84 | 0 | 7.0 | 0 | 18 | 0 | 16 | 12 | 0 | 12 | 16 | 0 | 14 | 17 | 0 | 13 | 19 | 0 | 17 | 5.7 |
+| Protocol 1.10.0, and fixation loss as a warning | 14 | 2 | 84 | 1 | 7.0 | 0 | 17 | 0 | 16 | 12 | 0 | 12 | 16 | 0 | 14 | 16 | 0 | 13 | 19 | 0 | 17 | 5.7 |
+| Protocol 1.10.0, and fixation loss and three pauses as warnings | 14 | 2 | 84 | 1 | 7.0 | 0 | 17 | 0 | 16 | 12 | 0 | 12 | 16 | 0 | 14 | 16 | 1 | 13 | 18 | 0 | 17 | 5.7 |
 | Extra points left out of the point counts | 14 | 2 | 84 | 0 | 7.0 | 0 | 17 | 0 | 16 | 12 | 0 | 12 | 16 | 0 | 14 | 16 | 0 | 14 | 19 | 0 | 17 | 5.7 |
 | Extra points left out of clusters | 13 | 2 | 85 | 0 | 7.0 | 0 | 17 | 0 | 16 | 12 | 0 | 12 | 15 | 0 | 13 | 15 | 0 | 13 | 17 | 0 | 16 | 5.7 |
 | Extra points cause and get no recheck once seen | 14 | 2 | 84 | 0 | 6.6 | 0 | 17 | 0 | 16 | 13 | 0 | 13 | 17 | 0 | 15 | 16 | 0 | 13 | 18 | 0 | 16 | 5.5 |
@@ -94,6 +100,8 @@ The "quick part" rows show some points first and stop there if nothing is lost a
 | Plain 24-2, 52 points | 2 | 8 | 16 | 74 | 3.4 | 0 | 58 | 31 | 38 | 68 | 1 | 68 | 53 | 34 | 27 | 26 | 57 | 2 | 56 | 31 | 8 | 4.3 |
 | RED at 7 defective or 3 absolute points | 2 | 10 | 14 | 75 | 4.0 | 0 | 60 | 31 | 34 | 70 | 0 | 68 | 61 | 29 | 22 | 35 | 52 | 6 | 77 | 14 | 26 | 4.8 |
 | Added later: the same, and RED at 2 connected absolute points | 2 | 9 | 14 | 75 | 4.0 | 0 | 60 | 31 | 35 | 70 | 0 | 68 | 61 | 29 | 27 | 35 | 52 | 10 | 77 | 14 | 39 | 4.8 |
+| Protocol 1.10.0, and fixation loss as a warning | 2 | 9 | 9 | 81 | 4.0 | 0 | 60 | 33 | 35 | 70 | 0 | 68 | 61 | 31 | 27 | 35 | 56 | 10 | 77 | 14 | 39 | 4.8 |
+| Protocol 1.10.0, and fixation loss and three pauses as warnings | 2 | 9 | 9 | 81 | 4.0 | 0 | 60 | 33 | 35 | 70 | 0 | 68 | 61 | 31 | 27 | 35 | 56 | 10 | 77 | 14 | 39 | 4.8 |
 | Extra points left out of the point counts | 2 | 8 | 14 | 76 | 4.0 | 0 | 59 | 32 | 41 | 70 | 0 | 69 | 60 | 30 | 29 | 32 | 55 | 7 | 73 | 17 | 27 | 4.8 |
 | Extra points left out of clusters | 2 | 9 | 14 | 75 | 4.0 | 0 | 60 | 31 | 41 | 70 | 0 | 69 | 61 | 29 | 28 | 35 | 52 | 10 | 75 | 14 | 34 | 4.8 |
 | Extra points cause and get no recheck once seen | 2 | 10 | 14 | 74 | 4.0 | 0 | 60 | 31 | 41 | 69 | 0 | 69 | 57 | 32 | 29 | 32 | 54 | 9 | 72 | 16 | 34 | 4.7 |
@@ -120,6 +128,8 @@ The "quick part" rows show some points first and stop there if nothing is lost a
 | Plain 24-2, 52 points | 22 | 23 | 37 | 18 | 4.4 | 0 | 75 | 6 | 60 | 66 | 0 | 66 | 68 | 7 | 53 | 53 | 15 | 27 | 68 | 6 | 40 | 4.6 |
 | RED at 7 defective or 3 absolute points | 25 | 29 | 37 | 8 | 5.5 | 0 | 78 | 3 | 61 | 67 | 0 | 67 | 74 | 2 | 55 | 63 | 6 | 35 | 80 | 1 | 60 | 5.3 |
 | Added later: the same, and RED at 2 connected absolute points | 26 | 29 | 37 | 8 | 5.5 | 0 | 78 | 3 | 62 | 67 | 0 | 67 | 74 | 2 | 57 | 63 | 6 | 36 | 80 | 1 | 64 | 5.3 |
+| Protocol 1.10.0, and fixation loss as a warning | 26 | 29 | 37 | 9 | 5.5 | 0 | 78 | 3 | 62 | 67 | 0 | 67 | 74 | 2 | 57 | 63 | 6 | 36 | 79 | 1 | 64 | 5.3 |
+| Protocol 1.10.0, and fixation loss and three pauses as warnings | 26 | 29 | 37 | 9 | 5.5 | 0 | 78 | 3 | 62 | 67 | 0 | 67 | 74 | 2 | 57 | 63 | 6 | 36 | 79 | 1 | 64 | 5.3 |
 | Extra points left out of the point counts | 29 | 23 | 38 | 10 | 5.5 | 0 | 77 | 4 | 65 | 67 | 0 | 67 | 73 | 2 | 61 | 61 | 8 | 39 | 79 | 2 | 64 | 5.3 |
 | Extra points left out of clusters | 30 | 22 | 39 | 8 | 5.5 | 0 | 77 | 3 | 66 | 67 | 0 | 67 | 71 | 2 | 60 | 59 | 6 | 39 | 70 | 1 | 59 | 5.3 |
 | Extra points cause and get no recheck once seen | 28 | 24 | 37 | 11 | 5.2 | 0 | 78 | 3 | 66 | 67 | 0 | 66 | 71 | 3 | 59 | 60 | 7 | 40 | 76 | 2 | 62 | 5.1 |
@@ -146,6 +156,8 @@ The "quick part" rows show some points first and stop there if nothing is lost a
 | Plain 24-2, 52 points | 12 | 3 | 84 | 0 | 5.8 | 0 | 19 | 0 | 17 | 12 | 0 | 12 | 17 | 0 | 15 | 17 | 0 | 14 | 17 | 0 | 14 | 4.9 |
 | RED at 7 defective or 3 absolute points | 13 | 3 | 84 | 0 | 7.0 | 0 | 18 | 0 | 16 | 11 | 0 | 11 | 16 | 0 | 15 | 17 | 0 | 14 | 18 | 0 | 15 | 5.6 |
 | Added later: the same, and RED at 2 connected absolute points | 13 | 3 | 84 | 0 | 7.0 | 0 | 18 | 0 | 16 | 11 | 0 | 11 | 16 | 0 | 15 | 17 | 0 | 14 | 18 | 0 | 15 | 5.6 |
+| Protocol 1.10.0, and fixation loss as a warning | 13 | 3 | 84 | 1 | 7.0 | 0 | 18 | 0 | 16 | 11 | 0 | 11 | 16 | 0 | 15 | 17 | 1 | 14 | 17 | 1 | 15 | 5.6 |
+| Protocol 1.10.0, and fixation loss and three pauses as warnings | 13 | 3 | 83 | 1 | 7.0 | 0 | 18 | 0 | 16 | 11 | 0 | 11 | 16 | 0 | 15 | 17 | 1 | 14 | 17 | 1 | 15 | 5.6 |
 | Extra points left out of the point counts | 13 | 3 | 84 | 0 | 7.0 | 0 | 18 | 0 | 17 | 11 | 0 | 11 | 16 | 0 | 15 | 17 | 0 | 14 | 18 | 0 | 16 | 5.6 |
 | Extra points left out of clusters | 12 | 3 | 85 | 0 | 7.0 | 0 | 17 | 0 | 16 | 11 | 0 | 11 | 16 | 0 | 15 | 16 | 0 | 13 | 16 | 0 | 14 | 5.6 |
 | Extra points cause and get no recheck once seen | 13 | 3 | 84 | 0 | 6.6 | 0 | 18 | 0 | 17 | 11 | 0 | 11 | 17 | 0 | 16 | 17 | 0 | 14 | 17 | 0 | 15 | 5.3 |

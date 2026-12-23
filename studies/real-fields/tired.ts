@@ -18,6 +18,8 @@ const CHANGES: [name: string, ...change: ((c: Config) => void)[]][] = [
 	['Plain 24-2, 52 points'],
 	['RED at 7 defective or 3 absolute points', counts(7, 3)],
 	['Added later: the same, and RED at 2 connected absolute points', counts(7, 3), x({ x_absPair: true })],
+	['Protocol 1.10.0, and fixation loss as a warning', counts(7, 3), x({ x_absPair: true, x_flWarn: true })],
+	['Protocol 1.10.0, and fixation loss and three pauses as warnings', counts(7, 3), x({ x_absPair: true, x_flWarn: true, x_pauseWarn: true })],
 	['Extra points left out of the point counts', x({ x_countStandard: true })],
 	['Extra points left out of clusters', x({ x_clusterStandard: true })],
 	['Extra points cause and get no recheck once seen', x({ x_extraApart: true })],

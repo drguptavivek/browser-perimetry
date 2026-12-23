@@ -42,7 +42,7 @@
  			.map((r) => r.pointId)
  	);
  	const defectivePoints = [...defective].map((id) => byId.get(id)!).filter(Boolean);
-@@ -163,7 +169,7 @@
+@@ -163,10 +169,10 @@
  	const frac = (n: number, d: number) => (d > 0 ? n / d : 0);
  	const reasons: ReliabilityResult['reasons'] = [];
  	const addReason = (reason: ReliabilityResult['reasons'][number]) => reasons.push(reason);
@@ -50,7 +50,11 @@
 +	if (!(cfg.protocol as any).x_flWarn && frac(counts.flCount, counts.flTotal) > t.fl_max_fraction) reasons.push('fixation_losses');
  	if (frac(counts.fpCount, counts.fpTotal) > t.fp_max_fraction) reasons.push('false_positives');
  	if (frac(counts.fnCount, counts.fnTotal) > t.fn_max_fraction) reasons.push('false_negatives');
- 	if (pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
+-	if (pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
++	if (!(cfg.protocol as any).x_pauseWarn && pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
+ 	if (context.incomplete) addReason('incomplete_test');
+ 	if (context.anchorStatus === 'unreliable') addReason('anchor_unreliable');
+ 	// A field without a blank catch has no evidence against anticipatory/random pressing. One catch is
 @@ -382,9 +388,12 @@
  	if (reasons.includes('incomplete_test') || reasons.includes('anchor_unreliable') || reasons.includes('insufficient_catch_trials')) return 'RETEST';
  	if (t.unusable_when_fp_and_fn_fail && fpFail && fnFail) return 'RETEST';

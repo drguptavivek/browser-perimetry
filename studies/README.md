@@ -24,7 +24,7 @@ real Humphrey fields with invented patient behaviour. They compare versions; the
 
 ## 1. Versions: what changed and what happened
 
-Every version was run again on 2026-12-23 on the same 91 normal and 30 glaucoma eyes with the same simulated patients.
+Every version was run again on 2026-12-23 or 24 on the same 91 normal and 30 glaucoma eyes with the same simulated patients.
 "Referred" is RED or AMBER. "Missed" is GREEN in the 18 glaucoma eyes with mean deviation of -2 dB or worse. All values
 are %. "Direct" and "aligned" are two ways to convert Humphrey dB to contrast on our screen; the truth is unknown and
 may lie between them.
@@ -43,7 +43,8 @@ may lie between them.
 | [1.7.0](real-fields/results/protocol-1.7.0.md) | Second practice attempt at the four central points | 2.0 | 4.1 | 18.6 | 23.3 | 18.9 | 43.2 | 37.3 | 3.5 |
 | [1.8.0](real-fields/results/protocol-1.8.0.md) | 62 points: ten extra central, two beside the blind spot dropped | 1.6 | 4.1 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
 | [1.9.0](real-fields/results/protocol-1.9.0.md) | RED at 7 defective or 3 absolute points, not 6 or 2 | 1.7 | 4.2 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
-| [1.10.0](real-fields/results/protocol-1.10.0.md) (current) | Two connected absolute points are RED as well | 1.7 | 4.1 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
+| [1.10.0](real-fields/results/protocol-1.10.0.md) | Two connected absolute points are RED as well | 1.7 | 4.1 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
+| [1.11.0](real-fields/results/protocol-1.11.0.md) (current) | Fixation losses and three pauses are warnings, not RETEST | 1.6 | 4.0 | 6.6 | 26.7 | 19.1 | 48.3 | 37.8 | 3.7 |
 
 What the table says:
 
@@ -52,7 +53,8 @@ What the table says:
   recorded only the change in blanks.
 - **1.6.0 bought specificity with sensitivity under the aligned conversion**: false referral 7.7 % to 4.1 %, missed loss
   10.7 % to 18.6 %. Under the direct conversion neither changed.
-- **RETEST in normal eyes has stayed near 18 % since the start.** No released change reduced it.
+- **RETEST in normal eyes stayed near 18 % until 1.11.0, which cut it from 17 to 7 %.** The price is missed loss, 2 to 3 points more.
+  The gain depends on an invented rate of fixation loss (10 % of checks).
 - **Tired patients remain the largest source of false alarms.** The 1.3.0 rules moved about 19 points from referral to
   RETEST. They did not make tired patients testable.
 - **1.9.0 changes urgency, not referral.** Tired normal eyes called RED fall from 23.7 to 15.9 %; they become AMBER, so the
@@ -250,7 +252,7 @@ false presses are as slow as true ones), and a rule that keeps RED when presses 
 | The screen can show any normal foveal threshold | The published normal fovea is fainter than our lowest contrast | Heijl 1987 | Open; watch in the pilot |
 | Patients respond equally consistently at all sensitivities | Responses vary far more where sensitivity is low | Henson 2000; confirmed in 30 glaucoma eyes | Used here; repository simulator not changed |
 | A three-point nasal step is nearly always RED | 91 % with our simulated patients, 62 to 63 % with published variability; most others are AMBER. With 62 points: 89 % in `docs/simulation-report.md` (74 % in protocol 1.9.0 only) | Rerun in `docs/scientific-basis.md` section 5 | Known limit |
-| Many fixation losses mean an unreliable field | Often an artefact of the check, with little effect on the result | Sanabria 1991; Yohannan 2017 | Warning instead of RETEST awaits a decision |
+| Many fixation losses mean an unreliable field | Often an artefact of the check, with little effect on the result | Sanabria 1991; Yohannan 2017 | Warning instead of RETEST since protocol 1.11.0 |
 | False negatives mean inattention | They also rise with disease | Bengtsson & Heijl 2000 | Partly handled: an absolute cluster can still be RED |
 | The 1.3.0 rules halve false RED in tired normal eyes | True with invented fields (26 to 12 %). With real fields RED barely moved (16.3 to 14.8 %); the gain was in AMBER | This tracker | Decision log keeps the original figure |
 | "Absolute" loss means a blind point | It means not seen at about 12 dB | Contrast conversion, `docs/scientific-basis.md` section 4 | Wording explained there |
@@ -295,7 +297,7 @@ spots (12 people, McKendrick 2014).
 
 ## 6. Decisions waiting for the clinical owner
 
-1. Fixation loss as a warning instead of RETEST.
+1. Decided 2026-12-24: fixation loss is a warning, not a RETEST (protocol 1.11.0; last rows added to `tired.md`).
 2. Decided 2026-12-23: the second practice attempt is held at the four central points (protocol 1.7.0). Still open: how to
    handle the 30 % of eyes with moderate or worse loss that fail both attempts.
 3. Whether to correct the simulator (anchor and variability) and regenerate `docs/simulation-report.md`.
