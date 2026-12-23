@@ -537,3 +537,10 @@ constant changed.
 - `docs/simulation-model.md` section 8 quotes figures from protocol 1.4.0.
 - The closing notes of `docs/simulation-report.md` say healthy older eyes drift to AMBER/RED; its own age table shows
   they do not. The text is generated, so correct it in the generator.
+
+## 16. Study tracker (2026-12-23)
+
+`studies/README.md` is the single record of what has been assessed: every protocol version on the same real Humphrey
+fields, the changes tried on 1.6.0, assumptions that failed, evidence gaps and decisions waiting for the owner. Read it
+before proposing a protocol change, and add a row after each new version or trial. No protocol constant or live code
+changed. The project is now under the MIT licence (`LICENSE`).
