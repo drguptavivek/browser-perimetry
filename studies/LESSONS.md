@@ -36,8 +36,9 @@ at the ten extra central points, are assumed. The lessons compare versions of th
 | Second practice attempt in the centre | Moderate or worse loss referred 55 to 68 % | Longer test in these eyes | In use since 1.7.0 |
 | Leaving out the two points beside the blind spot | 0.4 minutes | None found | In use since 1.8.0 |
 | Ten extra central points | Central defect 7° wide referred 57 to 76 % | Tired normal eyes RED 17 to 24 % | In use since 1.8.0 |
-| RED at 7 defective or 3 absolute points | Tired normal eyes RED 34 to 26 % | None in who is referred; a few RED become AMBER | Awaits decision |
-| The same, and fewer repeats of seen points | Tired normal eyes RED 34 to 18 %, referred 56 to 51 %; 0.2 to 0.8 minutes shorter | Small and central defects referred 4 points less | Awaits decision |
+| RED at 7 defective or 3 absolute points | Tired normal eyes RED 34 to 26 % | None in who is referred, but small deep defects become less urgent: 7° central defects RED 42 to 27 % | In use since 1.9.0 |
+| The same, but two connected absolute points stay RED | Tired normal eyes RED 34 to 26 %; 7° central defects RED 40 % | Early loss RED 43 to 37 % | Awaits decision |
+| The same limits, and fewer repeats of seen points | Tired normal eyes RED 34 to 18 %, referred 56 to 51 %; 0.2 to 0.8 minutes shorter | Small and central defects referred 4 points less | Awaits decision |
 | Quick part of 36 points, all 62 after a confirmed loss | Normal eye 4.1 to 3.3 minutes; normal eyes GREEN 72 to 80 % | Three-point 12 dB defects referred 61 to 51 %, central 7° 77 to 70 %, early loss 61 to 58 % | Awaits decision |
 | All of the last three together | Normal eye 3.2 minutes; tired normal eyes RED 34 to 15 %, referred 56 to 42 % | Three-point 12 dB defects referred 61 to 48 %, central 7° 77 to 67 %, early loss 61 to 55 % | Awaits decision |
 
@@ -54,6 +55,7 @@ at the ten extra central points, are assumed. The lessons compare versions of th
 - **Write down the change and the rule for accepting it before the first run.** Report failures too.
 - **Choose on one half of the eyes and confirm on the other.** Three misses looked cheap on 18 eyes and was not on 1,209.
 - **Look at RED, AMBER, GREEN and RETEST together.** Moving RED to AMBER, or either to RETEST, is not fewer errors.
+- **Look at small defects too when a RED rule changes.** Moderate and worse loss hid the price of protocol 1.9.0; the regression tests found it.
 - **Find the cause before choosing the cure.** Changing one rule at a time on the same tests showed that lesson 8 was wrong at first.
 - **Always include a tired patient.** Cooperative patients hid the price of the extra points.
 - **Keep the answers when a test has two parts.** Our first two-part test started afresh, which made it look better than it was.

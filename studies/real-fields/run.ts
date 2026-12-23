@@ -11,7 +11,15 @@ import { VERSIONS } from './versions';
 
 const HERE = 'studies/real-fields', WORK = `${HERE}/.work`, ENGINE = '428ca81'; // protocol 1.6.0
 const REPEATS = process.argv.includes('--quick') ? '2' : '40', quick = process.argv.includes('--quick'), run = promisify(execFile);
-const tsx = async (...a: string[]) => (await run('node_modules/.bin/tsx', ['--tsconfig', `${WORK}/tsconfig.json`, ...a], { maxBuffer: 1e8 })).stdout;
+/** At most CORES simulations at once (default 4), at low priority, so that the computer stays usable. */
+const CORES = Number(process.env.CORES ?? 4), waiting: (() => void)[] = [];
+let busy = 0;
+const tsx = async (...a: string[]) => {
+	if (busy >= CORES) await new Promise<void>((go) => waiting.push(go));
+	else busy++;
+	try { return (await run('nice', ['-n', '15', 'node_modules/.bin/tsx', '--tsconfig', `${WORK}/tsconfig.json`, ...a], { maxBuffer: 1e8 })).stdout; }
+	finally { const next = waiting.shift(); if (next) next(); else busy--; }
+};
 
 await prepare(WORK);
 writeFileSync(`${WORK}/tsconfig.json`, '{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","resolveJsonModule":true}}');

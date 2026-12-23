@@ -41,7 +41,8 @@ may lie between them.
 | [1.5.0](real-fields/results/protocol-1.5.0.md) | False-positive failure means RETEST | 1.9 | 7.7 | 18.3 | 23.8 | 10.7 | 42.0 | 32.1 | 3.3 |
 | [1.6.0](real-fields/results/protocol-1.6.0.md) | Darker background, new anchor and demonstration | 2.0 | 4.1 | 18.6 | 23.5 | 18.6 | 43.3 | 37.2 | 3.5 |
 | [1.7.0](real-fields/results/protocol-1.7.0.md) | Second practice attempt at the four central points | 2.0 | 4.1 | 18.6 | 23.3 | 18.9 | 43.2 | 37.3 | 3.5 |
-| [1.8.0](real-fields/results/protocol-1.8.0.md) (current) | 62 points: ten extra central, two beside the blind spot dropped | 1.6 | 4.1 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
+| [1.8.0](real-fields/results/protocol-1.8.0.md) | 62 points: ten extra central, two beside the blind spot dropped | 1.6 | 4.1 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
+| [1.9.0](real-fields/results/protocol-1.9.0.md) (current) | RED at 7 defective or 3 absolute points, not 6 or 2 | 1.7 | 4.2 | 16.7 | 23.8 | 17.2 | 48.8 | 38.6 | 3.7 |
 
 What the table says:
 
@@ -53,6 +54,8 @@ What the table says:
 - **RETEST in normal eyes has stayed near 18 % since the start.** No released change reduced it.
 - **Tired patients remain the largest source of false alarms.** The 1.3.0 rules moved about 19 points from referral to
   RETEST. They did not make tired patients testable.
+- **1.9.0 changes urgency, not referral.** Tired normal eyes called RED fall from 23.7 to 15.9 %; they become AMBER, so the
+  "referred" column stays the same.
 - The table cannot show the value of the gross check, random-press protection, screen geometry or the central points.
   These eyes and patients do not exercise them. Nor can it show the gain from 1.7.0: only four of these eyes have severe
   loss. For that see section 2; for the rest see the invented fields in `docs/simulation-report.md`.
@@ -205,8 +208,11 @@ fall in tired normal eyes referred, with at most 3 points lost by cooperative pa
 
 - The fewer-rechecks change won on the first half. On the second half its benefit held, but 7° defects lost 5 points, more than
   the rule allows. It is a trade, not a free gain.
-- The higher counts cost nothing in who is referred. In moderate or worse loss, 0 to 1 % of eyes move from RED to AMBER (2 to 3 %
-  with both changes).
+- **Adopted as protocol 1.9.0: RED at 7 defective or 3 absolute points.** It costs nothing in who is referred, and in moderate or
+  worse loss 0 to 1 % of eyes move from RED to AMBER. Found only while releasing it: small deep defects lose urgency. In
+  cooperative patients, RED falls from 43 / 40 to 28 / 26 % for 7° central defects, and from 43 / 42 to 35 / 34 % for early loss.
+- **Two connected absolute points kept as RED (added later) repairs most of that:** 7° central defects 40 / 39 % RED, tired normal
+  eyes still 27 / 26 %. Not adopted; awaits a decision.
 - **Quick part, then detail, works for time and specificity.** About 55 % of cooperative normal eyes stop after 36 points, RETEST
   falls from 13 to 10 %, and moderate or worse loss is still found. It misses more small defects, because every second point
   is left out. Tired patients gain least time: only one in six stops early.
@@ -241,7 +247,7 @@ false presses are as slow as true ones), and a rule that keeps RED when presses 
 | One foveal measurement can set the level for the whole field | It predicts the field about three times less precisely than ten near-centre points (SD between eyes 1.44 against 0.46 dB) | Marín-Franch 2018 | Open. Four points did not pass our rule |
 | The screen can show any normal foveal threshold | The published normal fovea is fainter than our lowest contrast | Heijl 1987 | Open; watch in the pilot |
 | Patients respond equally consistently at all sensitivities | Responses vary far more where sensitivity is low | Henson 2000; confirmed in 30 glaucoma eyes | Used here; repository simulator not changed |
-| A three-point nasal step is nearly always RED | 91 % with our simulated patients, 62 to 63 % with published variability; most others are AMBER | Rerun in `docs/scientific-basis.md` section 5 | Known limit |
+| A three-point nasal step is nearly always RED | 91 % with our simulated patients, 62 to 63 % with published variability; most others are AMBER. Protocol 1.9.0 lowers the first figure: 74 % in `docs/simulation-report.md`, from 89 % | Rerun in `docs/scientific-basis.md` section 5 | Known limit |
 | Many fixation losses mean an unreliable field | Often an artefact of the check, with little effect on the result | Sanabria 1991; Yohannan 2017 | Warning instead of RETEST awaits a decision |
 | False negatives mean inattention | They also rise with disease | Bengtsson & Heijl 2000 | Partly handled: an absolute cluster can still be RED |
 | The 1.3.0 rules halve false RED in tired normal eyes | True with invented fields (26 to 12 %). With real fields RED barely moved (16.3 to 14.8 %); the gain was in AMBER | This tracker | Decision log keeps the original figure |
@@ -296,7 +302,8 @@ spots (12 people, McKendrick 2014).
    found 58 to 44 %.
 6. Practice passed at 3 of 5 instead of 4: more severe loss gets a field, but the practice becomes a weaker test of
    understanding.
-7. RED at 7 defective or 3 absolute points, instead of 6 or 2 (recommended), with or without fewer rechecks of points already seen.
+7. Decided 2026-12-23: RED at 7 defective or 3 absolute points (protocol 1.9.0). Still open: keep two *connected* absolute points
+   RED (recommended), and fewer rechecks of points already seen.
 8. Quick part of 36 points, then all 62 only after a confirmed loss: 0.8 minutes less for a normal eye, more small defects missed.
 9. The targets for false referral and detection (5 % and 80 % are provisional).
 

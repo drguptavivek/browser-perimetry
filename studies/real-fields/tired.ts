@@ -17,6 +17,7 @@ const CHANGES: [name: string, ...change: ((c: Config) => void)[]][] = [
 	['Protocol 1.8.0, 62 points'],
 	['Plain 24-2, 52 points'],
 	['RED at 7 defective or 3 absolute points', counts(7, 3)],
+	['Added later: the same, and RED at 2 connected absolute points', counts(7, 3), x({ x_absPair: true })],
 	['Extra points left out of the point counts', x({ x_countStandard: true })],
 	['Extra points left out of clusters', x({ x_clusterStandard: true })],
 	['Extra points cause and get no recheck once seen', x({ x_extraApart: true })],
@@ -61,8 +62,8 @@ if (process.argv[2] === 'report') {
 	const rows: Row[] = readFileSync(process.argv[3], 'utf8').trim().split('\n').map((l) => JSON.parse(l)), pct = (v: number) => (100 * v).toFixed(0);
 	console.log(`Changes to protocol 1.8.0. ${N} simulated tests per value; the same eyes, patients and seeds in every row of a table; differences under about 3 points are noise. Values are %. "Referred" is RED or AMBER. RETEST includes a practice failed twice. "Third look": a point needs three misses, not two, before the brightest spot. "Recheck": a point seen once is shown again when enough of its neighbours were missed. "Tired": a cooperative patient whose missed clear spots rise from 3 to 25 % over the first 120 spots.\n\nThe eyes are split into two halves with no eye in common. A change is chosen on the first half and confirmed on the second. Rule set before the run: the largest fall in tired normal eyes referred, with no more than 3 points lost by cooperative patients in early loss, moderate or worse loss, or central defects 7 degrees wide. Rows marked "Added later" were added after seeing other results, so they are less certain.\n\nThe "quick part" rows show some points first and stop there if nothing is lost and the checks pass; otherwise the other points follow and all answers are kept. 36 points are every second standard point and the ten extra points; 26 points leave out the extra ones. These rows were also written down before they were run.`);
 	for (const half of HALVES) for (const who of WHO) {
-		console.log(`\n## ${half ? 'Second half (confirmation)' : 'First half (choice)'}: ${who} patients\n\n| Change | Normal: RED | AMBER | RETEST | GREEN | minutes | stopped after the quick part | ${EYES.slice(1).map(([n]) => `${n}: referred | GREEN`).join(' | ')} | Moderate or worse: RED | minutes |\n|${'---|'.repeat(7 + 2 * EYES.length)}`);
-		for (const [name] of CHANGES) { const e = rows.find((r) => r.who === who && r.name === name && r.half === half)!.eyes; console.log(`| ${name} | ${pct(e[0].red)} | ${pct(e[0].amber)} | ${pct(e[0].retest)} | ${pct(e[0].green)} | ${e[0].minutes.toFixed(1)} | ${pct(e[0].short)} | ${e.slice(1).map((v) => `${pct(v.red + v.amber)} | ${pct(v.green)}`).join(' | ')} | ${pct(e[2].red)} | ${e[2].minutes.toFixed(1)} |`); }
+		console.log(`\n## ${half ? 'Second half (confirmation)' : 'First half (choice)'}: ${who} patients\n\n| Change | Normal: RED | AMBER | RETEST | GREEN | minutes | stopped after the quick part | ${EYES.slice(1).map(([n]) => `${n}: referred | GREEN | RED`).join(' | ')} | Moderate or worse: minutes |\n|${'---|'.repeat(5 + 3 * EYES.length)}`);
+		for (const [name] of CHANGES) { const e = rows.find((r) => r.who === who && r.name === name && r.half === half)!.eyes; console.log(`| ${name} | ${pct(e[0].red)} | ${pct(e[0].amber)} | ${pct(e[0].retest)} | ${pct(e[0].green)} | ${e[0].minutes.toFixed(1)} | ${pct(e[0].short)} | ${e.slice(1).map((v) => `${pct(v.red + v.amber)} | ${pct(v.green)} | ${pct(v.red)}`).join(' | ')} | ${e[2].minutes.toFixed(1)} |`); }
 	}
 } else {
 	const [part, parts] = process.argv.slice(2).map(Number);

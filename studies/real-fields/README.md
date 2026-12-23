@@ -11,7 +11,7 @@ From the repository root, after `npm install`, with network access on the first 
 npx tsx studies/real-fields/run.ts
 ```
 
-It takes about six minutes on an 18-core machine and rewrites `results/`. With no change to the code, `git diff` then shows
+It runs four simulations at a time at low priority, an estimated 15 to 20 minutes (`CORES=16` is faster but loads the whole computer), and rewrites `results/`. With no change to the code, `git diff` then shows
 nothing: all random seeds are fixed. `--quick` prints a rough version without the uncertainty study and writes nothing. `tsx` arrives with `drizzle-kit`.
 
 The run does not depend on the current code in `src/`. It takes each engine version from Git history, so a full clone is

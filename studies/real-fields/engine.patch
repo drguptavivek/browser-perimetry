@@ -51,18 +51,22 @@
  	if (frac(counts.fpCount, counts.fpTotal) > t.fp_max_fraction) reasons.push('false_positives');
  	if (frac(counts.fnCount, counts.fnTotal) > t.fn_max_fraction) reasons.push('false_negatives');
  	if (pauses >= cfg.protocol.intervention.max_pauses_before_unreliable) reasons.push('too_many_pauses');
-@@ -382,8 +388,9 @@
+@@ -382,9 +388,12 @@
  	if (reasons.includes('incomplete_test') || reasons.includes('anchor_unreliable') || reasons.includes('insufficient_catch_trials')) return 'RETEST';
  	if (t.unusable_when_fp_and_fn_fail && fpFail && fnFail) return 'RETEST';
  	const counted = countablePoints(input.results, cfg);
 -	const nonNormal = counted.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
 -	const absolute = counted.filter((r) => r.classification === 'absolute').length;
+-	const patternRed = input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
 +	const scored = (cfg.protocol as any).x_countStandard ? counted.filter((r) => r.pointId[0] !== 'C') : counted;
 +	const nonNormal = scored.filter((r) => r.classification === 'relative' || r.classification === 'absolute').length;
 +	const absolute = scored.filter((r) => r.classification === 'absolute').length;
- 	const patternRed = input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
++	// `x_absPair`: two connected absolute points in one hemifield are RED.
++	const pair = (cfg.protocol as any).x_absPair && input.points ? findClusters(input.results.filter((r) => r.classification === 'absolute'), input.points, { ...cfg, protocol: { ...cfg.protocol, tier: { ...t, cluster_min_size: 2 } } }).length > 0 : false;
++	const patternRed = pair || input.clusters.length > 0 || nonNormal >= t.red_non_normal_min || absolute >= t.red_absolute_min;
  	const patternAmber = nonNormal >= t.amber_non_normal_min || absolute >= 1 || centralHemifieldDefect(counted, input.points, cfg);
  	if (t.fn_failure_requires_absolute_cluster_for_red && fnFail) {
+ 		const absoluteIds = new Set(counted.filter((r) => r.classification === 'absolute').map((r) => r.pointId));
 --- a/psychophysics/phases/blindspot.ts	2026-12-23 09:30:04
 +++ b/psychophysics/phases/blindspot.ts	2026-12-23 09:30:04
 @@ -56,6 +56,7 @@
